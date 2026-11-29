@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "./index";
 
 describe("createAwsComponentRegistry", () => {
-  it("registers the six AWS types with valid defaults", () => {
+  it("registers the seven AWS types with valid defaults", () => {
     const types = createAwsComponentRegistry().list();
     expect(types.map((t) => t.type)).toEqual([
       "api-gateway",
@@ -11,6 +11,7 @@ describe("createAwsComponentRegistry", () => {
       "rds",
       "sqs",
       "s3",
+      "cognito",
     ]);
     for (const type of types) {
       expect(type.checkConfig(type.defaultConfig)).toEqual([]);

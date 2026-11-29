@@ -1,4 +1,5 @@
 import { apiGatewayAdvice } from "./api-gateway-advice";
+import { cognitoAdvice } from "./cognito-advice";
 import { dynamoDbAdvice } from "./dynamo-db-advice";
 import { lambdaAdvice } from "./lambda-advice";
 import { rdsAdvice } from "./rds-advice";
@@ -14,6 +15,7 @@ const ADVICE: readonly TypeAdvice[] = [
   sqsAdvice,
   dynamoDbAdvice,
   s3Advice,
+  cognitoAdvice,
 ];
 
 /**

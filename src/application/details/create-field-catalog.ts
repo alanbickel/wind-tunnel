@@ -1,5 +1,6 @@
 import type { FieldCatalog, TypeFields } from "./field-descriptor";
 import { apiGatewayFields } from "./fields/api-gateway-fields";
+import { cognitoFields } from "./fields/cognito-fields";
 import { dynamoDbFields } from "./fields/dynamo-db-fields";
 import { lambdaFields } from "./fields/lambda-fields";
 import { rdsFields } from "./fields/rds-fields";
@@ -14,6 +15,7 @@ const FIELDS: readonly TypeFields[] = [
   sqsFields,
   dynamoDbFields,
   s3Fields,
+  cognitoFields,
 ];
 
 /** The default descriptors of each component type's settings, keyed by type. */

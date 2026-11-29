@@ -260,6 +260,42 @@ describe("loadProject", () => {
     expect(issues[0]?.message).toMatch(/latencyMS/);
   });
 
+  // Fails if the schema's step actions stop following StepAction: say, a
+  // hand-written list without Cognito's sign-in and refresh.
+  it("loads Cognito's sign-in and refresh steps", () => {
+    const doc = document();
+    const architecture = doc["architecture"] as {
+      components: unknown[];
+      edges: unknown[];
+    };
+    architecture.components.push({
+      id: "pool",
+      type: "cognito",
+      name: "Users",
+      config: {
+        userAuthenticationPerSec: 120,
+        signInLatency: { kind: "constant", valueMs: 200 },
+        refreshLatency: { kind: "constant", valueMs: 100 },
+      },
+    });
+    architecture.edges.push(edge("fn", "pool"));
+    set(
+      doc,
+      ["workflows", 0, "root", "calls", 0, "calls"],
+      [
+        { id: "pool-sign-in", componentId: "pool", action: "sign-in" },
+        { id: "pool-refresh", componentId: "pool", action: "refresh" },
+      ],
+    );
+    const result = loadProject(doc, registry);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    const fn = result.record.project.workflows[0]?.root.calls?.[0];
+    expect(fn?.calls?.map((step) => step.action)).toEqual([
+      "sign-in",
+      "refresh",
+    ]);
+  });
+
   it("checks nested steps", () => {
     const doc = document();
     set(

@@ -167,6 +167,7 @@ describe("the default catalog's wording", () => {
       "dynamodb writeUnits",
       "s3 readRate",
       "s3 writeRate",
+      "cognito userAuthentication",
     ]);
   });
 });

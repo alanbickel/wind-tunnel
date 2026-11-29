@@ -139,6 +139,7 @@ A number like "90 connections" means little until you know the limit is 90. Each
 | RDS | `queryWorkers` | concurrency | makes work wait, holding `connections` |
 | DynamoDB | `readUnits`, `writeUnits` | rate | refuses: `throttled` |
 | S3 | `readRate`, `writeRate` | rate | refuses: `slow-down` |
+| Cognito | `userAuthentication` (sign-ins and refreshes together) | rate | refuses: `too-many-requests` |
 | SQS | `consumerConcurrency` | concurrency | makes work wait, holding nothing |
 
 A behavior exposes `limits`, an array of live views built once from its `ConcurrencyLimit`s and `RateLimit`s:

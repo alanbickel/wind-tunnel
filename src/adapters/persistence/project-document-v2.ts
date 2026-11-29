@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { edgeSettingsSchema } from "../../domain/model/edge-settings";
+import { STEP_ACTIONS } from "../../domain/model/project";
 
 // The stored and exported project format, version 2 (MVP design §6,
 // ADR-0004). Version 2 gave each step an `id` (ADR-0020); version 1, which
@@ -39,7 +40,7 @@ const stepSchema = z.strictObject({
   /** Unique across the project's steps; `validateArchitecture` checks that. */
   id,
   componentId: id,
-  action: z.enum(["invoke", "read", "write", "enqueue"]),
+  action: z.enum(STEP_ACTIONS),
   /**
    * Only the request settings the step sets (ADR-0024). Checked against
    * the called type's action by the run checks, not here.

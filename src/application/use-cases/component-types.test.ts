@@ -58,7 +58,7 @@ describe("ListComponentTypes", () => {
       ["Compute", ["Lambda"]],
       ["Integration", ["SQS"]],
       ["Data", ["DynamoDB", "RDS", "S3"]],
-      ["Security and identity", ["Cognito"]],
+      ["Security and identity", ["Cognito", "Verified Permissions"]],
     ]);
   });
 

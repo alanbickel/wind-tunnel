@@ -168,6 +168,8 @@ describe("the default catalog's wording", () => {
       "s3 readRate",
       "s3 writeRate",
       "cognito userAuthentication",
+      "verified-permissions isAuthorizedRate",
+      "verified-permissions isAuthorizedWithTokenRate",
     ]);
   });
 });

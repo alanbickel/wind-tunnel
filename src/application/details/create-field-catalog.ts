@@ -6,6 +6,7 @@ import { lambdaFields } from "./fields/lambda-fields";
 import { rdsFields } from "./fields/rds-fields";
 import { s3Fields } from "./fields/s3-fields";
 import { sqsFields } from "./fields/sqs-fields";
+import { verifiedPermissionsFields } from "./fields/verified-permissions-fields";
 
 /** Every type's settings. A new type adds a file and one line here. */
 const FIELDS: readonly TypeFields[] = [
@@ -16,6 +17,7 @@ const FIELDS: readonly TypeFields[] = [
   dynamoDbFields,
   s3Fields,
   cognitoFields,
+  verifiedPermissionsFields,
 ];
 
 /** The default descriptors of each component type's settings, keyed by type. */

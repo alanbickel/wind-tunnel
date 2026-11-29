@@ -51,6 +51,8 @@ describe("the findings catalog", () => {
       "s3 readRate",
       "s3 writeRate",
       "cognito userAuthentication",
+      "verified-permissions isAuthorizedRate",
+      "verified-permissions isAuthorizedWithTokenRate",
     ]);
     for (const { label, entry } of entries) {
       expect(entry.fixes.length, label).toBeGreaterThan(0);

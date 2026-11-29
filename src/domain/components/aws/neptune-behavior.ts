@@ -10,10 +10,10 @@ import type {
 } from "../component-behavior";
 import { concurrencyGauge } from "../limit-gauges";
 
-/** Refuses a query that finds the line full (`ThrottlingException`, NEP-4). */
+/** Refuses a query that finds the line full (`ThrottlingException`). */
 export const THROTTLED = "throttled";
 
-/** Queries wait for a thread, holding nothing else (NEP-6). */
+/** Queries wait for a thread, holding nothing else: no connection pool in front (NEP-6). */
 const WAIT_FOR_THREAD: WaitWhenFull = { kind: "wait", holds: undefined };
 
 /** A query step's request settings, as the definition's schema parses them. */

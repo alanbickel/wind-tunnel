@@ -25,10 +25,14 @@ const constantMs = (valueMs: number) => ({
 });
 
 describe("neptuneDefinition", () => {
+  // Fails if build or the defaults make Neptune reject with a reason missing
+  // from its rejectionReasons.
   it("passes the component contract", () => {
     expect(checkComponentContract(neptuneDefinition).violations).toEqual([]);
   });
 
+  // Fails if the line stops being a queue, so the 1-thread run never reports
+  // a queued request (stats.queued is 0).
   it("passes the component contract while its threads are full", () => {
     const report = checkComponentContract(neptuneDefinition, {
       config: { queryThreads: 1 },

@@ -7,6 +7,7 @@ import { lambdaDefinition } from "./lambda";
 import { rdsDefinition } from "./rds";
 import { s3Definition } from "./s3";
 import { sqsDefinition } from "./sqs";
+import { verifiedPermissionsDefinition } from "./verified-permissions";
 
 export { apiGatewayDefinition } from "./api-gateway";
 export { cognitoDefinition } from "./cognito";
@@ -15,10 +16,11 @@ export { lambdaDefinition } from "./lambda";
 export { rdsDefinition } from "./rds";
 export { s3Definition } from "./s3";
 export { sqsDefinition } from "./sqs";
+export { verifiedPermissionsDefinition } from "./verified-permissions";
 
 /**
  * A registry with every AWS component type: the MVP's (MVP design §3.2), S3,
- * and Cognito.
+ * Cognito, and Verified Permissions.
  */
 export function createAwsComponentRegistry(): ComponentRegistry {
   return new ComponentRegistryMap()
@@ -28,5 +30,6 @@ export function createAwsComponentRegistry(): ComponentRegistry {
     .register(rdsDefinition)
     .register(sqsDefinition)
     .register(s3Definition)
-    .register(cognitoDefinition);
+    .register(cognitoDefinition)
+    .register(verifiedPermissionsDefinition);
 }

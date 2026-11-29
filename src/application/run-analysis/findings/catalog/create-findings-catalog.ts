@@ -6,6 +6,7 @@ import { rdsAdvice } from "./rds-advice";
 import { s3Advice } from "./s3-advice";
 import { sqsAdvice } from "./sqs-advice";
 import type { FindingsCatalog, TypeAdvice } from "./type-advice";
+import { verifiedPermissionsAdvice } from "./verified-permissions-advice";
 
 /** Every type's advice. A new type adds a file and one line here. */
 const ADVICE: readonly TypeAdvice[] = [
@@ -16,6 +17,7 @@ const ADVICE: readonly TypeAdvice[] = [
   dynamoDbAdvice,
   s3Advice,
   cognitoAdvice,
+  verifiedPermissionsAdvice,
 ];
 
 /**

@@ -296,6 +296,47 @@ describe("loadProject", () => {
     ]);
   });
 
+  // Fails if the schema's step actions stop following StepAction: say, a
+  // hand-written list without Verified Permissions' two actions.
+  it("loads Verified Permissions' authorization steps", () => {
+    const doc = document();
+    const architecture = doc["architecture"] as {
+      components: unknown[];
+      edges: unknown[];
+    };
+    architecture.components.push({
+      id: "store",
+      type: "verified-permissions",
+      name: "Policies",
+      config: {
+        isAuthorizedPerSec: 200,
+        isAuthorizedWithTokenPerSec: 200,
+        isAuthorizedLatency: { kind: "constant", valueMs: 10 },
+        isAuthorizedWithTokenLatency: { kind: "constant", valueMs: 12 },
+      },
+    });
+    architecture.edges.push(edge("fn", "store"));
+    set(
+      doc,
+      ["workflows", 0, "root", "calls", 0, "calls"],
+      [
+        { id: "store-check", componentId: "store", action: "is-authorized" },
+        {
+          id: "store-token",
+          componentId: "store",
+          action: "is-authorized-with-token",
+        },
+      ],
+    );
+    const result = loadProject(doc, registry);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    const fn = result.record.project.workflows[0]?.root.calls?.[0];
+    expect(fn?.calls?.map((step) => step.action)).toEqual([
+      "is-authorized",
+      "is-authorized-with-token",
+    ]);
+  });
+
   it("checks nested steps", () => {
     const doc = document();
     set(

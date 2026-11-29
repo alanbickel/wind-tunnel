@@ -1,6 +1,7 @@
 import APIGateway from "react-aws-icons/dist/aws/logo/APIGateway";
 import Cognito from "react-aws-icons/dist/aws/logo/Cognito";
 import DynamoDB from "react-aws-icons/dist/aws/logo/DynamoDB";
+import IAM from "react-aws-icons/dist/aws/logo/IAM";
 import Lambda from "react-aws-icons/dist/aws/logo/Lambda";
 import RDS from "react-aws-icons/dist/aws/logo/RDS";
 import S3 from "react-aws-icons/dist/aws/logo/S3";
@@ -19,4 +20,7 @@ export const COMPONENT_ICONS: Readonly<Record<string, Icon>> = {
   rds: iconOf(RDS),
   s3: iconOf(S3),
   sqs: iconOf(SQS),
+  // react-aws-icons has no Verified Permissions logo; IAM is the closest
+  // (policies and permissions).
+  "verified-permissions": iconOf(IAM),
 };

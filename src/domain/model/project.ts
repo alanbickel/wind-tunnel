@@ -72,6 +72,8 @@ export const STEP_ACTIONS = [
   "enqueue",
   "sign-in",
   "refresh",
+  "is-authorized",
+  "is-authorized-with-token",
 ] as const;
 
 export type StepAction = (typeof STEP_ACTIONS)[number];

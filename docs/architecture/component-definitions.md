@@ -4,7 +4,7 @@ A short introduction to how a cloud service type (Lambda, RDS, …) is described
 
 Code: [`src/domain/components/`](../../src/domain/components/).
 
-> **Status:** the interface, registry, validation, contract checker, and seven AWS service types (the MVP's five, S3, and Cognito) exist, and the [engine](simulation-engine.md#the-engine-loop-a-requests-journey) drives them.
+> **Status:** the interface, registry, validation, contract checker, and eight AWS service types (the MVP's five, S3, Cognito, and Verified Permissions) exist, and the [engine](simulation-engine.md#the-engine-loop-a-requests-journey) drives them.
 
 ## Three pieces
 
@@ -113,7 +113,7 @@ t(ms)  engine calls           effects returned   inProgress  queueDepth
 
 ## The AWS types
 
-Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createAwsComponentRegistry()` returns a registry with all seven.
+Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createAwsComponentRegistry()` returns a registry with all eight.
 
 | `type` | Built from | Rejects with (`rejectionReasons`, with each one's error kind) | Key config | Reports limits (when full) |
 |---|---|---|---|---|
@@ -123,19 +123,21 @@ Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createA
 | `rds` | `ConcurrencyLimit` on connections (reject) → `ConcurrencyLimit` on query workers (queue) → query time | `too-many-connections`: transient | `maxConnections`, `queryWorkers`, `queryTime` | `connections` (refuses), `queryWorkers` (waits, holding `connections`) |
 | `s3` | one `RateLimit` for reads, one for writes → a latency for each | `slow-down` (HTTP 503 Slow Down): throttling | `readsPerSec`, `writesPerSec`, `readLatency`, `writeLatency` | `readRate`, `writeRate` (both refuse) |
 | `cognito` | one `RateLimit` that sign-ins and refreshes share → a latency for each | `too-many-requests` (`TooManyRequestsException`): throttling | `userAuthenticationPerSec`, `signInLatency`, `refreshLatency` | `userAuthentication` (refuses) |
+| `verified-permissions` | one `RateLimit` for `IsAuthorized`, one for `IsAuthorizedWithToken` → a latency for each | `throttled` (`ThrottlingException`): throttling | `isAuthorizedPerSec`, `isAuthorizedWithTokenPerSec`, `isAuthorizedLatency`, `isAuthorizedWithTokenLatency` | `isAuthorizedRate`, `isAuthorizedWithTokenRate` (both refuse) |
 | `sqs` | send latency → unbounded `Queue` → at most `consumerMaxConcurrency` dispatched at once | never | `consumerMaxConcurrency`, `sendLatency` | `consumerConcurrency` (waits, holding nothing) |
 
 Durations (`overhead`, `coldStart`, …) are distributions from [`distribution.ts`](../../src/domain/random/distribution.ts); defaults are mostly lognormal, given as a median and a p99.
 
 A few things to know:
 
-- **API Gateway, DynamoDB, S3, and Cognito share one base.** Each is a spec for `rateLimitedServiceDefinition` ([`rate-limited-service.ts`](../../src/domain/components/rate-limited-service.ts)), not a behavior of its own: its limits, each one's bucket size from the config, and for each action the limit it takes from, what a request costs (one token unless the action gives a `cost`, [worked out from its request settings](#request-settings)), and the setting its service time comes from. Two actions may share either: DynamoDB's reads and writes have their own buckets and share `latency`; S3's have their own of both; Cognito's sign-ins and refreshes share a bucket and have their own latencies. The base refuses with the type's one reason when a bucket holds less than the request's cost, and builds a [`RateLimitedServiceBehavior`](../../src/domain/components/rate-limited-service-behavior.ts). Lambda, RDS, and SQS hold work or make it wait, so they keep their own behaviors.
+- **API Gateway, DynamoDB, S3, Cognito, and Verified Permissions share one base.** Each is a spec for `rateLimitedServiceDefinition` ([`rate-limited-service.ts`](../../src/domain/components/rate-limited-service.ts)), not a behavior of its own: its limits, each one's bucket size from the config, and for each action the limit it takes from, what a request costs (one token unless the action gives a `cost`, [worked out from its request settings](#request-settings)), and the setting its service time comes from. Two actions may share either: DynamoDB's reads and writes have their own buckets and share `latency`; S3's have their own of both; Cognito's sign-ins and refreshes share a bucket and have their own latencies; Verified Permissions' two actions have their own of both. The base refuses with the type's one reason when a bucket holds less than the request's cost, and builds a [`RateLimitedServiceBehavior`](../../src/domain/components/rate-limited-service-behavior.ts). Lambda, RDS, and SQS hold work or make it wait, so they keep their own behaviors.
 - **Lambda cold starts are checked lazily.** Each finished invocation leaves a warm environment. An arriving request takes the most recently used one; environments idle longer than `idleTimeoutSec` are dropped at that moment. The concurrency slot covers the cold start, the compute time, and every nested call.
 - **RDS holds a connection while a query waits for a worker.** That's what turns "the database is busy" into "the database refuses connections".
 - **DynamoDB charges by the request.** A read takes one read unit per started 4 KB of its step's `itemSizeKb`, halved if its `consistency` is `eventual` (the default); a write, one write unit per started 1 KB. A default read takes half a unit.
 - **DynamoDB's bucket starts full.** With the default `burstSec: 300`, a table can absorb a long spike before it throttles. Set `burstSec: 0` to see raw provisioned capacity, less the largest request: each bucket holds at least that, 100 read units or 400 write units, so a 400 KB item isn't refused for ever (DDB-6).
 - **S3's buckets hold one second of requests**, and start full, with no burst setting: AWS documents none (S3-3). A bucket holds at least one request, since a request takes a whole token. A component is one key prefix (S3-1), and its rates don't grow during a run (S3-2).
 - **Cognito's sign-ins and refreshes share one rate**, as AWS's `UserAuthentication` quota counts both. Its bucket holds one second of requests and starts full (COG-2). AWS shares the quota among every user pool in the account and Region; each component has its own until account-level limits exist (COG-1). A sign-in is one request, whatever its challenges (COG-3).
+- **Verified Permissions' two actions have separate rates**, as AWS's quotas for `IsAuthorized` and `IsAuthorizedWithToken` are, 200 a second each per policy store; a component is one policy store, so the quotas are per component. Each bucket holds one second of requests and starts full (AVP-1). A decision takes an assumed time whatever the request carries (AVP-2), and a Deny is served like an Allow (AVP-4).
 - **SQS redelivers failed messages immediately**, to the back of the backlog. Real SQS waits for the visibility timeout (30 s by default) and can move a message to a dead-letter queue; both need a timer effect, which ADR-0006 leaves for later.
 
 From [`aws-components.txt`](../../src/domain/traces/aws-components.txt). Lambda: two cold starts, a throttle, a warm reuse, and a cold start again after a long idle period:

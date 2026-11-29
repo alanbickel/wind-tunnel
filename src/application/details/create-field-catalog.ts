@@ -3,6 +3,7 @@ import { apiGatewayFields } from "./fields/api-gateway-fields";
 import { cognitoFields } from "./fields/cognito-fields";
 import { dynamoDbFields } from "./fields/dynamo-db-fields";
 import { lambdaFields } from "./fields/lambda-fields";
+import { neptuneFields } from "./fields/neptune-fields";
 import { rdsFields } from "./fields/rds-fields";
 import { s3Fields } from "./fields/s3-fields";
 import { sqsFields } from "./fields/sqs-fields";
@@ -18,6 +19,7 @@ const FIELDS: readonly TypeFields[] = [
   s3Fields,
   cognitoFields,
   verifiedPermissionsFields,
+  neptuneFields,
 ];
 
 /** The default descriptors of each component type's settings, keyed by type. */

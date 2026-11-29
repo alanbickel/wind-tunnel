@@ -137,6 +137,7 @@ A number like "90 connections" means little until you know the limit is 90. Each
 | Lambda | `requestRate` (10 × `concurrency` a second) | rate | refuses: `throttled` |
 | RDS | `connections` | concurrency | refuses: `too-many-connections` |
 | RDS | `queryWorkers` | concurrency | makes work wait, holding `connections` |
+| Neptune | `queryThreads` | concurrency | makes work wait, holding nothing, until its line of 8,192 is full; then refuses: `throttled` |
 | DynamoDB | `readUnits`, `writeUnits` | rate | refuses: `throttled` |
 | S3 | `readRate`, `writeRate` | rate | refuses: `slow-down` |
 | Cognito | `userAuthentication` (sign-ins and refreshes together) | rate | refuses: `too-many-requests` |

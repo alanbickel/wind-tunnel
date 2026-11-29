@@ -4,7 +4,7 @@ A short introduction to how a cloud service type (Lambda, RDS, …) is described
 
 Code: [`src/domain/components/`](../../src/domain/components/).
 
-> **Status:** the interface, registry, validation, contract checker, and eight AWS service types (the MVP's five, S3, Cognito, and Verified Permissions) exist, and the [engine](simulation-engine.md#the-engine-loop-a-requests-journey) drives them.
+> **Status:** the interface, registry, validation, contract checker, and nine AWS service types (the MVP's five, S3, Cognito, Verified Permissions, and Neptune) exist, and the [engine](simulation-engine.md#the-engine-loop-a-requests-journey) drives them.
 
 ## Three pieces
 
@@ -113,7 +113,7 @@ t(ms)  engine calls           effects returned   inProgress  queueDepth
 
 ## The AWS types
 
-Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createAwsComponentRegistry()` returns a registry with all eight.
+Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createAwsComponentRegistry()` returns a registry with all nine.
 
 | `type` | Built from | Rejects with (`rejectionReasons`, with each one's error kind) | Key config | Reports limits (when full) |
 |---|---|---|---|---|
@@ -124,6 +124,7 @@ Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createA
 | `s3` | one `RateLimit` for reads, one for writes → a latency for each | `slow-down` (HTTP 503 Slow Down): throttling | `readsPerSec`, `writesPerSec`, `readLatency`, `writeLatency` | `readRate`, `writeRate` (both refuse) |
 | `cognito` | one `RateLimit` that sign-ins and refreshes share → a latency for each | `too-many-requests` (`TooManyRequestsException`): throttling | `userAuthenticationPerSec`, `signInLatency`, `refreshLatency` | `userAuthentication` (refuses) |
 | `verified-permissions` | one `RateLimit` for `IsAuthorized`, one for `IsAuthorizedWithToken` → a latency for each | `throttled` (`ThrottlingException`): throttling | `isAuthorizedPerSec`, `isAuthorizedWithTokenPerSec`, `isAuthorizedLatency`, `isAuthorizedWithTokenLatency` | `isAuthorizedRate`, `isAuthorizedWithTokenRate` (both refuse) |
+| `neptune` | `CountingSemaphore` on query threads (queue, with a line of 8,192) → the step's `queryTime` | `throttled` (`ThrottlingException`): throttling | `queryThreads`; each step's `queryTime` ([request setting](#request-settings)) | `queryThreads` (waits, holding nothing; refuses once the line is full) |
 | `sqs` | send latency → unbounded `Queue` → at most `consumerMaxConcurrency` dispatched at once | never | `consumerMaxConcurrency`, `sendLatency` | `consumerConcurrency` (waits, holding nothing) |
 
 Durations (`overhead`, `coldStart`, …) are distributions from [`distribution.ts`](../../src/domain/random/distribution.ts); defaults are mostly lognormal, given as a median and a p99.
@@ -138,6 +139,7 @@ A few things to know:
 - **S3's buckets hold one second of requests**, and start full, with no burst setting: AWS documents none (S3-3). A bucket holds at least one request, since a request takes a whole token. A component is one key prefix (S3-1), and its rates don't grow during a run (S3-2).
 - **Cognito's sign-ins and refreshes share one rate**, as AWS's `UserAuthentication` quota counts both. Its bucket holds one second of requests and starts full (COG-2). AWS shares the quota among every user pool in the account and Region; each component has its own until account-level limits exist (COG-1). A sign-in is one request, whatever its challenges (COG-3).
 - **Verified Permissions' two actions have separate rates**, as AWS's quotas for `IsAuthorized` and `IsAuthorizedWithToken` are, 200 a second each per policy store; a component is one policy store, so the quotas are per component. Each bucket holds one second of requests and starts full (AVP-1). A decision takes an assumed time whatever the request carries (AVP-2), and a Deny is served like an Allow (AVP-4).
+- **Neptune's query time comes only from the step.** A graph query's time depends on the query and the graph, so `queryTime` is a request setting on each `read` and `write` (median 10 ms, p99 50 ms when a step sets none) and the component has no latency setting (NEP-3). The behavior samples it in `arrive`, and keeps a waiting query's time until a thread frees up. The line of 8,192 is fixed, as AWS fixes it, and a query past it is refused as `throttled`.
 - **SQS redelivers failed messages immediately**, to the back of the backlog. Real SQS waits for the visibility timeout (30 s by default) and can move a message to a dead-letter queue; both need a timer effect, which ADR-0006 leaves for later.
 
 From [`aws-components.txt`](../../src/domain/traces/aws-components.txt). Lambda: two cold starts, a throttle, a warm reuse, and a cold start again after a long idle period:

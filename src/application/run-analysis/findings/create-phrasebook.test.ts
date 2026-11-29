@@ -170,6 +170,7 @@ describe("the default catalog's wording", () => {
       "cognito userAuthentication",
       "verified-permissions isAuthorizedRate",
       "verified-permissions isAuthorizedWithTokenRate",
+      "neptune queryThreads",
     ]);
   });
 });

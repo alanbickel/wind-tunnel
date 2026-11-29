@@ -55,7 +55,7 @@ Where Wind Tunnel's model of the engine and its edges differs from AWS. How to r
 - **Kind:** Behavior
 - **Depends on:** Nothing; it's M10 item 1.
 - **Checked:** 2026-10-14
-- **Wind Tunnel:** each service time is drawn from a fixed distribution. Load only adds the waiting that's modeled explicitly (RDS query workers, SQS backlog).
+- **Wind Tunnel:** each service time is drawn from a fixed distribution. Load only adds the waiting that's modeled explicitly (RDS query workers, Neptune query threads and their line, SQS backlog).
 - **AWS:** real services often slow down as they get busier (CPU contention, garbage collection, lock contention), before any explicit limit is reached.
 - **Evidence:** Assumption.
 - **Skew:** Optimistic near saturation.

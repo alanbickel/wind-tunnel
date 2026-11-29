@@ -57,7 +57,7 @@ describe("ListComponentTypes", () => {
       ["Front door", ["API Gateway"]],
       ["Compute", ["Lambda"]],
       ["Integration", ["SQS"]],
-      ["Data", ["DynamoDB", "RDS", "S3"]],
+      ["Data", ["DynamoDB", "Neptune", "RDS", "S3"]],
       ["Security and identity", ["Cognito", "Verified Permissions"]],
     ]);
   });
@@ -99,7 +99,7 @@ describe("ListComponentTypes", () => {
       heading: undefined,
       types: [{ type: "rds", displayName: "RDS", purpose: undefined }],
     });
-    expect(groups.find((g) => g.heading === "Data")?.types).toHaveLength(2);
+    expect(groups.find((g) => g.heading === "Data")?.types).toHaveLength(3);
   });
 
   // Fails if a type whose category isn't in the closed list is dropped, as
@@ -124,7 +124,7 @@ describe("ListComponentTypes", () => {
       heading: undefined,
       types: [{ type: "rds", displayName: "RDS" }],
     });
-    expect(groups.find((g) => g.heading === "Data")?.types).toHaveLength(2);
+    expect(groups.find((g) => g.heading === "Data")?.types).toHaveLength(3);
   });
 });
 

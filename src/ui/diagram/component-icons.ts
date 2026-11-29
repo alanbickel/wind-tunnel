@@ -1,4 +1,5 @@
 import APIGateway from "react-aws-icons/dist/aws/logo/APIGateway";
+import Cognito from "react-aws-icons/dist/aws/logo/Cognito";
 import DynamoDB from "react-aws-icons/dist/aws/logo/DynamoDB";
 import Lambda from "react-aws-icons/dist/aws/logo/Lambda";
 import RDS from "react-aws-icons/dist/aws/logo/RDS";
@@ -12,6 +13,7 @@ import { iconOf, type Icon } from "./icon-of";
  */
 export const COMPONENT_ICONS: Readonly<Record<string, Icon>> = {
   "api-gateway": iconOf(APIGateway),
+  cognito: iconOf(Cognito),
   dynamodb: iconOf(DynamoDB),
   lambda: iconOf(Lambda),
   rds: iconOf(RDS),

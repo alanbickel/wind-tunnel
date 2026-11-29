@@ -60,7 +60,21 @@ export interface Architecture {
   readonly edges: readonly Edge[];
 }
 
-export type StepAction = "invoke" | "read" | "write" | "enqueue";
+/**
+ * Every action a step can take, in one list, so the type and the project
+ * document's schema can't drift apart. Which ones a component takes is its
+ * definition's `actions`.
+ */
+export const STEP_ACTIONS = [
+  "invoke",
+  "read",
+  "write",
+  "enqueue",
+  "sign-in",
+  "refresh",
+] as const;
+
+export type StepAction = (typeof STEP_ACTIONS)[number];
 
 /**
  * A step's request settings as it stores them: only the values set for this

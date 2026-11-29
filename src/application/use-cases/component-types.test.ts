@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  apiGatewayDefinition,
   createAwsComponentRegistry,
+  lambdaDefinition,
   rdsDefinition,
+  sqsDefinition,
 } from "../../domain/components/aws";
+import { ComponentRegistryMap } from "../../domain/components/component-registry-map";
 import {
   COMPONENT_CATEGORIES,
   type ComponentCategory,
@@ -42,8 +46,8 @@ describe("ListComponentTypes", () => {
     }
   });
 
-  // Fails if the groups come out of the list's order, a category with no
-  // types is shown, or a group's types aren't in order of display name.
+  // Fails if the groups come out of the list's order, or a group's types
+  // aren't in order of display name.
   it("groups types in the list's order, by display name within a group", () => {
     const groups = awsListComponentTypes().execute();
 
@@ -54,6 +58,27 @@ describe("ListComponentTypes", () => {
       ["Compute", ["Lambda"]],
       ["Integration", ["SQS"]],
       ["Data", ["DynamoDB", "RDS", "S3"]],
+      ["Security and identity", ["Cognito"]],
+    ]);
+  });
+
+  // Fails if a category with no types is shown, as an empty heading. Every
+  // category has a registered type, so this one leaves Cognito out.
+  it("leaves out a category with no types", () => {
+    const list = new ListComponentTypes({
+      registry: new ComponentRegistryMap()
+        .register(apiGatewayDefinition)
+        .register(lambdaDefinition)
+        .register(sqsDefinition)
+        .register(rdsDefinition),
+      fields: createFieldCatalog(),
+    });
+
+    expect(list.execute().map((g) => g.heading)).toEqual([
+      "Front door",
+      "Compute",
+      "Integration",
+      "Data",
     ]);
   });
 

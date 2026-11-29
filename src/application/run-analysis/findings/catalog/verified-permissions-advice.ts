@@ -39,13 +39,16 @@ const SDKS_RETRY_THROTTLING: Fix = {
   fidelityIds: ["ENG-2"],
 };
 
+const LEARN_MORE =
+  "an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second";
+
 const FIXES = [RAISE_THE_QUOTA, CACHE_DECISIONS, SDKS_RETRY_THROTTLING];
 
 export const verifiedPermissionsAdvice: TypeAdvice = {
   type: "verified-permissions",
   limits: {
-    isAuthorizedRate: { fixes: FIXES, learnMore: undefined },
-    isAuthorizedWithTokenRate: { fixes: FIXES, learnMore: undefined },
+    isAuthorizedRate: { fixes: FIXES, learnMore: LEARN_MORE },
+    isAuthorizedWithTokenRate: { fixes: FIXES, learnMore: LEARN_MORE },
   },
   kinds: {},
   wording: {

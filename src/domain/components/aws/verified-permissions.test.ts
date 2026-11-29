@@ -107,6 +107,14 @@ describe("verifiedPermissionsDefinition", () => {
     expect(arrivals(store, "is-authorized", 1)).toEqual(["rejected"]);
   });
 
+  // Fails if the throttled reason's error kind changes from throttling (the
+  // refusalKind in verified-permissions.ts).
+  it("classes a throttled refusal as a throttling error", () => {
+    expect(verifiedPermissionsDefinition.rejectionReasons).toEqual({
+      throttled: "throttling",
+    });
+  });
+
   // Fails if the actions share a latency, or a request over a rate is
   // refused with another reason.
   it("serves each action for its own latency, and refuses with throttled", () => {

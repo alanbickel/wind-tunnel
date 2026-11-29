@@ -74,15 +74,15 @@ Where Wind Tunnel's model of Amazon Cognito user pools differs from AWS. How to 
 - **Skew:** Optimistic for a pool with triggers: a sign-in takes the trigger's time too, and fails when the trigger is throttled or slow.
 - **To close:** a user can model a trigger today as a Lambda step after the sign-in step. Modeling it inside the sign-in needs a call the component makes, with the 5 s timeout.
 
-#### COG-7: Token lifetimes aren't settings
+#### COG-7: Token lifetimes and rotation aren't settings
 
 - **Status:** Open
 - **Kind:** Setting
 - **Depends on:** Nothing; no Roadmap item yet.
 - **Checked:** 2026-11-26
-- **Wind Tunnel:** the component has no token lifetimes. How often a workload refreshes is up to how often its steps call `refresh`.
-- **AWS:** an app client sets how long access and ID tokens last (1 hour by default, 5 minutes to 1 day) and refresh tokens (30 days by default, 60 minutes to 10 years). A client refreshes about once per access token lifetime while a user is active, so shorter tokens mean more refreshes against the same quota. AWS's own sizing example: one million sign-ins in eight hours, with two-hour sessions and one-hour tokens, needs 70 requests a second, twice the sign-in rate.
-- **Evidence:** Documented: [`CreateUserPoolClient`](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_CreateUserPoolClient.html), [access token](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html), [quotas](https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html).
+- **Wind Tunnel:** the component has no token lifetimes and no refresh token rotation. How often a workload refreshes is up to how often its steps call `refresh`.
+- **AWS:** an app client sets how long access and ID tokens last (1 hour by default, 5 minutes to 1 day) and refresh tokens (30 days by default, 60 minutes to 10 years). A client refreshes about once per access token lifetime while a user is active, so shorter tokens mean more refreshes against the same quota. AWS's own sizing example: one million sign-ins in eight hours, with two-hour sessions and one-hour tokens, needs 70 requests a second, twice the sign-in rate. Refresh token rotation (off by default) changes which call a refresh makes, `GetTokensFromRefreshToken` or the token endpoint in place of `InitiateAuth`, but not the quota it counts against: each is a `UserAuthentication` request.
+- **Evidence:** Documented: [`CreateUserPoolClient`](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_CreateUserPoolClient.html), [access token](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html), [refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html), [quotas](https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html).
 - **Skew:** Minor: a workload sets its refresh rate directly.
 - **To close:** a refresh rate derived from a token lifetime and session length on the workload, if templates need it.
 

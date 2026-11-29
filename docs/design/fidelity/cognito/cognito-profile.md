@@ -35,7 +35,7 @@ Settings AWS exposes that could change how the pool behaves under load. Sign-up,
 | Lambda triggers | None | Pre and post authentication, pre token generation, the custom challenge triggers, and others | No (COG-6) |
 | Access and ID token validity | 1 hour | 5 minutes to 1 day | No: how often a workload refreshes is up to its steps (COG-7) |
 | Refresh token validity | 30 days | 60 minutes to 10 years | No (COG-7) |
-| Refresh token rotation | Off | On or off; on needs `GetTokensFromRefreshToken` or the token endpoint | No: a refresh counts the same either way |
+| Refresh token rotation | Off | On or off; on needs `GetTokensFromRefreshToken` or the token endpoint | No: a refresh counts the same either way (COG-7) |
 
 Evidence: Documented: [quotas](https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html), [feature plans](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html), [`CreateUserPoolClient`](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_CreateUserPoolClient.html), [access token](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html), [refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html), [Lambda triggers](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-working-with-lambda-triggers.html).
 

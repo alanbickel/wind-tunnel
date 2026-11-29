@@ -21,7 +21,7 @@ Where Wind Tunnel's model of RDS differs from AWS. How to read an entry, and the
 - **Depends on:** ENG-6; both are M10 item 1.
 - **Checked:** 2026-10-14
 - **Wind Tunnel:** `queryWorkers` (default 16) queries run at once; extra queries wait in a first-in, first-out line, holding their connection. Throughput stays flat at the workers' capacity however long the line gets.
-- **AWS:** databases have no such fixed pool. Capacity is shared CPU, I/O, memory, and locks, and throughput often *falls* past saturation, as contention and context switching grow.
+- **AWS:** RDS's engines have no such fixed pool. Capacity is shared CPU, I/O, memory, and locks, and throughput often *falls* past saturation, as contention and context switching grow. Neptune is different: it documents a fixed pool of query threads and a bounded line, so a model of it plateaus as AWS says it does ([Neptune's profile](../neptune/neptune-profile.md)); its time under load is [NEP-3](../neptune/neptune-fidelity.md#nep-3-a-querys-time-doesnt-depend-on-the-instance-or-its-load).
 - **Evidence:** Assumption (an abstraction).
 - **Skew:** Optimistic under overload: the model plateaus where a real database may degrade.
 - **To close:** service time that grows with the number of running queries (ENG-6).

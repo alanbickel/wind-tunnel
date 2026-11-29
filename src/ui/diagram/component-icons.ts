@@ -17,6 +17,8 @@ export const COMPONENT_ICONS: Readonly<Record<string, Icon>> = {
   cognito: iconOf(Cognito),
   dynamodb: iconOf(DynamoDB),
   lambda: iconOf(Lambda),
+  // react-aws-icons has no Neptune logo; RDS is the closest (a database).
+  neptune: iconOf(RDS),
   rds: iconOf(RDS),
   s3: iconOf(S3),
   sqs: iconOf(SQS),

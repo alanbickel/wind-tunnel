@@ -53,6 +53,7 @@ describe("the findings catalog", () => {
       "cognito userAuthentication",
       "verified-permissions isAuthorizedRate",
       "verified-permissions isAuthorizedWithTokenRate",
+      "neptune queryThreads",
     ]);
     for (const { label, entry } of entries) {
       expect(entry.fixes.length, label).toBeGreaterThan(0);

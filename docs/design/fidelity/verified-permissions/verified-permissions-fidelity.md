@@ -18,7 +18,7 @@ Where Wind Tunnel's model of Amazon Verified Permissions differs from AWS. How t
 
 - **Status:** Open
 - **Kind:** Behavior
-- **Depends on:** Evidence of Verified Permissions' service time, which AWS doesn't publish. Nothing; no Roadmap item yet.
+- **Depends on:** Evidence of Verified Permissions' service time, which AWS doesn't publish; no Roadmap item yet.
 - **Checked:** 2026-11-29
 - **Wind Tunnel:** each `is-authorized` and `is-authorized-with-token` takes a time drawn from its action's latency setting. There's no request setting on the step for the entities or context passed, and no setting on the component for the policies it holds.
 - **AWS:** doesn't publish a latency, or say whether it grows with the number of policies in the store, the entities and context in the request (up to 1 MB), or how deep the entities' parents go (up to 100 transitive parents each). `IsAuthorizedWithToken` also checks the token's signature and claims.

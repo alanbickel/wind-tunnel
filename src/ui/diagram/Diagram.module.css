@@ -111,11 +111,10 @@
   stroke-width: calc(2 * var(--line-width-thick));
 }
 
-/* A group's boundary is a picture only for now: it takes no clicks, so one
-   on it reaches the pane and clears the selection. Its selection mark is
-   its own (GroupBoundary.module.css), not a box's bar on the wrapper. */
+/* A group's boundary takes clicks (React Flow turns them off itself in a
+   read-only diagram). Its selection mark is its own
+   (GroupBoundary.module.css), not a box's bar on the wrapper. */
 .diagram :global(.react-flow__node.group-boundary) {
-  pointer-events: none;
   box-shadow: none;
 }
 

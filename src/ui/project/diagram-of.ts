@@ -44,7 +44,12 @@ export function diagramOf(
     };
   return {
     nodes: components.map((component) =>
-      nodeOf({ component, position: positionOf(component), ...options }),
+      nodeOf({
+        component,
+        position: positionOf(component),
+        groupLabel: groupLabelOf(layout, component.id),
+        ...options,
+      }),
     ),
     edges: edges.map(({ id, from, to }) => ({ id, source: from, target: to })),
     groups: layout.groups.map(({ id, name, componentIds }) => ({
@@ -59,10 +64,11 @@ export function diagramOf(
 interface NodeOfInput extends DiagramOfOptions {
   readonly component: Component;
   readonly position: DiagramPoint;
+  readonly groupLabel: string | undefined;
 }
 
 function nodeOf(input: NodeOfInput): DiagramNode {
-  const { component, position, displayNameOf, badges } = input;
+  const { component, position, displayNameOf, badges, groupLabel } = input;
   return {
     id: component.id,
     label: component.name,
@@ -70,7 +76,17 @@ function nodeOf(input: NodeOfInput): DiagramNode {
     icon: component.type,
     status: statusOf(component.id, badges),
     position,
+    groupLabel,
   };
+}
+
+/**
+ * The name of the first group in the layout that holds the component, the
+ * one it's tabbed under; none if it's in no group.
+ */
+function groupLabelOf(layout: Layout, componentId: string): string | undefined {
+  return layout.groups.find((group) => group.componentIds.includes(componentId))
+    ?.name;
 }
 
 /** The component's badge, or undefined if there's no run or it has no status. */

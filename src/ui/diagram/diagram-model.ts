@@ -43,6 +43,8 @@ export interface DiagramNode {
   /** How the box did in the run on screen; none with no run, or none for it. */
   readonly status?: DiagramStatus | undefined;
   readonly position: DiagramPoint;
+  /** The name of the group the box is in, said in its accessible name; none for a box in no group. */
+  readonly groupLabel?: string | undefined;
 }
 
 /** An arrow from one node to another. */

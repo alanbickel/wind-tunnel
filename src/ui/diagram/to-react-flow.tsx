@@ -9,7 +9,14 @@ import {
   type EdgeOffer,
 } from "./diagram-model";
 import type { GroupBounds } from "./group-bounds";
-import { GROUP_BOUNDARY_CLASS, GROUP_NODE_TYPE } from "./GroupBoundaryNode";
+import { boxNameOf, groupNameOf } from "./accessible-names";
+import {
+  GROUP_BOUNDARY_CLASS,
+  GROUP_ID_ATTRIBUTE,
+  GROUP_NODE_TYPE,
+  groupDescriptionIdOf,
+  groupNodeIdOf,
+} from "./group-node";
 import { NodeCard } from "./NodeCard";
 import { OFFER_EDGE_TYPE } from "./OfferEdge";
 
@@ -61,6 +68,7 @@ export function toFlowNode(node: DiagramNode, marks: DiagramMarks): Node {
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
     selected: isAmong(marks.selected, item),
+    ariaLabel: boxNameOf(node),
     ...pathClassOf(marks, item),
     data: {
       label: <NodeCard node={node} />,
@@ -78,21 +86,58 @@ export interface GroupFit {
    * one it overlaps.
    */
   readonly zIndex: number;
+  /** How many of the group's boxes are on the canvas, said in its accessible name. */
+  readonly memberCount: number;
+  /**
+   * What a screen reader is told to do with the group; undefined if it can't
+   * be selected, which leaves it inert.
+   */
+  readonly description: string | undefined;
+}
+
+/** The attribute that names the group, which React Flow's `domAttributes` type doesn't know as a `data-` name. */
+function groupIdAttributeOf(groupId: string): Record<string, string> {
+  return { [GROUP_ID_ATTRIBUTE]: groupId };
+}
+
+/** The parts of a group's node that depend on whether it can be selected. */
+type GroupAccess = Pick<
+  Node,
+  "focusable" | "ariaLabel" | "domAttributes" | "data"
+>;
+
+/**
+ * What a group's node is to the keyboard and a screen reader. One that can't
+ * be selected is hidden from them; one that can takes a tab stop, is named
+ * with its box count, and is described by its own text, not a box's.
+ */
+function accessOf({ group, memberCount, description }: GroupFit): GroupAccess {
+  const data = { groupId: group.id, label: group.label, description };
+  if (description === undefined) {
+    return { focusable: false, domAttributes: { "aria-hidden": true }, data };
+  }
+  return {
+    focusable: true,
+    ariaLabel: groupNameOf(group.label, memberCount),
+    domAttributes: {
+      ...groupIdAttributeOf(group.id),
+      "aria-describedby": groupDescriptionIdOf(group.id),
+    },
+    data,
+  };
 }
 
 /**
  * A group's boundary as React Flow takes it: our own node type, placed and
- * sized to the bounds, behind everything. It's inert: not draggable,
- * selectable, focusable, or connectable, and hidden from screen readers.
- * It has the `selected` class when the group is selected, and never takes
- * the path or faded class.
+ * sized to the bounds, behind everything. It can't be dragged or connected.
+ * A click on it is reported by the canvas, and when it can be selected it is
+ * a tab stop (see `accessOf`). It has the `selected` class when the group
+ * is selected, and never takes the path or faded class.
  */
-export function toFlowGroup(
-  { group, bounds, zIndex }: GroupFit,
-  marks: DiagramMarks,
-): Node {
+export function toFlowGroup(fit: GroupFit, marks: DiagramMarks): Node {
+  const { group, bounds, zIndex } = fit;
   return {
-    id: `${GROUP_NODE_TYPE}:${group.id}`,
+    id: groupNodeIdOf(group.id),
     type: GROUP_NODE_TYPE,
     className: GROUP_BOUNDARY_CLASS,
     position: { x: bounds.x, y: bounds.y },
@@ -102,11 +147,9 @@ export function toFlowGroup(
     selected: isAmong(marks.selected, { kind: "group", id: group.id }),
     draggable: false,
     selectable: false,
-    focusable: false,
     connectable: false,
     deletable: false,
-    domAttributes: { "aria-hidden": true },
-    data: { label: group.label },
+    ...accessOf(fit),
   };
 }
 

@@ -58,7 +58,7 @@ function withRead(project: Project): Project {
 
 const START: ProjectRecord = {
   project: withRead(projectA),
-  layout: { nodes: {} },
+  layout: { nodes: {}, groups: [] },
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };

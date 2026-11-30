@@ -75,6 +75,34 @@ describe("the project document mapper", () => {
     expect(load(document)).toStrictEqual(record);
   });
 
+  // Fails if the schema requires `layout.groups`, so a project saved
+  // before groups doesn't open, if the mapper reads a missing field as
+  // anything but no groups, or if it writes `groups: []` back, changing a
+  // document that has none.
+  it("loads a document without groups as no groups, and saves it without the field", () => {
+    const document = toProjectDocument(sampleRecord);
+    const { nodes } = document.layout;
+    const before = { ...document, layout: { nodes } };
+
+    const record = load(before);
+
+    expect(record.layout.groups).toEqual([]);
+    expect(toProjectDocument(record)).toStrictEqual(before);
+  });
+
+  // Fails if the schema accepts a group with no components, which the
+  // commands never leave and the canvas couldn't draw a boundary for.
+  it("refuses a group with no components", () => {
+    const document = toProjectDocument(sampleRecord);
+    const empty = { id: "g", name: "Empty", componentIds: [] };
+    const result = loadProject(
+      { ...document, layout: { ...document.layout, groups: [empty] } },
+      registry,
+    );
+
+    expect(result.ok).toBe(false);
+  });
+
   // Fails if an issue's path keeps the domain's field name, which the
   // document doesn't have.
   it("puts an issue in a renamed field at the document's field name", () => {

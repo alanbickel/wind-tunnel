@@ -25,7 +25,7 @@ function renderProject(project: Project): void {
   render(
     <UseCasesProvider useCases={useCases}>
       <OpenedProject
-        record={{ ...sampleRecord, project, layout: { nodes: {} } }}
+        record={{ ...sampleRecord, project, layout: { nodes: {}, groups: [] } }}
         shell={TEST_SHELL}
       />
     </UseCasesProvider>,

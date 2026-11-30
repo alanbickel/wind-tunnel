@@ -53,7 +53,7 @@ export class CreateBlankProject {
       },
       createdAt: now,
       updatedAt: now,
-      layout: { nodes: {} },
+      layout: { nodes: {}, groups: [] },
     };
   }
 }

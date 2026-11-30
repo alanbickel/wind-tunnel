@@ -6,9 +6,15 @@ import type {
   Workload,
 } from "../../domain/model/project";
 import type { ValidationIssue } from "../../domain/model/validation-issue";
-import type { ProjectRecord } from "../../application/ports/project-record";
+import type {
+  Group,
+  Layout,
+  ProjectRecord,
+} from "../../application/ports/project-record";
 import type {
   ArchitectureDocument,
+  GroupDocument,
+  LayoutDocument,
   ProjectDocumentV2,
   StepDocument,
   WorkflowDocument,
@@ -54,7 +60,7 @@ export function toProjectRecord(document: ProjectDocumentV2): ProjectRecord {
     ...(document.source === undefined
       ? {}
       : { source: { ...document.source } }),
-    layout: { nodes: { ...document.layout.nodes } },
+    layout: toLayout(document.layout),
   };
 }
 
@@ -74,8 +80,26 @@ export function toProjectDocument(record: ProjectRecord): ProjectDocumentV2 {
     architecture: toArchitectureDocument(project.architecture),
     workflows: project.workflows.map(toWorkflowDocument),
     workloads: project.workloads.map(toWorkloadDocument),
-    layout: { nodes: { ...record.layout.nodes } },
+    layout: toLayoutDocument(record.layout),
   };
+}
+
+/** A layout as the document's: `groups` only when there's one, so a project without groups saves as it did before them. */
+function toLayoutDocument({ nodes, groups }: Layout): LayoutDocument {
+  return {
+    nodes: { ...nodes },
+    ...(groups.length === 0 ? {} : { groups: groups.map(copyGroup) }),
+  };
+}
+
+/** The document's layout as the record's, with no groups if it has none. */
+function toLayout({ nodes, groups = [] }: LayoutDocument): Layout {
+  return { nodes: { ...nodes }, groups: groups.map(copyGroup) };
+}
+
+/** A copy, typed as the document's, which a record's group accepts too. */
+function copyGroup(group: Group): GroupDocument {
+  return { ...group, componentIds: [...group.componentIds] };
 }
 
 // Document to domain

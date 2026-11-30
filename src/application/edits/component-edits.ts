@@ -2,6 +2,7 @@ import { firstFreeName } from "../details/first-free-name";
 import type { Component } from "../../domain/model/project";
 import { valueAt } from "../details/config-value";
 import type { ProjectRecord } from "../ports/project-record";
+import { withoutGroupMember } from "./group-edits";
 
 // Edit commands (ADR-0019): each takes the project record and returns the
 // next one, doing the whole change, so it's one undo step. They don't
@@ -119,8 +120,9 @@ export interface RemoveComponentInput {
 }
 
 /**
- * Removes a component, every edge to or from it, and its place in the
- * layout (ADR-0019, decision 3). Workflow steps that call it stay as they
+ * Removes a component, every edge to or from it, its place in the layout
+ * (ADR-0019, decision 3), and its place in its group, removing the group
+ * if it was the last in it (ADR-0026). Workflow steps that call it stay as they
  * are; they become run issues, which stop only the workloads that use them.
  */
 export function removeComponent(
@@ -145,7 +147,7 @@ export function removeComponent(
       ...project,
       architecture: { ...architecture, components, edges },
     },
-    layout: { ...layout, nodes },
+    layout: withoutGroupMember({ ...layout, nodes }, componentId),
   };
 }
 

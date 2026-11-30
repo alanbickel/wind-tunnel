@@ -36,7 +36,7 @@ describe("CreateBlankProject", () => {
       },
       createdAt: NOW,
       updatedAt: NOW,
-      layout: { nodes: {} },
+      layout: { nodes: {}, groups: [] },
     };
     expect(result).toEqual({ status: "created", record: expected });
     expect(await projects.get("project-1")).toEqual({

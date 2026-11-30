@@ -5,7 +5,7 @@ import { sampleRecord } from "../../application/testing/sample-record";
 import { diagramOf, type DiagramOfOptions } from "./diagram-of";
 
 function withLayout(nodes: ProjectRecord["layout"]["nodes"]): ProjectRecord {
-  return { ...sampleRecord, layout: { nodes } };
+  return { ...sampleRecord, layout: { ...sampleRecord.layout, nodes } };
 }
 
 const NAMES: Readonly<Record<string, string>> = {

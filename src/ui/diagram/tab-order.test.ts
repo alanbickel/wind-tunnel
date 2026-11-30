@@ -16,7 +16,10 @@ describe("inTabOrder", () => {
   // Fails if the `taken` set is dropped: box "b" then appears under both
   // groups, which gives React Flow a duplicate node id.
   it("tabs a box in two groups once, under the first group", () => {
-    const groups = [groupOf("first", ["a", "b"]), groupOf("second", ["b", "c"])];
+    const groups = [
+      groupOf("first", ["a", "b"]),
+      groupOf("second", ["b", "c"]),
+    ];
     const order = inTabOrder({
       groups,
       groupNodes: groups.map((group) => nodeOf(groupNodeIdOf(group.id))),

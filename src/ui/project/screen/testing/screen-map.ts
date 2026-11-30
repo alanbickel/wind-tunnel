@@ -13,6 +13,8 @@ import {
 
 export const COMPONENT: Selection = { kind: "component", componentId: "api" };
 export const EDGE: Selection = { kind: "edge", edgeId: "api-db" };
+/** A visual group, which, like a component or an edge, shows no tab. */
+export const GROUP: Selection = { kind: "group", groupId: "backend" };
 export const WORKFLOW: Selection = { kind: "workflow", workflowId: "order" };
 export const STEP: Selection = {
   kind: "step",
@@ -35,6 +37,7 @@ export const FINDING: Selection = {
 export const EVERY_SELECTION = [
   COMPONENT,
   EDGE,
+  GROUP,
   WORKFLOW,
   STEP,
   WORKLOAD,

@@ -274,8 +274,11 @@ function RemoveButton(props: RemoveButtonProps) {
     <Button
       ref={buttonRef}
       onClick={() => {
-        if (removal.text !== undefined) confirming.ask();
-        else onRemove(removal.target);
+        if (removal.text === undefined) {
+          onRemove(removal.target);
+          return;
+        }
+        confirming.ask();
       }}
     >
       Remove

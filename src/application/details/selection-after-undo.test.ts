@@ -3,7 +3,12 @@ import { renameComponent, removeComponent } from "../edits/component-edits";
 import { removeEdge } from "../edits/edge-edits";
 import { addWorkflow } from "../edits/workflow-edits";
 import { addWorkload, removeWorkload } from "../edits/workload-edits";
-import { makeGroup, removeFromGroup, removeGroup } from "../edits/group-edits";
+import {
+  addToGroup,
+  makeGroup,
+  removeFromGroup,
+  removeGroup,
+} from "../edits/group-edits";
 import type { ProjectRecord } from "../ports/project-record";
 import { sampleRecord } from "../testing/sample-record";
 import type { Selection } from "./selection";
@@ -357,6 +362,24 @@ describe("selectionAfterUndo of a group", () => {
     ];
 
     expect(changes).toEqual([{ kind: "clear" }, { kind: "keep" }]);
+  });
+
+  // Fails if undoing a move that emptied another group, and so brings it
+  // back, moves the selection off the group the user was working in.
+  it("keeps the selected group when the undo brings back an emptied one", () => {
+    const made = makeGroup(sampleRecord, {
+      groupId: "solo",
+      componentId: "api",
+    });
+    const moved = addToGroup(made, { groupId: "backend", componentId: "api" });
+
+    const change = selectionAfterUndo({
+      from: moved,
+      to: made,
+      selection: backend,
+    });
+
+    expect(change).toEqual({ kind: "keep" });
   });
 
   // Fails if a component brought back with the group it was the last in

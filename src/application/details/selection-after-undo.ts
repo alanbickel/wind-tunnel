@@ -47,7 +47,9 @@ export interface KeepChange {
  * that brings back only a workload selects that. One that takes away the
  * selected component, edge, group, workflow, step, or workload clears the
  * selection: a step goes when it leaves its workflow, or its workflow
- * goes. Anything else keeps it.
+ * goes. A selected group that stays, and whose boxes the undo changed, as
+ * undoing a move that emptied another group does, stays selected, though
+ * the undo brings that group back. Anything else keeps it.
  */
 export function selectionAfterUndo({
   from,
@@ -55,7 +57,7 @@ export function selectionAfterUndo({
   selection,
 }: SelectionAfterUndoInput): SelectionChange {
   const stays = selection !== undefined && isIn(to, selection);
-  if (stays && lookup(OUTLASTS_BRINGING_BACK, selection.kind)) {
+  if (stays && outlastsBringingBack({ from, to }, selection)) {
     return { kind: "keep" };
   }
   const brought = broughtBack({ from, to });
@@ -84,6 +86,24 @@ const OUTLASTS_BRINGING_BACK: Record<Selection["kind"], boolean> = {
 
 /** The records either side of an undo or a redo. */
 type ProjectsInput = Pick<SelectionAfterUndoInput, "from" | "to">;
+
+/**
+ * Whether a selection that's still there stays through an undo that brings
+ * something back: by its kind, or, for a group, because the undo changed
+ * its boxes. Then it's the edit being undone, such as a move that emptied
+ * another group, and the user is still working in this group.
+ */
+function outlastsBringingBack(
+  { from, to }: ProjectsInput,
+  selection: Selection,
+): boolean {
+  if (selection.kind !== "group") {
+    return lookup(OUTLASTS_BRINGING_BACK, selection.kind);
+  }
+  const boxes = (record: ProjectRecord): string | undefined =>
+    groupById(record.layout, selection.groupId)?.componentIds.join();
+  return boxes(from) !== boxes(to);
+}
 
 /**
  * The first component `to` has that `from` didn't, else the first such

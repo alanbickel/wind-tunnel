@@ -131,9 +131,9 @@ interface RemovalPlacesResult {
 
 /**
  * The places for each kind of remove. A component's, an edge's, and a
- * group's is the Components tab's list, a workflow's the Workflows tab's "Add workflow",
- * and a workload's the Workloads tab's "Add workload"; each announces from
- * the dock's region (`announceInDock`).
+ * group's is the Components tab's list, a workflow's the Workflows tab's
+ * "Add workflow", and a workload's the Workloads tab's "Add workload"; each
+ * announces from the dock's region (`announceInDock`).
  */
 function useRemovalPlaces(
   announceInDock: RemovalPlace["announce"],

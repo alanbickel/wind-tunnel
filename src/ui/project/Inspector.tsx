@@ -1,5 +1,6 @@
 import { useCallback, useId, type KeyboardEvent, type ReactNode } from "react";
 import type { Selection } from "../../application/details/selection";
+import type { ProjectRecord } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
 import { RunExplanation } from "../run/RunExplanation";
 import type { ProjectRun } from "../run/useProjectRun";
@@ -17,10 +18,13 @@ import { SelectionDetails } from "./SelectionDetails";
 import type { AddAndRemove } from "./useAddAndRemove";
 import type { FocusAfterRedraw } from "./useFocusAfterRedraw";
 import type { ProjectEdits } from "./useProjectEdits";
+import type { GroupEdits } from "./useGroupEdits";
 import type { ProjectSelection } from "./useSelection";
 
 /** What the inspector shows, and what it changes. */
 export interface InspectorProps {
+  /** The record, whose layout holds the visual groups a selection may name. */
+  readonly record: ProjectRecord;
   readonly project: Project;
   readonly projectRun: ProjectRun;
   readonly selecting: ProjectSelection;
@@ -28,6 +32,8 @@ export interface InspectorProps {
   readonly onRemove: AddAndRemove["remove"];
   /** The outline's step lines, where a selected step's remove sends the focus. */
   readonly stepRows: FocusAfterRedraw;
+  /** Makes a group, and moves components in and out of one. */
+  readonly groupEdits: GroupEdits;
 }
 
 /**
@@ -159,6 +165,7 @@ const CONTENTS: Record<
   nothing: Overview,
   component: Details,
   edge: Details,
+  group: Details,
   workflow: Details,
   step: Details,
   "new-workflow": Details,
@@ -176,6 +183,7 @@ const CLOSE_LABELS: Record<ContentKind, string | undefined> = {
   nothing: undefined,
   component: "Close the details",
   edge: "Close the details",
+  group: "Close the details",
   workflow: "Close the details",
   step: "Close the details",
   "new-workflow": "Close the details",
@@ -255,6 +263,7 @@ function useHeadingFocus({ takeFocus }: ProjectSelection): () => boolean {
  */
 function Details(props: InspectorContentProps) {
   const { project, selecting, onEdit, onRemove, stepRows, closable } = props;
+  const { record, groupEdits } = props;
   const { selection, selectWithin, close, takeFocus } = selecting;
   const thisRun = thisRunOf(props.projectRun, selecting);
   if (selection === undefined) return null;
@@ -262,9 +271,11 @@ function Details(props: InspectorContentProps) {
     <section aria-label="Details">
       <SelectionDetails
         project={project}
+        layout={record.layout}
         selection={selection}
         onEdit={onEdit}
         onRemove={onRemove}
+        groupEdits={groupEdits}
         onSelect={selectWithin}
         stepRows={stepRows}
         onClose={close}

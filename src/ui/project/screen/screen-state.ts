@@ -180,6 +180,7 @@ const SELECTING: KindHandlers<Selection, (state: ScreenState) => ScreenState> =
   {
     component: (selection) => (state) => selected(state, selection),
     edge: (selection) => (state) => selected(state, selection),
+    group: (selection) => (state) => selected(state, selection),
     workflow: (selection) => (state) => selectedWorkflow(state, selection),
     step: (selection) => (state) => selectedWorkflow(state, selection),
     workload: (selection) => (state) => selectedWorkload(state, selection),

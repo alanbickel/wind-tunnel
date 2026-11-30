@@ -8,6 +8,7 @@ import { NewCall } from "../use-cases/new-call";
 import { NewEdge } from "../use-cases/new-edge";
 import { NewWorkflow } from "../use-cases/new-workflow";
 import { NewWorkload } from "../use-cases/new-workload";
+import { NewGroup } from "../use-cases/new-group";
 import { SetStepSetting } from "../use-cases/set-step-setting";
 import { SequentialIds } from "./sequential-ids";
 
@@ -77,4 +78,11 @@ export function newWorkload(
   ids: IdGenerator = new SequentialIds("wl"),
 ): NewWorkload {
   return new NewWorkload({ ids });
+}
+
+/** `NewGroup` with ids `group-1`, `group-2`, … unless given others. */
+export function newGroup(
+  ids: IdGenerator = new SequentialIds("group"),
+): NewGroup {
+  return new NewGroup({ ids });
 }

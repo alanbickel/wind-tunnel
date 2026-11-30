@@ -5,6 +5,7 @@ import { awsDescribeSelection } from "../testing/aws-describe-selection";
 import { sampleRecord } from "../testing/sample-record";
 import { shareText } from "./mix-shares";
 import { WORKFLOW_GONE_TEXT } from "./workload-details";
+import { NO_LAYOUT } from "../testing/no-layout";
 
 const describeSelection = awsDescribeSelection();
 const sample = sampleRecord.project;
@@ -22,6 +23,7 @@ function workloadIn(project: Project): WorkloadDetails {
   const [workload] = project.workloads;
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "workload", workloadId: workload?.id ?? "" },
   });
   if (details?.kind !== "workload") throw new Error("No workload");
@@ -210,6 +212,7 @@ describe("a workload's details", () => {
   it("is undefined for a workload the project doesn't have", () => {
     const details = describeSelection.execute({
       project: sample,
+      layout: NO_LAYOUT,
       selection: { kind: "workload", workloadId: "nope" },
     });
 

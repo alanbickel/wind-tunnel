@@ -1,16 +1,17 @@
-import type { Project } from "../../domain/model/project";
 import { stepsOfWorkflow } from "../../domain/model/step-tree";
 import {
   handleKind,
   lookup,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { groupById } from "../edits/group-edits";
+import type { ProjectRecord } from "../ports/project-record";
 import type { Selection } from "./selection";
 
-/** The project an undo or a redo leaves, the one it goes to, and the selection. */
+/** The record an undo or a redo leaves, the one it goes to, and the selection. */
 export interface SelectionAfterUndoInput {
-  readonly from: Project;
-  readonly to: Project;
+  readonly from: ProjectRecord;
+  readonly to: ProjectRecord;
   readonly selection: Selection | undefined;
 }
 
@@ -24,8 +25,8 @@ export interface SelectChange {
 }
 
 /**
- * Clears the selection, whose component, edge, workflow, step, or workload
- * the undo or redo took away.
+ * Clears the selection, whose component, edge, group, workflow, step, or
+ * workload the undo or redo took away.
  */
 export interface ClearChange {
   readonly kind: "clear";
@@ -41,9 +42,10 @@ export interface KeepChange {
  * workflow, step, or workload that's still there stays selected, so its
  * outline, or its rows, show what the undo did to its issues. Otherwise,
  * one that brings back a component, as undoing its remove does, selects
- * it; one that brings back only an edge selects the edge, and one that
- * brings back only a workload selects that. One that takes away the
- * selected component, edge, workflow, step, or workload clears the
+ * it; one that brings back only an edge selects the edge, one that brings
+ * back a group, as undoing its remove does, selects the group, and one
+ * that brings back only a workload selects that. One that takes away the
+ * selected component, edge, group, workflow, step, or workload clears the
  * selection: a step goes when it leaves its workflow, or its workflow
  * goes. Anything else keeps it.
  */
@@ -70,6 +72,7 @@ export function selectionAfterUndo({
 const OUTLASTS_BRINGING_BACK: Record<Selection["kind"], boolean> = {
   component: false,
   edge: false,
+  group: false,
   workflow: true,
   step: true,
   workload: true,
@@ -79,24 +82,27 @@ const OUTLASTS_BRINGING_BACK: Record<Selection["kind"], boolean> = {
   finding: true,
 };
 
-/** The projects either side of an undo or a redo. */
+/** The records either side of an undo or a redo. */
 type ProjectsInput = Pick<SelectionAfterUndoInput, "from" | "to">;
 
 /**
  * The first component `to` has that `from` didn't, else the first such
- * edge, else the first such workload.
+ * edge, else group, else workload. A component brought back with the
+ * group it was alone in is selected, not the group: the component is
+ * what was removed.
  */
 function broughtBack({ from, to }: ProjectsInput): Selection | undefined {
-  const component = firstNew(
-    to.architecture.components,
-    from.architecture.components,
-  );
+  const { architecture } = to.project;
+  const was = from.project.architecture;
+  const component = firstNew(architecture.components, was.components);
   if (component !== undefined) {
     return { kind: "component", componentId: component.id };
   }
-  const edge = firstNew(to.architecture.edges, from.architecture.edges);
+  const edge = firstNew(architecture.edges, was.edges);
   if (edge !== undefined) return { kind: "edge", edgeId: edge.id };
-  const workload = firstNew(to.workloads, from.workloads);
+  const group = firstNew(to.layout.groups, from.layout.groups);
+  if (group !== undefined) return { kind: "group", groupId: group.id };
+  const workload = firstNew(to.project.workloads, from.project.workloads);
   return workload && { kind: "workload", workloadId: workload.id };
 }
 
@@ -115,29 +121,34 @@ function firstNew<T extends Identified>(
 }
 
 /**
- * Whether the project has the selected component, edge, workflow, step, or
- * workload.
+ * Whether the record has the selected component, edge, group, workflow,
+ * step, or workload.
  */
-function isIn(project: Project, selection: Selection): boolean {
-  return handleKind(PRESENCE, selection)(project);
+function isIn(record: ProjectRecord, selection: Selection): boolean {
+  return handleKind(PRESENCE, selection)(record);
 }
 
-const PRESENCE: KindHandlers<Selection, (project: Project) => boolean> = {
+const PRESENCE: KindHandlers<Selection, (record: ProjectRecord) => boolean> = {
   component:
     ({ componentId }) =>
-    ({ architecture }) =>
-      architecture.components.some((c) => c.id === componentId),
+    ({ project }) =>
+      project.architecture.components.some((c) => c.id === componentId),
   edge:
     ({ edgeId }) =>
-    ({ architecture }) =>
-      architecture.edges.some((e) => e.id === edgeId),
+    ({ project }) =>
+      project.architecture.edges.some((e) => e.id === edgeId),
+  group:
+    ({ groupId }) =>
+    ({ layout }) =>
+      groupById(layout, groupId) !== undefined,
   workflow:
     ({ workflowId }) =>
-    ({ workflows }) =>
-      workflows.some((w) => w.id === workflowId),
+    ({ project }) =>
+      project.workflows.some((w) => w.id === workflowId),
   step:
     ({ workflowId, stepId }) =>
-    ({ workflows }) => {
+    ({ project }) => {
+      const { workflows } = project;
       const workflow = workflows.find((w) => w.id === workflowId);
       return (
         workflow !== undefined &&
@@ -147,8 +158,8 @@ const PRESENCE: KindHandlers<Selection, (project: Project) => boolean> = {
   // A draft isn't in the project, and an undo doesn't touch it.
   workload:
     ({ workloadId }) =>
-    ({ workloads }) =>
-      workloads.some((w) => w.id === workloadId),
+    ({ project }) =>
+      project.workloads.some((w) => w.id === workloadId),
   "new-workflow": () => () => true,
   // The run, and a finding, are of the run, not the project.
   run: () => () => true,

@@ -48,6 +48,7 @@ function renderTab({
     addingWorkload: { onAdd: vi.fn(), buttonRef: { current: null } },
     stepRows: { buttons: () => () => undefined, after: vi.fn() },
     announcement: "",
+    groupEdits: { make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() },
   };
   render(
     <UseCasesProvider useCases={fakeUseCases()}>
@@ -201,7 +202,11 @@ describe("ComponentsOverlay", () => {
 
     expect(screen.getByText(/No components yet\. Add one/)).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
-    expect(screen.getByRole("group", { name: "Components and connections" }));
+    expect(
+      screen.getByRole("group", {
+        name: "Components, connections, and groups",
+      }),
+    );
   });
 });
 

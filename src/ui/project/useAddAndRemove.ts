@@ -1,4 +1,8 @@
 import { useCallback, useRef, type RefObject } from "react";
+import {
+  goneGroupsText,
+  removedGroupText,
+} from "../../application/details/group-text";
 import { nameOf } from "../../application/details/name-of";
 import type { Selection } from "../../application/details/selection";
 import {
@@ -6,6 +10,8 @@ import {
   removeComponent,
 } from "../../application/edits/component-edits";
 import { removeEdge } from "../../application/edits/edge-edits";
+import { removeGroup } from "../../application/edits/group-edits";
+import { removeGroupName } from "../../application/edits/group-step-names";
 import { removeWorkflow } from "../../application/edits/workflow-edits";
 import {
   addWorkload,
@@ -42,8 +48,8 @@ export interface AddAndRemove {
    */
   readonly connect: (from: string, to: string) => void;
   /**
-   * Removes the component, edge, workflow, or workload and saves, clears
-   * the selection, moves the focus to the Components tab's list (the
+   * Removes the component, edge, group, workflow, or workload and saves,
+   * clears the selection, moves the focus to the Components tab's list (the
    * Workflows tab's "Add workflow" for a workflow, the Workloads tab's
    * "Add workload" for a workload), since what made the selection may be
    * gone, and announces it in the dock's polite region, since the focus
@@ -55,7 +61,10 @@ export interface AddAndRemove {
   readonly remove: (target: Selection) => void;
   /** The Components tab's list, where a component's or an edge's remove sends the focus. */
   readonly componentsListRef: RefObject<HTMLDivElement | null>;
-  /** "Removed Table.", "Removed Get order.", or "Removed Lunch rush.", for the polite region in the dock. */
+  /**
+   * "Removed Table.", "Removed group auth.", "Removed Get order.", or
+   * "Removed Lunch rush.", for the polite region in the dock.
+   */
   readonly announcement: string;
   /** Says a message in that region, without moving the focus. */
   readonly announce: (message: string) => void;
@@ -121,8 +130,8 @@ interface RemovalPlacesResult {
 }
 
 /**
- * The places for each kind of remove. A component's and an edge's is the
- * Components tab's list, a workflow's the Workflows tab's "Add workflow",
+ * The places for each kind of remove. A component's, an edge's, and a
+ * group's is the Components tab's list, a workflow's the Workflows tab's "Add workflow",
  * and a workload's the Workloads tab's "Add workload"; each announces from
  * the dock's region (`announceInDock`).
  */
@@ -250,7 +259,11 @@ function useRemove({
 interface Removal {
   readonly edit: Edit;
   readonly place: RemovalPlaceName;
-  /** E.g. "Removed Table." or "Removed the edge from API to Function." */
+  /**
+   * E.g. "Removed Table.", "Removed the edge from API to Function.", or,
+   * when the component was the last in its group, "Removed Table. Backend
+   * is gone: it had no other boxes."
+   */
   readonly message: string;
 }
 
@@ -264,20 +277,24 @@ const REMOVALS: KindHandlers<
 > = {
   component:
     ({ componentId }) =>
-    ({ project }) => {
-      const removed = project.architecture.components.find(
+    (record) => {
+      const removed = record.project.architecture.components.find(
         (c) => c.id === componentId,
       );
-      return (
-        removed && {
-          edit: {
-            command: (current) => removeComponent(current, { componentId }),
-            describe: () => `Remove ${removed.name}`,
-          },
-          place: "component",
-          message: `Removed ${removed.name}.`,
-        }
-      );
+      if (removed === undefined) return undefined;
+      const after = removeComponent(record, { componentId });
+      const gone = goneGroupsText({
+        before: record.layout,
+        after: after.layout,
+      });
+      return {
+        edit: {
+          command: (current) => removeComponent(current, { componentId }),
+          describe: () => `Remove ${removed.name}`,
+        },
+        place: "component",
+        message: `Removed ${removed.name}.${gone}`,
+      };
     },
   edge:
     ({ edgeId }) =>
@@ -293,6 +310,21 @@ const REMOVALS: KindHandlers<
         },
         place: "component",
         message: `Removed ${edge}.`,
+      };
+    },
+  // Its components stay, so it asks nothing first (UX design §4).
+  group:
+    ({ groupId }) =>
+    (record) => {
+      const input = { groupId };
+      if (removeGroup(record, input) === record) return undefined;
+      return {
+        edit: {
+          command: (current) => removeGroup(current, input),
+          describe: () => removeGroupName(record, input),
+        },
+        place: "component",
+        message: removedGroupText(record, input),
       };
     },
   workflow:

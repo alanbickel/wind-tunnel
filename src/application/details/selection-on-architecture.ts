@@ -71,6 +71,9 @@ const ON_ARCHITECTURE: KindHandlers<
       return { ringed: NO_PARTS, path: pathOf(project, workflow) };
     },
   step: (selection) => (project) => stepOn(project, selection),
+  // A group marks its boundary, not its boxes (UX design §5), so it rings
+  // no component or edge.
+  group: () => () => NOTHING_SHOWN,
   // A workload is traffic, not part of the architecture.
   workload: () => () => NOTHING_SHOWN,
   // A draft isn't on the diagram until it's saved.

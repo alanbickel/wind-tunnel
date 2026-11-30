@@ -8,6 +8,7 @@ import type { Project, Step, StepSettings } from "../../domain/model/project";
 import type { StepDetails } from "../details/details";
 import { itemStoreUseCases } from "../testing/item-store-types";
 import { InMemoryProjectRepository } from "../testing/in-memory-project-repository";
+import { NO_LAYOUT } from "../testing/no-layout";
 
 // A selected step's request settings (ADR-0024), as DescribeSelection
 // reads them over the item store's types: a read takes itemSizeKb
@@ -26,6 +27,7 @@ function projectWith(call: Step): Project {
 function storeStepDetails(project: Project): StepDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "step", workflowId: "w", stepId: "store-read" },
   });
   if (details?.kind !== "step") throw new Error("No store-read step");

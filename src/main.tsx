@@ -22,6 +22,7 @@ import { CheckWorkloads } from "./application/use-cases/check-workloads";
 import { NameComponents } from "./application/use-cases/name-components";
 import { NewComponent } from "./application/use-cases/new-component";
 import { NewEdge } from "./application/use-cases/new-edge";
+import { NewGroup } from "./application/use-cases/new-group";
 import type { IdGenerator } from "./application/ports/id-generator";
 import { ChangeStep } from "./application/use-cases/change-step";
 import { SetStepSetting } from "./application/use-cases/set-step-setting";
@@ -104,13 +105,13 @@ function createUseCases(database: ProjectDatabase): UseCases {
   };
 }
 
-/** What the use cases that start a new component, call, edge, or workflow draw on. */
+/** What the use cases that start a new component, call, edge, workflow, or group draw on. */
 interface StartersDependencies {
   readonly registry: ComponentRegistry;
   readonly ids: IdGenerator;
 }
 
-/** The use cases that give a new component, call, edge, or workflow its ids and defaults. */
+/** The use cases that give a new component, call, edge, workflow, or group its ids and defaults. */
 function createStarters({
   registry,
   ids,
@@ -122,6 +123,7 @@ function createStarters({
   | "newEdge"
   | "newWorkflow"
   | "newWorkload"
+  | "newGroup"
 > {
   return {
     newComponent: new NewComponent({ registry, ids }),
@@ -130,6 +132,7 @@ function createStarters({
     newEdge: new NewEdge({ registry, ids }),
     newWorkflow: new NewWorkflow({ registry, ids }),
     newWorkload: new NewWorkload({ ids }),
+    newGroup: new NewGroup({ ids }),
   };
 }
 

@@ -6,6 +6,7 @@ import { awsDescribeSelection } from "../../../application/testing/aws-describe-
 import type { Project, Workflow } from "../../../domain/model/project";
 import { projectA, projectB } from "../testing/scenario-runs";
 import { outlineLines } from "./outline-lines";
+import { NO_LAYOUT } from "../../../application/testing/no-layout";
 
 // The worked example in docs/architecture/workflow-editor.md: each
 // template's workflows as Details outlines them, with "Used by", laid out
@@ -20,6 +21,7 @@ const describeSelection = awsDescribeSelection();
 function detailsOf(project: Project, { id }: Workflow): WorkflowDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "workflow", workflowId: id },
   });
   if (details?.kind !== "workflow") throw new Error(`No workflow ${id}`);

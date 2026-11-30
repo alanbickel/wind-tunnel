@@ -24,10 +24,12 @@ function renderDetails(selection: Selection) {
     <UseCasesProvider useCases={useCases}>
       <SelectionDetails
         project={sampleRecord.project}
+        layout={sampleRecord.layout}
         selection={selection}
         onEdit={onEdit}
         onClose={vi.fn()}
         onRemove={vi.fn()}
+        groupEdits={{ make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() }}
         onSelect={onSelect}
         stepRows={{ buttons: () => () => undefined, after }}
         takeFocus={() => false}

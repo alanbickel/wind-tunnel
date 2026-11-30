@@ -10,6 +10,7 @@ import type { ProfileLine } from "./profile-line";
 export type Details =
   | ComponentDetails
   | EdgeDetails
+  | GroupDetails
   | WorkflowDetails
   | StepDetails
   | WorkloadDetails;
@@ -73,6 +74,58 @@ export interface ComponentDetails {
    * has no edge to yet, in project order.
    */
   readonly connectTargets: readonly ConnectTarget[];
+  /** The visual group it's in; undefined if it's in none. */
+  readonly group: GroupName | undefined;
+  /**
+   * The groups "Add to a group" offers: every visual group but its own, in
+   * the layout's order.
+   */
+  readonly otherGroups: readonly GroupName[];
+  /**
+   * Whether "Add to a group" offers New group: not while it's alone in its
+   * group, where a new group would only rename that one.
+   */
+  readonly offersNewGroup: boolean;
+}
+
+/** A group, by its id and its name, as a component's details name it. */
+export interface GroupName {
+  readonly groupId: string;
+  readonly name: string;
+}
+
+/**
+ * A visual group (UX design §4, "Groups"): its name, its components, and
+ * the ones it can add. Removing it asks nothing, since its components stay
+ * and only the boundary goes, so it has no removal text.
+ */
+export interface GroupDetails {
+  readonly kind: "group";
+  readonly groupId: string;
+  readonly name: string;
+  /** Its components, in the group's order. */
+  readonly members: readonly GroupMember[];
+  /**
+   * The components "Add a component…" offers: every one not in this
+   * group, in project order, each saying which other group it's in.
+   */
+  readonly candidates: readonly GroupCandidate[];
+}
+
+/** A component in a group. */
+export interface GroupMember {
+  readonly componentId: string;
+  readonly name: string;
+}
+
+/** A component a group can add. */
+export interface GroupCandidate {
+  readonly componentId: string;
+  /**
+   * Its name, then the group it's in, if any: "fn-orders, in orders
+   * service", or "orders-db".
+   */
+  readonly label: string;
 }
 
 /** A component "Connect to…" offers. */

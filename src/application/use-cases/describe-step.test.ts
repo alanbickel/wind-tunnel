@@ -3,6 +3,7 @@ import type { Edge, Project } from "../../domain/model/project";
 import type { StepDetails } from "../details/details";
 import { awsDescribeSelection } from "../testing/aws-describe-selection";
 import { sampleRecord } from "../testing/sample-record";
+import { NO_LAYOUT } from "../testing/no-layout";
 
 // A selected step, as DescribeSelection describes it on its own: its line
 // of the outline, and how a request reaches it (UX design §5). Its
@@ -19,6 +20,7 @@ function stepIn(
 ): StepDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "step", workflowId, stepId },
   });
   if (details?.kind !== "step") throw new Error(`No ${stepId}`);
@@ -80,6 +82,7 @@ describe("DescribeSelection of a step", () => {
     const step = stepIn(sample, "read", "fn-invoke");
     const workflow = describeSelection.execute({
       project: sample,
+      layout: NO_LAYOUT,
       selection: { kind: "workflow", workflowId: "read" },
     });
     const line =

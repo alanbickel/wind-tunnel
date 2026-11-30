@@ -1,16 +1,20 @@
 import type { ComponentType } from "../../domain/components/component-registry";
 import type { Component, Project } from "../../domain/model/project";
+import type { Layout } from "../ports/project-record";
 import { workflowsCalling } from "./called-by";
 import { valueAt } from "./config-value";
 import { connectTargets } from "./connect-targets";
 import type { ComponentDetails, SettingDetails } from "./details";
 import type { ConfigFieldDescriptor, TypeFields } from "./field-descriptor";
+import { componentGroups } from "./group-details";
 import { removalText } from "./removal-text";
 import { defaultNote, settingValueText } from "./setting-text";
 
 /** A component, and what's known about its type. */
 export interface ComponentDetailsInput {
   readonly project: Project;
+  /** The record's layout, whose visual groups say which group it's in. */
+  readonly layout: Layout;
   readonly component: Component;
   /** Undefined if the registry has no such type. */
   readonly type: ComponentType | undefined;
@@ -23,13 +27,14 @@ export interface ComponentDetailsInput {
 /**
  * A component's details: its name and type, each setting as its descriptor
  * reads it, with the type's default, the workflows that call it, what
- * removing it would take, and the components it can connect to. A
+ * removing it would take, the components it can connect to, and the
+ * visual group it's in, with the ones it could move to. A
  * setting with no descriptor is still listed, by its key, so none is hidden.
  */
 export function componentDetails(
   input: ComponentDetailsInput,
 ): ComponentDetails {
-  const { project, component, type, displayNameOf } = input;
+  const { project, layout, component, type, displayNameOf } = input;
   return {
     kind: "component",
     componentId: component.id,
@@ -44,6 +49,7 @@ export function componentDetails(
       componentId: component.id,
       displayNameOf,
     }),
+    ...componentGroups(layout, component.id),
   };
 }
 

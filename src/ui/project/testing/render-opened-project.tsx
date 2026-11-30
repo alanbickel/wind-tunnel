@@ -12,6 +12,7 @@ import {
   awsChangeStep,
   awsNewCall,
   awsNewWorkflow,
+  newGroup,
   newWorkload,
 } from "../../../application/testing/aws-component-types";
 import { awsDescribeSelection } from "../../../application/testing/aws-describe-selection";
@@ -128,6 +129,7 @@ function buildUseCases({
     newEdge: awsNewEdge(),
     newWorkflow: awsNewWorkflow(),
     newWorkload: newWorkload(),
+    newGroup: newGroup(),
     saveProject: input.saveProject ?? awsSaveProject(projects),
     ...input.useCases,
   });

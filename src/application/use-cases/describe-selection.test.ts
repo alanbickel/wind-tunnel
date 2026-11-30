@@ -7,6 +7,7 @@ import type {
 } from "../details/details";
 import { awsDescribeSelection } from "../testing/aws-describe-selection";
 import { sampleRecord } from "../testing/sample-record";
+import { NO_LAYOUT } from "../testing/no-layout";
 
 const describeSelection = awsDescribeSelection();
 const sample = sampleRecord.project;
@@ -14,6 +15,7 @@ const sample = sampleRecord.project;
 function componentIn(project: Project, componentId: string): ComponentDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "component", componentId },
   });
   if (details?.kind !== "component") throw new Error(`No ${componentId}`);
@@ -23,6 +25,7 @@ function componentIn(project: Project, componentId: string): ComponentDetails {
 function edgeIn(project: Project, edgeId: string): EdgeDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "edge", edgeId },
   });
   if (details?.kind !== "edge") throw new Error(`No ${edgeId}`);
@@ -32,6 +35,7 @@ function edgeIn(project: Project, edgeId: string): EdgeDetails {
 function workflowIn(project: Project, workflowId: string): WorkflowDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "workflow", workflowId },
   });
   if (details?.kind !== "workflow") throw new Error(`No ${workflowId}`);
@@ -452,9 +456,13 @@ describe("DescribeSelection", () => {
       { kind: "step", workflowId: "gone", stepId: "fn-invoke" },
       { kind: "step", workflowId: "read", stepId: "gone" },
     ] as const) {
-      expect(describeSelection.execute({ project: sample, selection })).toBe(
-        undefined,
-      );
+      expect(
+        describeSelection.execute({
+          project: sample,
+          layout: NO_LAYOUT,
+          selection,
+        }),
+      ).toBe(undefined);
     }
   });
 });

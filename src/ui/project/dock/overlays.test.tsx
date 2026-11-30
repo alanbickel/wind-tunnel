@@ -94,6 +94,7 @@ function propsOf(
     addingWorkload: { onAdd: vi.fn(), buttonRef: { current: null } },
     stepRows: { buttons: () => () => undefined, after: vi.fn() },
     announcement: "",
+    groupEdits: { make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() },
   };
 }
 

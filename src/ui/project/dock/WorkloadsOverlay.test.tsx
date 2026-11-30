@@ -47,6 +47,7 @@ function propsOf(input: TabInput): OverlayProps {
   } as Partial<ProjectSelection> as ProjectSelection;
   const addingWorkload = { onAdd: vi.fn(), buttonRef: { current: null } };
   return {
+    record: sampleRecord,
     project: input.project ?? sampleRecord.project,
     selecting,
     onEdit: vi.fn(),

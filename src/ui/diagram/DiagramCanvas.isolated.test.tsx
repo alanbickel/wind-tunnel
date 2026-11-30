@@ -10,7 +10,7 @@ import {
   stubDiagramBrowserApis,
   stubMeasuringResizeObserver,
 } from "./testing/stub-diagram-browser-apis";
-import { KEYBOARD_MOVE_PAUSE_MS } from "./useNodeMoves";
+import { KEYBOARD_MOVE_PAUSE_MS } from "./useKeyboardMoves";
 
 const fitView = vi.fn(() => Promise.resolve(true));
 const zoomIn = vi.fn(() => Promise.resolve(true));

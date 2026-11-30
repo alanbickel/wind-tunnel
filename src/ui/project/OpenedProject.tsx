@@ -2,6 +2,12 @@ import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { nameOf } from "../../application/details/name-of";
 import { workloadAfterRemoval } from "../../application/details/workload-after-removal";
 import type { Selection } from "../../application/details/selection";
+import {
+  groupById,
+  moveGroup,
+  type MoveGroupInput,
+} from "../../application/edits/group-edits";
+import { moveGroupName } from "../../application/edits/group-step-names";
 import { moveComponent } from "../../application/edits/layout-edits";
 import type {
   Point,
@@ -220,11 +226,13 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
   const changes = useAddAndRemove(edits, selecting);
   const undoRedo = useUndoRedo(edits, selecting);
   useUndoShortcuts(undoRedo);
-  const move = useMove({
+  const moveInput = {
     edit: edits.edit,
     project: edits.record.project,
     announce: changes.announce,
-  });
+  };
+  const move = useMove(moveInput);
+  const groupMove = useGroupMove(moveInput);
   const remove = usePickingRemove({ changes, edits, projectRun });
   const groupEdits = useGroupEdits({ edits, selecting, changes });
   const dockChanges = useDockChanges(changes);
@@ -235,6 +243,7 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
     selecting,
     changes,
     move,
+    groupMove,
     badges: projectRun.badges,
   });
   const held = { edits, projectRun, selecting, undoRedo, stepRows };
@@ -251,7 +260,7 @@ const MemoArchitectureView = memo(ArchitectureView);
 
 /** The architecture, from what the screen holds. */
 function useArchitecture(input: ArchitectureInput) {
-  const { edits, selecting, changes, move, badges } = input;
+  const { edits, selecting, changes, move, groupMove, badges } = input;
   const { selection, select, clear } = selecting;
   const offering = useOffering({ edits, selecting, changes });
   return (
@@ -262,6 +271,7 @@ function useArchitecture(input: ArchitectureInput) {
       onClear={clear}
       onConnect={changes.connect}
       onMove={move}
+      onGroupMove={groupMove}
       badges={badges}
       offering={offering}
     />
@@ -314,6 +324,7 @@ interface ArchitectureInput {
   readonly selecting: ProjectSelection;
   readonly changes: AddAndRemove;
   readonly move: Move;
+  readonly groupMove: GroupMove;
   readonly badges: ProjectRun["badges"];
 }
 
@@ -352,6 +363,36 @@ function useMove({ edit, project, announce }: MoveInput): Move {
       if (change.moved) announce(`Moved ${name}.`);
     },
     [edit, project, announce],
+  );
+}
+
+/** Moves every component in a group by an offset on the diagram. */
+type GroupMove = (move: MoveGroupInput) => void;
+
+/**
+ * Saves a group's move, every component in it by the same offset, as one
+ * edit, so one Undo puts them all back, and announces it, as `useMove`
+ * does a component's. A move that changes nothing saves nothing, so says
+ * nothing, and the run on screen stays current.
+ */
+function useGroupMove({ edit, announce }: MoveInput): GroupMove {
+  return useCallback(
+    (move: MoveGroupInput) => {
+      // An object, so what the command sets reads as set after it.
+      const change = { moved: false, name: move.groupId };
+      edit({
+        command: (record) => {
+          const group = groupById(record.layout, move.groupId);
+          change.name = group?.name ?? move.groupId;
+          const next = moveGroup(record, move);
+          change.moved = next !== record;
+          return next;
+        },
+        describe: (record) => moveGroupName(record, move),
+      });
+      if (change.moved) announce(`Moved ${change.name}.`);
+    },
+    [edit, announce],
   );
 }
 

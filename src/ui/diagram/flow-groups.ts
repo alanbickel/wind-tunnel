@@ -5,7 +5,7 @@ import type { MeasuredSizes } from "./useMeasuredSizes";
 import { toFlowGroup, type GroupFit } from "./to-react-flow";
 
 /** A group and the rectangle that fits its boxes, before its layer is chosen. */
-type FittedGroup = Omit<GroupFit, "zIndex" | "description">;
+type FittedGroup = Omit<GroupFit, "zIndex" | "description" | "movable">;
 
 /** What the boundaries are drawn from. */
 export interface FlowGroupsInput {
@@ -16,6 +16,8 @@ export interface FlowGroupsInput {
   readonly marks: DiagramMarks;
   /** What a screen reader is told to do with a group; undefined if groups can't be selected. */
   readonly description: string | undefined;
+  /** Whether a boundary can be dragged, which moves its group. */
+  readonly movable: boolean;
 }
 
 /** The area of a boundary. */
@@ -47,6 +49,7 @@ export function flowGroupsOf({
   sizes,
   marks,
   description,
+  movable,
 }: FlowGroupsInput): Node[] {
   const positions = new Map(nodes.map((n) => [n.id, n.position]));
   const fits = groups.flatMap((group): FittedGroup[] => {
@@ -58,7 +61,12 @@ export function flowGroupsOf({
   const layers = layersOf(fits);
   return fits.map((fit) =>
     toFlowGroup(
-      { ...fit, zIndex: layers.get(fit.group.id) ?? -1, description },
+      {
+        ...fit,
+        zIndex: layers.get(fit.group.id) ?? -1,
+        description,
+        movable,
+      },
       marks,
     ),
   );

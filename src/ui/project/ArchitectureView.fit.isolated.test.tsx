@@ -36,6 +36,7 @@ function View() {
       onClear={vi.fn()}
       onConnect={vi.fn()}
       onMove={vi.fn()}
+      onGroupMove={vi.fn()}
       offering={{ onEdit: vi.fn(), onSelect: vi.fn(), announce: vi.fn() }}
     />
   );

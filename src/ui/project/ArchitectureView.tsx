@@ -4,6 +4,7 @@ import type {
   ProjectRecord,
 } from "../../application/ports/project-record";
 import type { Selection } from "../../application/details/selection";
+import type { MoveGroupInput } from "../../application/edits/group-edits";
 import {
   selectionOnArchitecture,
   type ArchitectureParts,
@@ -35,6 +36,8 @@ export interface ArchitectureViewProps {
   readonly onConnect: (from: string, to: string) => void;
   /** Moves a component to where it was put on the diagram. */
   readonly onMove: (componentId: string, position: Point) => void;
+  /** Moves every component in a group by how far the group was moved on the diagram. */
+  readonly onGroupMove: (move: MoveGroupInput) => void;
   /** The run on screen's status badges, drawn on the boxes; none before the first run. */
   readonly badges?: RunBadges | undefined;
   /**
@@ -57,8 +60,9 @@ export interface ArchitectureViewProps {
  * Details is the keyboard's way. With a
  * workflow selected, each arrow leaving a box in its path has a "+" that adds
  * a call along it; the outline's "Add a call from …" is the keyboard's way. A
- * box moves by dragging it, or with the arrow keys once it has the focus;
- * its place is only visual, so the lists don't change. With no
+ * box moves by dragging it, or with the arrow keys once it has the focus,
+ * and a group, with its boxes, by its boundary the same way; a place is
+ * only visual, so the lists don't change. With no
  * components, a line on the canvas says what to do instead (UX design
  * §2.1 step 1), and zoom is unusable. The workflows are the dock's
  * Workflows tab. The rail comes first in the tab order.
@@ -149,6 +153,7 @@ function Drawing(props: DrawingProps) {
       onMove={({ id, position }) => {
         onMove(id, position);
       }}
+      onGroupMove={props.onGroupMove}
       onZoom={props.onZoom}
       fitLeftInsetPx={props.railInsetPx}
     />

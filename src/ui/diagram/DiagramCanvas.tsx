@@ -25,6 +25,7 @@ import {
   type DiagramItem,
   type EdgeOffer,
   type DiagramMarks,
+  type DiagramGroupMove,
   type DiagramMove,
   type DiagramNode,
 } from "./diagram-model";
@@ -39,11 +40,8 @@ import { flowGroupsOf } from "./flow-groups";
 import { GROUP_NODE_TYPES } from "./GroupBoundaryNode";
 import { groupIdOfNode } from "./group-node";
 import { useMeasuredSizes, type MeasuredSizes } from "./useMeasuredSizes";
-import {
-  useNodeMoves,
-  type HeldPositions,
-  type NodeMoves,
-} from "./useNodeMoves";
+import type { HeldPositions } from "./node-moving";
+import { useNodeMoves, type NodeMoves } from "./useNodeMoves";
 
 /**
  * React Flow still points each box and arrow at a description, which by
@@ -141,6 +139,7 @@ export interface DiagramCanvasProps {
   readonly onSelect?: ((item: DiagramItem | undefined) => void) | undefined;
   readonly onConnect?: ((connection: DiagramConnection) => void) | undefined;
   readonly onMove?: ((move: DiagramMove) => void) | undefined;
+  readonly onGroupMove?: ((move: DiagramGroupMove) => void) | undefined;
   /** Called with the zoom actions once they work, and with undefined when they go. */
   readonly onZoom?: ((zoom: ZoomActions | undefined) => void) | undefined;
   /**
@@ -209,7 +208,7 @@ function useFitState(leftInsetPx: number): Fitting {
 /** What the canvas draws, and what a move and a selection are reported to. */
 type FlowItemsInput = Pick<
   DiagramCanvasProps,
-  "content" | "marks" | "offers" | "onMove" | "onSelect"
+  "content" | "marks" | "offers" | "onMove" | "onGroupMove" | "onSelect"
 >;
 
 /** What the nodes are drawn from, once the moves are held and the sizes measured. */
@@ -220,6 +219,8 @@ interface FlowNodesInput {
   readonly sizes: MeasuredSizes;
   /** What a screen reader is told to do with a group; undefined if groups can't be selected. */
   readonly groupDescription: string | undefined;
+  /** Whether a group's boundary can be dragged, which moves the group. */
+  readonly groupsMovable: boolean;
 }
 
 /**
@@ -235,6 +236,7 @@ function flowNodesOf(input: FlowNodesInput): Node[] {
     sizes,
     marks,
     description: groupDescription,
+    movable: input.groupsMovable,
   });
   const boxNodes = boxes.map((box) => sized(toFlowNode(box, marks), sizes));
   return inTabOrder({ groups: content.groups, groupNodes, boxNodes });
@@ -260,15 +262,21 @@ function useFlowItems({
   marks = NO_MARKS,
   offers,
   onMove,
+  onGroupMove,
   onSelect,
 }: FlowItemsInput): FlowItems {
-  const { positions, props } = useNodeMoves({ nodes: content.nodes, onMove });
+  const { nodes: boxes, groups } = content;
+  const moves = useNodeMoves({ nodes: boxes, groups, onMove, onGroupMove });
+  const { positions, props } = moves;
   const { sizes, remember } = useMeasuredSizes();
-  const groupDescription = groupDescriptionOf(onSelect);
-  const nodes = useMemo(
-    () => flowNodesOf({ content, marks, positions, sizes, groupDescription }),
-    [content, marks, positions, sizes, groupDescription],
-  );
+  const nodes = useFlowNodes({
+    content,
+    marks,
+    positions,
+    sizes,
+    groupDescription: groupDescriptionOf({ onSelect, onGroupMove }),
+    groupsMovable: onGroupMove !== undefined,
+  });
   const edges = useMemo(
     () => edgesOf({ content, marks, offers }),
     [content, marks, offers],
@@ -278,6 +286,24 @@ function useFlowItems({
     props.onNodesChange?.(changes);
   };
   return { nodes, edges, nodeProps: { ...props, onNodesChange } };
+}
+
+/** The nodes as `flowNodesOf` draws them, drawn again only when what they're drawn from changes. */
+function useFlowNodes(input: FlowNodesInput): Node[] {
+  const { content, marks, positions, sizes } = input;
+  const { groupDescription, groupsMovable } = input;
+  return useMemo(
+    () =>
+      flowNodesOf({
+        content,
+        marks,
+        positions,
+        sizes,
+        groupDescription,
+        groupsMovable,
+      }),
+    [content, marks, positions, sizes, groupDescription, groupsMovable],
+  );
 }
 
 /** The arrows as React Flow takes them: marked, numbered, and with their offers. */
@@ -323,16 +349,21 @@ function descriptionsOf(abilities: Abilities): Partial<AriaLabelConfig> {
   };
 }
 
+/** What the canvas reports to, which decides what a group can do. */
+type GroupAbilities = Pick<DiagramCanvasProps, "onSelect" | "onGroupMove">;
+
 /**
- * What a group's tab stop is described as: it can be selected and nothing
- * else, so no sentence about connecting. Undefined without `onSelect`, where
- * a group is inert.
+ * What a group's tab stop is described as: it can be selected, and moved
+ * if `onGroupMove` is given, but not connected. Undefined without
+ * `onSelect`, where a group is inert.
  */
-function groupDescriptionOf(
-  onSelect: DiagramCanvasProps["onSelect"],
-): string | undefined {
+function groupDescriptionOf({
+  onSelect,
+  onGroupMove,
+}: GroupAbilities): string | undefined {
   if (onSelect === undefined) return undefined;
-  return `${SELECT_SENTENCE} ${TEXT_VERSION}`;
+  const sentences = [SELECT_SENTENCE, onGroupMove && MOVE_SENTENCE];
+  return [...sentences, TEXT_VERSION].filter(Boolean).join(" ");
 }
 
 /** A sentence for each thing a box can do, or "Read-only.", then the text version. */

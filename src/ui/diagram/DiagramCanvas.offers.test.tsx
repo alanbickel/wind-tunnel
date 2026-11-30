@@ -35,6 +35,7 @@ const content: DiagramContent = {
     { id: "a-b", source: "a", target: "b" },
     { id: "b-c", source: "b", target: "c" },
   ],
+  groups: [],
 };
 
 const LABEL = "Add a call from a to b";

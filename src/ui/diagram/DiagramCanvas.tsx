@@ -33,7 +33,9 @@ import { nodeIdOf } from "./node-id-of";
 import type { ZoomActions } from "./zoom-actions";
 import { toFlowEdge, toFlowNode, withOffer } from "./to-react-flow";
 import { OFFER_EDGE_TYPE, OfferEdge } from "./OfferEdge";
-import { NODE_TYPES } from "./BoxNode";
+import { NODE_TYPES as BOX_NODE_TYPES } from "./BoxNode";
+import { flowGroupsOf } from "./flow-groups";
+import { GROUP_NODE_TYPES } from "./GroupBoundaryNode";
 import { useMeasuredSizes, type MeasuredSizes } from "./useMeasuredSizes";
 import {
   useNodeMoves,
@@ -123,6 +125,9 @@ function ReportZoom({ onZoom, fit, viewMoved }: ReportZoomProps) {
 
   return null;
 }
+
+/** The boxes, and the groups' boundaries behind them. */
+const NODE_TYPES = { ...BOX_NODE_TYPES, ...GROUP_NODE_TYPES };
 
 /** The arrows with an offer are drawn by the offer edge; the rest are React Flow's own. */
 const EDGE_TYPES = { [OFFER_EDGE_TYPE]: OfferEdge };
@@ -231,13 +236,17 @@ function useFlowItems({
 }: FlowItemsInput): FlowItems {
   const { positions, props } = useNodeMoves({ nodes: content.nodes, onMove });
   const { sizes, remember } = useMeasuredSizes();
-  const nodes = useMemo(
-    () =>
-      content.nodes.map((node) =>
-        sized(toFlowNode(placed(node, positions), marks), sizes),
-      ),
-    [content.nodes, marks, positions, sizes],
-  );
+  const nodes = useMemo(() => {
+    const boxes = content.nodes.map((node) => placed(node, positions));
+    const groups = flowGroupsOf({
+      groups: content.groups,
+      nodes: boxes,
+      sizes,
+      marks,
+    });
+    const flowBoxes = boxes.map((box) => sized(toFlowNode(box, marks), sizes));
+    return [...groups, ...flowBoxes];
+  }, [content.nodes, content.groups, marks, positions, sizes]);
   const edges = useMemo(
     () => edgesOf({ content, marks, offers }),
     [content, marks, offers],

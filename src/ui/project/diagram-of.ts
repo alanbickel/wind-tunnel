@@ -47,6 +47,12 @@ export function diagramOf(
       nodeOf({ component, position: positionOf(component), ...options }),
     ),
     edges: edges.map(({ id, from, to }) => ({ id, source: from, target: to })),
+    groups: layout.groups.map(({ id, name, componentIds }) => ({
+      id,
+      label: name,
+      kind: "visual",
+      nodeIds: componentIds,
+    })),
   };
 }
 

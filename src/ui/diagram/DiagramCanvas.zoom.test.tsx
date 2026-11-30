@@ -35,6 +35,7 @@ const content: DiagramContent = {
     },
   ],
   edges: [],
+  groups: [],
 };
 
 /** The diagram's zoom level, as React Flow draws it. */

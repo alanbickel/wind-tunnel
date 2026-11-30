@@ -2,11 +2,14 @@ import { MarkerType, Position, type Edge, type Node } from "@xyflow/react";
 import {
   isAmong,
   type DiagramEdge,
+  type DiagramGroup,
   type DiagramItem,
   type DiagramMarks,
   type DiagramNode,
   type EdgeOffer,
 } from "./diagram-model";
+import type { GroupBounds } from "./group-bounds";
+import { GROUP_BOUNDARY_CLASS, GROUP_NODE_TYPE } from "./GroupBoundaryNode";
 import { NodeCard } from "./NodeCard";
 import { OFFER_EDGE_TYPE } from "./OfferEdge";
 
@@ -62,6 +65,48 @@ export function toFlowNode(node: DiagramNode, marks: DiagramMarks): Node {
     data: {
       label: <NodeCard node={node} />,
     },
+  };
+}
+
+/** A group's boundary, fitted to its boxes, and how far down it's drawn. */
+export interface GroupFit {
+  readonly group: DiagramGroup;
+  readonly bounds: GroupBounds;
+  /**
+   * The boundary's `zIndex`, below the boxes and the arrows (which are at 0,
+   * the arrows over the boxes); a smaller boundary is higher than the larger
+   * one it overlaps.
+   */
+  readonly zIndex: number;
+}
+
+/**
+ * A group's boundary as React Flow takes it: our own node type, placed and
+ * sized to the bounds, behind everything. It's inert: not draggable,
+ * selectable, focusable, or connectable, and hidden from screen readers.
+ * It has the `selected` class when the group is selected, and never takes
+ * the path or faded class.
+ */
+export function toFlowGroup(
+  { group, bounds, zIndex }: GroupFit,
+  marks: DiagramMarks,
+): Node {
+  return {
+    id: `${GROUP_NODE_TYPE}:${group.id}`,
+    type: GROUP_NODE_TYPE,
+    className: GROUP_BOUNDARY_CLASS,
+    position: { x: bounds.x, y: bounds.y },
+    width: bounds.width,
+    height: bounds.height,
+    zIndex,
+    selected: isAmong(marks.selected, { kind: "group", id: group.id }),
+    draggable: false,
+    selectable: false,
+    focusable: false,
+    connectable: false,
+    deletable: false,
+    domAttributes: { "aria-hidden": true },
+    data: { label: group.label },
   };
 }
 

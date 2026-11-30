@@ -17,6 +17,7 @@ const content: DiagramContent = {
     },
   ],
   edges: [],
+  groups: [],
 };
 
 /** `Diagram` as the app gets it when React Flow's chunk won't load. */

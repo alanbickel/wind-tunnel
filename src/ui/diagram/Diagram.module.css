@@ -111,6 +111,14 @@
   stroke-width: calc(2 * var(--line-width-thick));
 }
 
+/* A group's boundary is a picture only for now: it takes no clicks, so one
+   on it reaches the pane and clears the selection. Its selection mark is
+   its own (GroupBoundary.module.css), not a box's bar on the wrapper. */
+.diagram :global(.react-flow__node.group-boundary) {
+  pointer-events: none;
+  box-shadow: none;
+}
+
 /* An arrow's offer, such as adding a call: a small "+" button at the
    arrow's middle, in React Flow's label layer, which takes no pointer
    events unless a child asks. OfferEdge sets its place. */

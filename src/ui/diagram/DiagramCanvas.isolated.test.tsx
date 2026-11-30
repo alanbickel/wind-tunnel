@@ -22,7 +22,7 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
   useReactFlow: () => ({ fitView, zoomIn, zoomOut }),
 }));
 
-const content: DiagramContent = { nodes: [], edges: [] };
+const content: DiagramContent = { nodes: [], edges: [], groups: [] };
 
 /** Sets the size React Flow measures its box at (jsdom lays nothing out). */
 function measureBoxAt(width: number, height: number): void {
@@ -199,6 +199,7 @@ describe("DiagramCanvas's connections", () => {
       },
     ],
     edges: [],
+    groups: [],
   };
   beforeEach(() => {
     stubDiagramBrowserApis();
@@ -269,6 +270,7 @@ describe("DiagramCanvas's moves", () => {
       },
     ],
     edges: [],
+    groups: [],
   };
   beforeEach(() => {
     stubDiagramBrowserApis();

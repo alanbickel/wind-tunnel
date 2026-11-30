@@ -93,6 +93,8 @@ export interface GroupFit {
    * be selected, which leaves it inert.
    */
   readonly description: string | undefined;
+  /** Whether the boundary can be dragged, which moves the group's boxes with it. */
+  readonly movable: boolean;
 }
 
 /** The attribute that names the group, which React Flow's `domAttributes` type doesn't know as a `data-` name. */
@@ -129,13 +131,14 @@ function accessOf({ group, memberCount, description }: GroupFit): GroupAccess {
 
 /**
  * A group's boundary as React Flow takes it: our own node type, placed and
- * sized to the bounds, behind everything. It can't be dragged or connected.
- * A click on it is reported by the canvas, and when it can be selected it is
- * a tab stop (see `accessOf`). It has the `selected` class when the group
- * is selected, and never takes the path or faded class.
+ * sized to the bounds, behind everything. It can't be connected, and is
+ * dragged only when `movable`, which the canvas turns into a move of the
+ * group's boxes. A click on it is reported by the canvas, and when it can be
+ * selected it is a tab stop (see `accessOf`). It has the `selected` class
+ * when the group is selected, and never takes the path or faded class.
  */
 export function toFlowGroup(fit: GroupFit, marks: DiagramMarks): Node {
-  const { group, bounds, zIndex } = fit;
+  const { group, bounds, zIndex, movable } = fit;
   return {
     id: groupNodeIdOf(group.id),
     type: GROUP_NODE_TYPE,
@@ -145,7 +148,7 @@ export function toFlowGroup(fit: GroupFit, marks: DiagramMarks): Node {
     height: bounds.height,
     zIndex,
     selected: isAmong(marks.selected, { kind: "group", id: group.id }),
-    draggable: false,
+    draggable: movable,
     selectable: false,
     connectable: false,
     deletable: false,

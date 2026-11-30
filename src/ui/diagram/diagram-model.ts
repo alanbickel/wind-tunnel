@@ -151,6 +151,13 @@ export interface DiagramMove {
   readonly position: DiagramPoint;
 }
 
+/** A group the user moved, and how far its boxes went. */
+export interface DiagramGroupMove {
+  readonly groupId: string;
+  /** How far each of the group's boxes moved, in canvas pixels. */
+  readonly offset: DiagramPoint;
+}
+
 /**
  * What an arrow's offer asks the user, drawn in a popover at the arrow:
  * given a way to close the popover, whatever it shows. Closing it returns

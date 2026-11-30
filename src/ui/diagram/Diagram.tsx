@@ -5,6 +5,7 @@ import type {
   DiagramConnection,
   DiagramContent,
   DiagramItem,
+  DiagramGroupMove,
   DiagramMarks,
   DiagramMove,
   EdgeOffer,
@@ -57,6 +58,14 @@ export interface DiagramProps {
    */
   readonly onMove?: ((move: DiagramMove) => void) | undefined;
   /**
+   * Called with a group the user moves, by dragging its boundary or with
+   * the arrow keys once its boundary has the focus, and how far its boxes
+   * went: once when a drag ends, and once for a run of presses, on the
+   * same terms as `onMove`. Its boxes stay where they were put until
+   * `content` changes. Without it, no group can be moved.
+   */
+  readonly onGroupMove?: ((move: DiagramGroupMove) => void) | undefined;
+  /**
    * Called with the actions that zoom out, zoom in, and fit the diagram
    * once it has loaded, and with undefined if it goes. The diagram draws no
    * zoom controls of its own; `ZoomButtons` draws them wherever the screen
@@ -74,7 +83,8 @@ export interface DiagramProps {
 /**
  * A diagram of boxes and arrows (ADR-0010). The user can pan and zoom.
  * Given `onMove`, they can move a box by dragging it, or with the arrow
- * keys once it has the focus. Given `onConnect`, a drag from one box's
+ * keys once it has the focus; given `onGroupMove`, a group the same way,
+ * with all its boxes. Given `onConnect`, a drag from one box's
  * handle to another draws an arrow. Given `onSelect`, a click
  * selects a box or an arrow, and the boxes take tab stops so Enter can
  * select them; the diagram rings the selected boxes and thickens the

@@ -1,34 +1,25 @@
-import type { NodeChange, ReactFlowProps } from "@xyflow/react";
+import type {
+  Node,
+  NodeChange,
+  NodePositionChange,
+  ReactFlowProps,
+} from "@xyflow/react";
+import { useCallback, useRef, useState } from "react";
+import type { DiagramGroup, DiagramNode, DiagramPoint } from "./diagram-model";
+import { groupIdOfNode, groupNodeIdOf } from "./group-node";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import type { DiagramMove, DiagramNode, DiagramPoint } from "./diagram-model";
-import { nodeIdOf } from "./node-id-of";
+  minus,
+  plus,
+  type HeldPositions,
+  type MoveReceivers,
+  type Moving,
+  type Place,
+  type Shift,
+  type ShiftInput,
+} from "./node-moving";
+import { useKeyboardMoves, type KeyboardMoves } from "./useKeyboardMoves";
 
-/** How far one arrow key press moves a box, as React Flow's own does. */
-const ARROW_STEP_PX = 5;
-/** Shift and an arrow key moves a box this many steps. */
-const SHIFT_STEPS = 4;
-/** A run of arrow key presses reports its move once the keys stop this long. */
-export const KEYBOARD_MOVE_PAUSE_MS = 500;
-
-/** Which way each arrow key moves a box, in steps. */
-const ARROW_DIRECTIONS: Readonly<Record<string, DiagramPoint>> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-};
-
-/** Where each box being moved is drawn, by its id. */
-export type HeldPositions = ReadonlyMap<string, DiagramPoint>;
-
-/** The props that let boxes move. */
+/** The props that let boxes and groups move. */
 type MoveProps = Pick<
   ReactFlowProps,
   | "nodesDraggable"
@@ -46,51 +37,97 @@ export interface NodeMoves {
   readonly props: MoveProps;
 }
 
-/** The boxes as given, and what each move is reported to. */
-export interface NodeMovesInput {
+/** The boxes and groups as given, and what each move is reported to. */
+export interface NodeMovesInput extends MoveReceivers {
   readonly nodes: readonly DiagramNode[];
-  readonly onMove: ((move: DiagramMove) => void) | undefined;
+  readonly groups: readonly DiagramGroup[];
 }
 
 const NO_POSITIONS: HeldPositions = new Map();
 
 /**
- * Lets boxes move, if `onMove` is given. A box follows the pointer while
- * it's dragged, and the move is reported when the drag ends. A focused box
- * moves with the arrow keys, and a run of presses is reported once, when
- * the keys stop for `KEYBOARD_MOVE_PAUSE_MS`, the box loses the focus, or
- * a drag starts, so either is one save. The canvas draws each moved box
- * where it was put until it's given new nodes, which should then hold the
- * move.
+ * Lets boxes move, if `onMove` is given, and groups, if `onGroupMove` is. A
+ * box follows the pointer while it's dragged, and a group's boxes follow its
+ * boundary; the move is reported when the drag ends. A focused box or group
+ * moves with the arrow keys, and a run of presses is reported once
+ * (`useKeyboardMoves`), so either is one save. The canvas draws each moved
+ * box where it was put until it's given new nodes, which should then hold
+ * the move. A group's boundary fits its boxes, so it follows them.
  */
-export function useNodeMoves({ nodes, onMove }: NodeMovesInput): NodeMoves {
-  const { positions, place } = useHeldPositions(nodes);
+export function useNodeMoves(input: NodeMovesInput): NodeMoves {
+  const { nodes, groups, onMove, onGroupMove } = input;
+  const { positions, place, shift } = useHeldPositions(nodes);
   const positionOf = (id: string) =>
     positions.get(id) ?? nodes.find((node) => node.id === id)?.position;
-  const keys = useKeyboardMoves({ positionOf, place, onMove });
-  if (onMove === undefined) {
+  const receivers = { onMove, onGroupMove };
+  const moving: Moving = { positionOf, place, shift, groups, receivers };
+  const keys = useKeyboardMoves(moving);
+  const groupDrag = useGroupDrag(moving);
+  if (onMove === undefined && onGroupMove === undefined) {
     return { positions, props: { nodesDraggable: false } };
   }
   return {
     positions,
     props: {
-      nodesDraggable: true,
-      // A box takes the focus, so the arrow keys can move it, even on a
-      // canvas that doesn't select.
-      nodesFocusable: true,
-      onNodesChange: (changes) => {
-        placeDragged(changes, place);
-      },
-      onNodeDragStop: (_event, node) => {
-        onMove({ id: node.id, position: node.position });
-      },
-      ...keys,
+      ...boxMoveProps(onMove),
+      ...dragProps({ keys, groupDrag, place, onMove }),
+      onKeyDownCapture: keys.onKeyDownCapture,
+      onBlur: keys.onBlur,
     },
   };
 }
 
-/** A box's id, and where to draw it. */
-type Place = (id: string, position: DiagramPoint) => void;
+/**
+ * Whether boxes drag and take the focus: only if they can move. A group's
+ * boundary says itself whether it drags.
+ */
+function boxMoveProps(
+  onMove: NodeMovesInput["onMove"],
+): Pick<MoveProps, "nodesDraggable" | "nodesFocusable"> {
+  if (onMove === undefined) return { nodesDraggable: false };
+  // A box takes the focus, so the arrow keys can move it, even on a canvas
+  // that doesn't select.
+  return { nodesDraggable: true, nodesFocusable: true };
+}
+
+/** The keys' held move, the group being dragged, and what draws and reports a box's drag. */
+interface DragPropsInput {
+  readonly keys: KeyboardMoves;
+  readonly groupDrag: GroupDrag;
+  readonly place: Place;
+  readonly onMove: NodeMovesInput["onMove"];
+}
+
+/** The props that follow a drag, of a box or a group's boundary, and report it when it ends. */
+function dragProps({
+  keys,
+  groupDrag,
+  place,
+  onMove,
+}: DragPropsInput): Pick<
+  MoveProps,
+  "onNodesChange" | "onNodeDragStart" | "onNodeDragStop"
+> {
+  return {
+    onNodesChange: (changes) => {
+      placeDragged(groupDrag.follow(changes), place);
+    },
+    // Pressing the mouse on the focused box or group doesn't blur it, so a
+    // held move would be reported after the drag's, putting it back. The
+    // drag starts where the keys put it, so reporting first loses nothing.
+    onNodeDragStart: (_event, node) => {
+      keys.reportHeld();
+      groupDrag.start(node);
+    },
+    onNodeDragStop: (_event, node) => {
+      if (groupIdOfNode(node) !== undefined) {
+        groupDrag.stop(node);
+        return;
+      }
+      onMove?.({ id: node.id, position: node.position });
+    },
+  };
+}
 
 interface HeldPositionsState {
   readonly nodes: readonly DiagramNode[];
@@ -100,6 +137,7 @@ interface HeldPositionsState {
 interface HeldPositionsResult {
   readonly positions: HeldPositions;
   readonly place: Place;
+  readonly shift: Shift;
 }
 
 /** The moved boxes' positions, forgotten when new nodes are given. */
@@ -118,7 +156,30 @@ function useHeldPositions(nodes: readonly DiagramNode[]): HeldPositionsResult {
       positions: new Map(placed).set(id, position),
     }));
   }, []);
-  return { positions, place };
+  // From the state, not the render's positions, so presses faster than
+  // renders each add their step.
+  const shift = useCallback<Shift>((input) => {
+    setHeld((state) => ({
+      nodes: state.nodes,
+      positions: shifted(state, input),
+    }));
+  }, []);
+  return { positions, place, shift };
+}
+
+/** The held positions with each box in `ids` moved by `by` from where it's drawn. */
+function shifted(
+  state: HeldPositionsState,
+  { ids, by }: ShiftInput,
+): HeldPositions {
+  const positions = new Map(state.positions);
+  for (const id of ids) {
+    const from =
+      state.positions.get(id) ??
+      state.nodes.find((node) => node.id === id)?.position;
+    if (from !== undefined) positions.set(id, plus(from, by));
+  }
+  return positions;
 }
 
 /**
@@ -134,116 +195,94 @@ function placeDragged(changes: readonly NodeChange[], place: Place): void {
   }
 }
 
-interface KeyboardMovesInput {
-  readonly positionOf: (id: string) => DiagramPoint | undefined;
+/** A group being dragged: where its boundary started, and where each of its boxes did. */
+interface GroupDragStart {
+  readonly groupId: string;
+  readonly from: DiagramPoint;
+  readonly members: HeldPositions;
+}
+
+/** A group's drag, from its boundary's. */
+interface GroupDrag {
+  /** Notes where the group and its boxes start, if `node` is a group's boundary. */
+  readonly start: (node: Node) => void;
+  /**
+   * Draws the dragged group's boxes as far from where they started as its
+   * boundary has gone, and returns the other changes.
+   */
+  readonly follow: (changes: readonly NodeChange[]) => readonly NodeChange[];
+  /** Reports the group's move: how far its boundary went. */
+  readonly stop: (node: Node) => void;
+}
+
+/**
+ * Moves a group's boxes with its boundary while it's dragged, and reports
+ * the group's move once, when the drag ends. Each box is drawn at its start
+ * plus the drag's offset, so the boundary, which fits the boxes, follows.
+ */
+function useGroupDrag(moving: Moving): GroupDrag {
+  const dragging = useRef<GroupDragStart>(undefined);
+  return {
+    start: (node) => {
+      dragging.current = groupDragStart(node, moving);
+    },
+    follow: (changes) => {
+      const drag = dragging.current;
+      if (drag === undefined) return changes;
+      return followGroup({ drag, changes, place: moving.place });
+    },
+    stop: (node) => {
+      const drag = dragging.current;
+      dragging.current = undefined;
+      if (drag === undefined) return;
+      const offset = minus(node.position, drag.from);
+      moving.receivers.onGroupMove?.({ groupId: drag.groupId, offset });
+    },
+  };
+}
+
+/** Where a dragged group and its boxes start, or undefined if `node` isn't a group's boundary. */
+function groupDragStart(
+  node: Node,
+  { groups, positionOf }: Moving,
+): GroupDragStart | undefined {
+  const groupId = groupIdOfNode(node);
+  const group = groups.find((g) => g.id === groupId);
+  if (group === undefined) return undefined;
+  const members = new Map<string, DiagramPoint>();
+  for (const id of group.nodeIds) {
+    const position = positionOf(id);
+    if (position !== undefined) members.set(id, position);
+  }
+  return { groupId: group.id, from: node.position, members };
+}
+
+/** A group being dragged, React Flow's changes, and what draws its boxes. */
+interface FollowGroupInput {
+  readonly drag: GroupDragStart;
+  readonly changes: readonly NodeChange[];
   readonly place: Place;
-  readonly onMove: ((move: DiagramMove) => void) | undefined;
 }
 
-type KeyboardMoveProps = Pick<
-  MoveProps,
-  "onKeyDownCapture" | "onBlur" | "onNodeDragStart"
->;
-
 /**
- * The arrow keys' moves, held until the keys pause, the box loses the
- * focus, or a drag starts.
+ * Draws each of the group's boxes at its start plus the boundary's offset,
+ * if the boundary was dragged, and returns the changes that aren't the
+ * boundary's: its position is the boxes' to decide.
  */
-function useKeyboardMoves({
-  positionOf,
+function followGroup({
+  drag,
+  changes,
   place,
-  onMove,
-}: KeyboardMovesInput): KeyboardMoveProps {
-  const held = useHeldMove(onMove);
-  // The box's position: the held move's, if the box has one, or as drawn.
-  const heldOrShown = (id: string): DiagramPoint | undefined => {
-    const move = held.current();
-    return move?.id === id ? move.position : positionOf(id);
-  };
-
-  return {
-    // In the capture phase, so the box's own handler never sees the key:
-    // React Flow moves its selected box itself, and interrupts the screen
-    // reader with a message giving the place the box left.
-    onKeyDownCapture: (event) => {
-      const move = keyboardMove(event, heldOrShown);
-      if (move === undefined) return;
-      event.preventDefault();
-      event.stopPropagation();
-      place(move.id, move.position);
-      held.hold(move);
-    },
-    onBlur: (event) => {
-      if (nodeIdOf(event.target) === held.current()?.id) held.report();
-    },
-    // Pressing the mouse on the focused box doesn't blur it, so a held move
-    // would be reported after the drag's, putting the box back. The drag
-    // starts where the keys put the box, so reporting first loses nothing.
-    onNodeDragStart: () => {
-      held.report();
-    },
-  };
-}
-
-/** A move held until a pause, and how to report it sooner. */
-interface HeldMove {
-  /** The move held, if any. */
-  readonly current: () => DiagramMove | undefined;
-  /** Holds `move`, in place of any held, and reports it after a pause. */
-  readonly hold: (move: DiagramMove) => void;
-  /** Reports the held move now, if there is one. */
-  readonly report: () => void;
-}
-
-/**
- * One move held for `onMove`, reported `KEYBOARD_MOVE_PAUSE_MS` after the
- * last `hold`, when `report` is called, or when the canvas goes, as when
- * the user leaves the project.
- */
-function useHeldMove(onMove: NodeMovesInput["onMove"]): HeldMove {
-  const pending = useRef<DiagramMove>(undefined);
-  const timer = useRef<number>(undefined);
-  // The latest `onMove`, so a held move is reported to it, and a new one
-  // each render doesn't report the move early.
-  const reportTo = useRef(onMove);
-  useLayoutEffect(() => {
-    reportTo.current = onMove;
-  }, [onMove]);
-  const report = useCallback(() => {
-    window.clearTimeout(timer.current);
-    const move = pending.current;
-    pending.current = undefined;
-    if (move !== undefined) reportTo.current?.(move);
-  }, []);
-  useEffect(() => report, [report]);
-  const hold = useCallback(
-    (move: DiagramMove) => {
-      pending.current = move;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(report, KEYBOARD_MOVE_PAUSE_MS);
-    },
-    [report],
-  );
-  const current = useCallback(() => pending.current, []);
-  return { current, hold, report };
-}
-
-/** Where an arrow key moves the box it's pressed on, or undefined for any other key. */
-function keyboardMove(
-  event: KeyboardEvent,
-  positionOf: (id: string) => DiagramPoint | undefined,
-): DiagramMove | undefined {
-  const direction = ARROW_DIRECTIONS[event.key];
-  const id = nodeIdOf(event.target);
-  if (direction === undefined || id === undefined) return undefined;
-  const from = positionOf(id);
-  if (from === undefined) return undefined;
-  const stepPx = ARROW_STEP_PX * (event.shiftKey ? SHIFT_STEPS : 1);
-  return {
-    id,
-    position: {
-      x: from.x + direction.x * stepPx,
-      y: from.y + direction.y * stepPx,
-    },
-  };
+}: FollowGroupInput): readonly NodeChange[] {
+  const boundaryId = groupNodeIdOf(drag.groupId);
+  const isBoundary = (change: NodeChange): change is NodePositionChange =>
+    change.type === "position" && change.id === boundaryId;
+  for (const { dragging, position } of changes.filter(isBoundary)) {
+    if (dragging !== true || position === undefined) continue;
+    const offset = minus(position, drag.from);
+    drag.members.forEach((start, id) => {
+      place(id, plus(start, offset));
+    });
+  }
+  return changes.filter((change) => !isBoundary(change));
 }

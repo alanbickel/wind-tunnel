@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { awsSaveProject } from "../../application/testing/aws-save-project";
 import { InMemoryProjectRepository } from "../../application/testing/in-memory-project-repository";
 import type { ProjectRecord } from "../../application/ports/project-record";
+import { sampleRecord } from "../../application/testing/sample-record";
 import { dragNode, mouse } from "../diagram/testing/drag-node";
 import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
 import { preloadBeforeAll } from "../shared/testing/preload-before-all";
-import { dockRegion } from "./testing/canvas-panels";
+import { dockRegion, pressUndo } from "./testing/canvas-panels";
 import {
   clickRun,
   renderOpenedProject,
@@ -158,5 +165,66 @@ describe("OpenedProject's moves", () => {
 
     expect(statusRegions()[1].textContent).toBe("");
     expect(screen.queryByText(/earlier version of the project/)).toBeNull();
+  });
+});
+
+// The sample's layout has one group, Backend, of Function (fn, at 250, 0)
+// and Table (at 500, 0); API is in none.
+describe("OpenedProject's group moves", () => {
+  preloadBeforeAll(() => import("../diagram/DiagramCanvas"));
+  beforeEach(stubDiagramBrowserApis);
+  afterEach(async () => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    // As above: let d3-drag's click guard run out.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+
+  const backend = () => drawnNode("group-boundary:backend");
+
+  // Fails if a group's drag isn't saved as one edit moving every box in it
+  // by the drag's offset, isn't announced or named as the group's move, or
+  // one Undo doesn't put every box back.
+  it("saves a group's drag as one step, which one Undo takes back", async () => {
+    const { projects, saveProject, execute } = countedSaves();
+    renderOpenedProject({ saveProject });
+
+    dragNode({ box: await backend(), by: [40, 60] });
+
+    const moved = await savedRecord(projects, fnAt(290, 60));
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(moved.layout.nodes).toEqual({
+      api: { x: 0, y: 0 },
+      fn: { x: 290, y: 60 },
+      table: { x: 540, y: 60 },
+    });
+    expect(movedRegion().textContent).toBe("Moved Backend.");
+    const bar = screen.getByRole("banner");
+    expect(
+      within(bar).getByRole("button", { name: /^Undo\b/ }).textContent,
+    ).toBe("Undo move Backend");
+
+    pressUndo();
+
+    const undone = await savedRecord(projects, fnAt(250, 0));
+    expect(undone.layout.nodes).toEqual(sampleRecord.layout.nodes);
+  });
+
+  // Fails if a group's move back to where it was saves or is announced.
+  it("saves and says nothing for a group's move back to where it was", async () => {
+    const { saveProject, execute } = countedSaves();
+    renderOpenedProject({ saveProject });
+    const group = await backend();
+
+    group.focus();
+    fireEvent.keyDown(group, { key: "ArrowRight" });
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    fireEvent.blur(group);
+
+    expect(movedRegion().textContent).toBe("");
+    expect(execute).not.toHaveBeenCalled();
   });
 });

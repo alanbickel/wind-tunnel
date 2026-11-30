@@ -91,6 +91,7 @@ function renderView({
         onConnect={vi.fn()}
         offering={{ onEdit: vi.fn(), onSelect: vi.fn(), announce: vi.fn() }}
         onMove={onMove}
+        onGroupMove={vi.fn()}
       />
     </UseCasesProvider>
   );

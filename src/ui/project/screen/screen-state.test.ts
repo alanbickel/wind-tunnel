@@ -408,11 +408,12 @@ describe("rule 3: a selection may show a tab; switching tabs changes nothing els
     });
   });
 
-  // Fails if selecting a component or an edge, from a row or the canvas,
-  // changes the tab the dock shows or whether it's folded (rule 3).
+  // Fails if selecting a component, an edge, or a group, from a row or the
+  // canvas, changes the tab the dock shows or whether it's folded (rule 3).
   it.each([
     ["component", { kind: "component", componentId: "fn" }],
     ["edge", { kind: "edge", edgeId: "api-fn" }],
+    ["group", { kind: "group", groupId: "backend" }],
   ] as const)("leaves the tab and the folding on selecting a %s", (_, s) => {
     for (const tab of EVERY_TAB) {
       for (const folded of [true, false]) {

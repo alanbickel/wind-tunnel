@@ -7,6 +7,7 @@ import type { FindingKey } from "../run-analysis/findings/finding";
 export type Selection =
   | ComponentSelection
   | EdgeSelection
+  | GroupSelection
   | WorkflowSelection
   | StepSelection
   | WorkloadSelection
@@ -24,6 +25,16 @@ export interface ComponentSelection {
 export interface EdgeSelection {
   readonly kind: "edge";
   readonly edgeId: string;
+}
+
+/**
+ * A group, by its id: a visual group, from the record's layout (ADR-0026).
+ * Group ids are unique across every kind of group, so one kind of
+ * selection will cover the groups that change a run too.
+ */
+export interface GroupSelection {
+  readonly kind: "group";
+  readonly groupId: string;
 }
 
 /** A workflow, by its id. */

@@ -1,14 +1,22 @@
-import { useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type {
   ComponentDetails,
   Details,
   EdgeDetails,
+  GroupDetails,
   RemovalText,
   StepDetails,
   WorkflowDetails,
   WorkloadDetails,
 } from "../../application/details/details";
 import type { Selection } from "../../application/details/selection";
+import type { Layout } from "../../application/ports/project-record";
 import { usedByLine } from "../../application/details/workflow-details";
 import type { KindHandlers } from "../../domain/shared/kind-handlers";
 import type { Project } from "../../domain/model/project";
@@ -16,33 +24,43 @@ import { useUseCases } from "../app/useUseCases";
 import { Button } from "../shared/Button";
 import { dispatchKind } from "../shared/kind-dispatch";
 import { useAnnouncement } from "../shared/useAnnouncement";
+import { ComponentGroup } from "./ComponentGroup";
 import { ConnectTo } from "./ConnectTo";
 import { DetailsHeading } from "./DetailsHeading";
 import { InThisRun, type ThisRun } from "./InThisRun";
 import { ComponentSettings } from "./fields/ComponentSettings";
 import { EdgeSettings } from "./fields/EdgeSettings";
+import { GroupBody } from "./GroupBody";
 import { WorkflowNameField } from "./fields/WorkflowNameField";
 import { WorkloadNameField } from "./fields/WorkloadNameField";
 import { NewWorkflowDetails } from "./NewWorkflowDetails";
 import { RemoveConfirmation } from "./RemoveConfirmation";
 import { SelectedStep } from "./SelectedStep";
-import { useConfirming } from "./useConfirming";
+import { useConfirming, type Confirming } from "./useConfirming";
 import styles from "./SelectionDetails.module.css";
 import { useConnect, type Connect } from "./useConnect";
 import type { FocusAfterRedraw } from "./useFocusAfterRedraw";
+import type { GroupEdits } from "./useGroupEdits";
 import type { Edit } from "./useProjectEdits";
 import type { ProjectSelection } from "./useSelection";
 import { WorkloadProblems } from "./WorkloadProblems";
 
 export interface SelectionDetailsProps {
   readonly project: Project;
+  /** The record's layout: its visual groups, and which one a component is in. */
+  readonly layout: Layout;
   readonly selection: Selection;
   /** Saves a change made in Details. */
   readonly onEdit: (edit: Edit) => void;
   /** Clears the selection and returns the focus: on Escape, and on Close. */
   readonly onClose: () => void;
-  /** Removes the selected component, edge, workflow, or workload, once the user confirms it. */
+  /**
+   * Removes the selected component, edge, workflow, or workload, once the
+   * user confirms it, or the selected group, which asks nothing.
+   */
   readonly onRemove: (target: Selection) => void;
+  /** Makes a group, and moves components in and out of one. */
+  readonly groupEdits: GroupEdits;
   /**
    * Selects without moving the opener: a new workflow once it's saved, or
    * a removed step's caller.
@@ -64,15 +82,18 @@ export interface SelectionDetailsProps {
 /**
  * The selected component's or edge's settings, each a field that saves a
  * change once it passes its checks, and a component's "Connect to…"; then
- * what calls it (UX design §4.1, §4.3), and after a run, its part of it
- * (`InThisRun`, §9). Or the selected workflow's name field
+ * what calls it (UX design §4.1, §4.3), its visual group, and after a
+ * run, its part of it (`InThisRun`, §9). Or the selected group's name,
+ * its components, and Add a component (§4, "Groups"). Or the selected
+ * workflow's name field
  * and the workloads that run it, whose steps the dock's Workflows tab
  * outlines; or the selected step (`SelectedStep`); or the selected
  * workload's name field and problems, whose traffic the dock's Workloads
  * tab edits. Takes the focus to its
  * heading when `takeFocus` says a selection was just made, so the keyboard and
  * a screen reader land on it. Escape anywhere in it closes it, unless a field
- * has a draft to put back first. Remove asks before it removes.
+ * has a draft to put back first. Remove asks before it removes, but for
+ * a group's, since its components stay.
  */
 export function SelectionDetails(props: SelectionDetailsProps) {
   if (props.selection.kind === "new-workflow") {
@@ -87,10 +108,10 @@ export function SelectionDetails(props: SelectionDetailsProps) {
  */
 type ThingDetails = Exclude<Details, StepDetails>;
 
-/** A component, an edge, a workflow, a step, or a workload: what `describeSelection` says. */
+/** A component, an edge, a group, a workflow, a step, or a workload: what `describeSelection` says. */
 function DescribedSelection(props: SelectionDetailsProps) {
-  const { project, selection, onClose } = props;
-  const details = useDetails(project, selection);
+  const { project, layout, selection, onClose } = props;
+  const details = useDetails({ project, layout, selection });
   const [announcement, announce] = useAnnouncement();
 
   if (details === undefined) return <NothingSelected />;
@@ -120,12 +141,19 @@ function DescribedSelection(props: SelectionDetailsProps) {
   );
 }
 
+/** The selection, in the record it was made in. */
+type DetailsInput = Pick<
+  SelectionDetailsProps,
+  "project" | "layout" | "selection"
+>;
+
 /** What `describeSelection` says of the selection, while they're the same. */
-function useDetails(project: Project, selection: Selection) {
+function useDetails(input: DetailsInput) {
   const { describeSelection } = useUseCases();
+  const { project, layout, selection } = input;
   return useMemo(
-    () => describeSelection.execute({ project, selection }),
-    [describeSelection, project, selection],
+    () => describeSelection.execute({ project, layout, selection }),
+    [describeSelection, project, layout, selection],
   );
 }
 
@@ -135,8 +163,8 @@ interface SelectedThingProps extends SelectionDetailsProps {
 }
 
 /**
- * A component, an edge, a workflow, or a workload: heading, body, and
- * callers; then, for a component after a run, In this run.
+ * A component, an edge, a group, a workflow, or a workload: heading, body,
+ * and callers; then, for a component after a run, In this run.
  */
 function SelectedThing(props: SelectedThingProps) {
   const { selection, details, thisRun } = props;
@@ -199,37 +227,76 @@ export function NothingSelected() {
 type DetailsHeaderProps = SelectedThingProps;
 
 /**
- * The heading, Remove, and Close, if there is one. Remove opens a confirmation under them, and Cancel there
- * returns the focus to Remove.
+ * The heading, Remove, and Close, if there is one. Remove opens a
+ * confirmation under them, and Cancel there returns the focus to Remove;
+ * a remove with nothing to confirm, a group's, removes at once.
  */
 function DetailsHeader(props: DetailsHeaderProps) {
   const { details, onRemove, onClose, closable = false } = props;
   const removal = dispatchKind(REMOVALS, details);
   const openerRef = useRef<HTMLButtonElement>(null);
-  const { open, ask, cancel } = useConfirming(openerRef);
+  const confirming = useConfirming(openerRef);
+  const removing = { removal, confirming, onRemove };
   return (
     <>
       <div className={styles.header}>
         <Heading {...props} />
         <div className={styles.actions}>
-          {removal !== undefined && !open && (
-            <Button ref={openerRef} onClick={ask}>
-              Remove
-            </Button>
-          )}
+          <RemoveButton {...removing} buttonRef={openerRef} />
           {closable && <Button onClick={onClose}>Close</Button>}
         </div>
       </div>
-      {removal !== undefined && open && (
-        <RemoveConfirmation
-          text={removal.text}
-          onConfirm={() => {
-            onRemove(removal.target);
-          }}
-          onCancel={cancel}
-        />
-      )}
+      <AskedRemove {...removing} />
     </>
+  );
+}
+
+/** A selection's remove, and its confirmation's state. */
+interface RemovingProps {
+  /** Undefined for a selection that can't be removed. */
+  readonly removal: Removal | undefined;
+  readonly confirming: Confirming;
+  readonly onRemove: SelectionDetailsProps["onRemove"];
+}
+
+interface RemoveButtonProps extends RemovingProps {
+  readonly buttonRef: RefObject<HTMLButtonElement | null>;
+}
+
+/**
+ * Remove, while there's one and its confirmation isn't open: asks first,
+ * or removes at once when there's nothing to confirm.
+ */
+function RemoveButton(props: RemoveButtonProps) {
+  const { removal, confirming, onRemove, buttonRef } = props;
+  if (removal === undefined || confirming.open) return null;
+  return (
+    <Button
+      ref={buttonRef}
+      onClick={() => {
+        if (removal.text === undefined) {
+          onRemove(removal.target);
+          return;
+        }
+        confirming.ask();
+      }}
+    >
+      Remove
+    </Button>
+  );
+}
+
+/** Remove's confirmation, while it's open. */
+function AskedRemove({ removal, confirming, onRemove }: RemovingProps) {
+  if (removal?.text === undefined || !confirming.open) return null;
+  return (
+    <RemoveConfirmation
+      text={removal.text}
+      onConfirm={() => {
+        onRemove(removal.target);
+      }}
+      onCancel={confirming.cancel}
+    />
   );
 }
 
@@ -244,7 +311,8 @@ function Heading({ details, selection, takeFocus }: DetailsHeaderProps) {
 
 /** What a remove would take, and what it removes. */
 interface Removal {
-  readonly text: RemovalText;
+  /** What its confirmation asks; undefined for a remove that asks nothing. */
+  readonly text: RemovalText | undefined;
   readonly target: Selection;
 }
 
@@ -257,6 +325,11 @@ const REMOVALS: KindHandlers<ThingDetails, Removal | undefined> = {
   edge: ({ edgeId, removal }: EdgeDetails) => ({
     text: removal,
     target: { kind: "edge", edgeId },
+  }),
+  // Only the boundary goes, and Undo brings it back (UX design §4).
+  group: ({ groupId }: GroupDetails) => ({
+    text: undefined,
+    target: { kind: "group", groupId },
   }),
   workflow: ({ workflowId, removal }: WorkflowDetails) => ({
     text: removal,
@@ -291,6 +364,12 @@ const HEADINGS: KindHandlers<ThingDetails, ReactNode> = {
       <span className={styles.kind}> · Connection</span>
     </>
   ),
+  group: ({ name }: GroupDetails) => (
+    <>
+      {name}
+      <span className={styles.kind}> · Group</span>
+    </>
+  ),
   workflow: ({ name }: WorkflowDetails) => (
     <>
       {name}
@@ -312,6 +391,8 @@ const HEADINGS: KindHandlers<ThingDetails, ReactNode> = {
  */
 interface BodyContext {
   readonly project: Project;
+  readonly layout: Layout;
+  readonly groupEdits: GroupEdits;
   readonly onEdit: (edit: Edit) => void;
   readonly onSelect: ProjectSelection["selectWithin"];
   readonly announce: (message: string) => void;
@@ -325,9 +406,12 @@ type Body = (context: BodyContext) => ReactNode;
 /** What's selected, as its kind's body shows it; connects through `onEdit`. */
 function DetailsBody(props: SelectedThingProps) {
   const { details, project, onEdit, onSelect, announce, takeFocus } = props;
+  const { layout, groupEdits } = props;
   const connect = useConnect(onEdit);
   const context = {
     project,
+    layout,
+    groupEdits,
     onEdit,
     onSelect,
     announce,
@@ -338,8 +422,9 @@ function DetailsBody(props: SelectedThingProps) {
 }
 
 /**
- * A component's settings, then "Connect to…"; an edge's settings; a
- * workflow's name; a workload's name, then its problems.
+ * A component's settings, its group, then "Connect to…"; an edge's
+ * settings; a group's name and components; a workflow's name; a
+ * workload's name, then its problems.
  * Each is keyed by what's selected, so no draft carries over to the next
  * one.
  */
@@ -347,11 +432,15 @@ const BODIES: KindHandlers<ThingDetails, Body> = {
   component: (details: ComponentDetails) => (context) => (
     <div key={details.componentId}>
       <ComponentSettings details={details} {...context} />
+      <ComponentGroup details={details} {...context} />
       <ConnectTo details={details} {...context} />
     </div>
   ),
   edge: (details: EdgeDetails) => (context) => (
     <EdgeSettings key={details.edgeId} details={details} {...context} />
+  ),
+  group: (details: GroupDetails) => (context) => (
+    <GroupBody key={details.groupId} details={details} {...context} />
   ),
   workflow: (details: WorkflowDetails) => (context) => (
     <WorkflowNameField
@@ -374,7 +463,7 @@ const BODIES: KindHandlers<ThingDetails, Body> = {
 /**
  * What calls the component, or along the edge, or that nothing does yet;
  * the workloads that run a workflow, with each one's share of its mix; and
- * undefined for a workload, which nothing calls.
+ * undefined for a group or a workload, which nothing calls.
  */
 const CALLERS: KindHandlers<ThingDetails, string | undefined> = {
   component: ({ calledBy }: ComponentDetails) =>
@@ -387,6 +476,7 @@ const CALLERS: KindHandlers<ThingDetails, string | undefined> = {
       calledAlongBy.map((call) => `${call.workflowName} (${call.action})`),
       "nothing yet. A connection carries nothing until a workflow step calls along it.",
     )}`,
+  group: () => undefined,
   workflow: ({ usedBy }: WorkflowDetails) => usedByLine(usedBy),
   workload: () => undefined,
 };

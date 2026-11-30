@@ -19,6 +19,7 @@ const WORKFLOW_ID_OF: KindHandlers<Selection, string | undefined> = {
   step: ({ workflowId }) => workflowId,
   component: () => undefined,
   edge: () => undefined,
+  group: () => undefined,
   workload: () => undefined,
   "new-workflow": () => undefined,
   run: () => undefined,

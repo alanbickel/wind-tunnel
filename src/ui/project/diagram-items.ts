@@ -4,13 +4,14 @@ import type { DiagramItem, DiagramItemKind } from "../diagram/diagram-model";
 import { dispatchKind } from "../shared/kind-dispatch";
 
 /**
- * The diagram item, a box or an arrow, that each kind of selection is
- * marked on in the Components tab's lists, or undefined for a workflow or
- * a step: their paths are lines of text, not items to select.
+ * The diagram item, a box, an arrow, or a group, that each kind of
+ * selection is marked on in the Components tab's lists, or undefined for a
+ * workflow or a step: their paths are lines of text, not items to select.
  */
 const ITEMS: KindHandlers<Selection, DiagramItem | undefined> = {
   component: ({ componentId }) => ({ kind: "node", id: componentId }),
   edge: ({ edgeId }) => ({ kind: "edge", id: edgeId }),
+  group: ({ groupId }) => ({ kind: "group", id: groupId }),
   workflow: () => undefined,
   step: () => undefined,
   workload: () => undefined,
@@ -31,6 +32,7 @@ const SELECTIONS: Readonly<Record<DiagramItemKind, (id: string) => Selection>> =
   {
     node: (componentId) => ({ kind: "component", componentId }),
     edge: (edgeId) => ({ kind: "edge", edgeId }),
+    group: (groupId) => ({ kind: "group", groupId }),
   };
 
 /** The selection a click on the item, or its row, makes. */

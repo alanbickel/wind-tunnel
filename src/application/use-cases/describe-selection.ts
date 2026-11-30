@@ -12,6 +12,9 @@ import type {
 } from "../details/details";
 import { edgeDetails } from "../details/edge-details";
 import type { FieldCatalog } from "../details/field-descriptor";
+import { groupDetails } from "../details/group-details";
+import { groupById } from "../edits/group-edits";
+import type { Layout } from "../ports/project-record";
 import { requestSettingDetails } from "../details/request-setting-details";
 import { findStep } from "../edits/step-search";
 import type { Selection } from "../details/selection";
@@ -31,6 +34,11 @@ export interface DescribeSelectionDependencies {
 /** The selection to describe, in the project it was made in. */
 export interface DescribeSelectionInput {
   readonly project: Project;
+  /**
+   * The record's layout, beside the project: a group is described from
+   * its visual groups, and a component says which one it's in.
+   */
+  readonly layout: Layout;
   readonly selection: Selection;
 }
 
@@ -38,7 +46,9 @@ export interface DescribeSelectionInput {
  * What the Details tab shows for a selection (UX design §4.1): for a
  * component or an edge, its settings, with their labels, units, help, and
  * defaults, what an editor needs, and what calls it; an edge's defaults are
- * its caller type's. For a workflow, its outline, each step with its run
+ * its caller type's, and a component says which visual group it's in. For
+ * a group, its name, its components, and the ones it can add (§4,
+ * "Groups"). For a workflow, its outline, each step with its run
  * issues, and the workloads that use it, with its share of each. For a
  * step, its line of that outline, and how a request reaches it.
  * For a workload, its values, its mix with shares, and its profile, each
@@ -52,18 +62,20 @@ export class DescribeSelection {
     this.deps = deps;
   }
 
-  execute({ project, selection }: DescribeSelectionInput): Details | undefined {
-    return handleKind(this.describers(project), selection);
+  execute(input: DescribeSelectionInput): Details | undefined {
+    return handleKind(this.describers(input), input.selection);
   }
 
-  private describers(
-    project: Project,
-  ): KindHandlers<Selection, Details | undefined> {
+  private describers({
+    project,
+    layout,
+  }: DescribeSelectionInput): KindHandlers<Selection, Details | undefined> {
     const { registry } = this.deps;
     return {
       component: ({ componentId }) =>
-        this.describeComponent({ project, id: componentId }),
+        this.describeComponent({ project, layout, id: componentId }),
       edge: ({ edgeId }) => this.describeEdge({ project, id: edgeId }),
+      group: ({ groupId }) => describeGroup({ project, layout, id: groupId }),
       workflow: ({ workflowId }) =>
         describeWorkflow({ project, registry, id: workflowId }),
       step: ({ workflowId, stepId }) =>
@@ -85,13 +97,18 @@ export class DescribeSelection {
     };
   }
 
-  private describeComponent({ project, id }: ItemInput): Details | undefined {
+  private describeComponent({
+    project,
+    layout,
+    id,
+  }: LaidOutItemInput): Details | undefined {
     const { registry, fields } = this.deps;
     const component = project.architecture.components.find((c) => c.id === id);
     if (component === undefined) return undefined;
     const { type } = component;
     return componentDetails({
       project,
+      layout,
       component,
       type: registry.get(type),
       fields: fields.get(type),
@@ -134,6 +151,18 @@ export class DescribeSelection {
 interface ItemInput {
   readonly project: Project;
   readonly id: string;
+}
+
+/** A selected component or group, by its id, with the record's layout. */
+interface LaidOutItemInput extends ItemInput {
+  readonly layout: Layout;
+}
+
+/** The group's details; undefined if the layout has no such group. */
+function describeGroup(input: LaidOutItemInput): Details | undefined {
+  const { project, layout, id } = input;
+  const group = groupById(layout, id);
+  return group && groupDetails({ project, layout, group });
 }
 
 /** A selected workflow, by its id. */

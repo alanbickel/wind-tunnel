@@ -17,7 +17,8 @@ import type { OverlayProps } from "./overlay";
 /**
  * The dock's Components tab, always there: the project's components, each
  * with its type and, after a run, its status, then its connections, with
- * their call numbers while a workflow is selected. It's the diagram's text
+ * their call numbers while a workflow is selected, then its visual groups,
+ * each with its components, if it has any. It's the diagram's text
  * version, read from the same content and marks, so the two can't disagree.
  * Each row is a button that selects what it names, as a click on the
  * canvas does, and the focus stays on it. The list is the place the focus
@@ -33,7 +34,7 @@ export function ComponentsOverlay({
     <div
       ref={listRef}
       role="group"
-      aria-label="Components and connections"
+      aria-label="Components, connections, and groups"
       tabIndex={-1}
     >
       <Lists record={record} projectRun={projectRun} selecting={selecting} />
@@ -43,7 +44,7 @@ export function ComponentsOverlay({
 
 type ListsProps = Pick<OverlayProps, "record" | "projectRun" | "selecting">;
 
-/** The two lists, or the line that says there's nothing to list. */
+/** The lists, or the line that says there's nothing to list. */
 function Lists({ record, projectRun, selecting }: ListsProps) {
   const displayNameOf = useDisplayNames();
   const { badges } = projectRun;
@@ -68,6 +69,7 @@ function Lists({ record, projectRun, selecting }: ListsProps) {
         entries={connectionsOf({ content, numbers })}
         {...lists}
       />
+      <GroupList entries={groupsOf({ record, content })} {...lists} />
     </>
   );
 }
@@ -110,6 +112,23 @@ function connectionsOf({ content, numbers }: ConnectionsInput): ItemEntry[] {
   }));
 }
 
+interface GroupsInput {
+  readonly record: OverlayProps["record"];
+  readonly content: DiagramContent;
+}
+
+/**
+ * Each visual group's row, "auth: API Gateway, fn-authorizer", in the
+ * layout's order: its name, then its components by name, in its order.
+ */
+function groupsOf({ record, content }: GroupsInput): ItemEntry[] {
+  const names = new Map(content.nodes.map((node) => [node.id, node.label]));
+  return record.layout.groups.map(({ id, name, componentIds }) => ({
+    item: { kind: "group", id },
+    text: `${name}: ${componentIds.map((c) => names.get(c) ?? c).join(", ")}`,
+  }));
+}
+
 /**
  * What a connection's row adds while a workflow's calls are numbered on the
  * canvas: " (call 2)", or " (calls 1, 4)" for an edge several calls follow,
@@ -130,6 +149,14 @@ function componentLine({ label, caption, status }: DiagramNode): string {
   if (status === undefined) return line;
   const note = status.outOfDate ? `, ${OUT_OF_DATE_NOTE}` : "";
   return `${line}: ${status.word}${note}`;
+}
+
+type GroupListProps = Omit<ItemListProps, "label">;
+
+/** The Groups list, only while there are groups. */
+function GroupList(props: GroupListProps) {
+  if (props.entries.length === 0) return null;
+  return <ItemList label="Groups" {...props} />;
 }
 
 interface ItemListProps {

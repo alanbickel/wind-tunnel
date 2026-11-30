@@ -3,15 +3,27 @@ import { renameComponent, removeComponent } from "../edits/component-edits";
 import { removeEdge } from "../edits/edge-edits";
 import { addWorkflow } from "../edits/workflow-edits";
 import { addWorkload, removeWorkload } from "../edits/workload-edits";
+import {
+  addToGroup,
+  makeGroup,
+  removeFromGroup,
+  removeGroup,
+} from "../edits/group-edits";
+import type { ProjectRecord } from "../ports/project-record";
 import { sampleRecord } from "../testing/sample-record";
 import type { Selection } from "./selection";
 import { selectionAfterUndo } from "./selection-after-undo";
 
-const sample = sampleRecord.project;
+const sample = sampleRecord;
 const withoutTable = removeComponent(sampleRecord, {
   componentId: "table",
-}).project;
-const withoutEdge = removeEdge(sampleRecord, { edgeId: "api-fn" }).project;
+});
+/** The sample record with another project, its layout as it was. */
+function withProject(project: ProjectRecord["project"]): ProjectRecord {
+  return { ...sample, project };
+}
+
+const withoutEdge = removeEdge(sampleRecord, { edgeId: "api-fn" });
 
 describe("selectionAfterUndo", () => {
   // Fails if an undo that brings a component back, or takes the finding's
@@ -76,10 +88,10 @@ describe("selectionAfterUndo", () => {
   // Fails if bringing a workload back, as undoing its remove does, leaves
   // nothing selected, or a redo of its add doesn't select it.
   it("selects a workload brought back", () => {
-    const added = addWorkload(sampleRecord, { workloadId: "new" }).project;
+    const added = addWorkload(sampleRecord, { workloadId: "new" });
     const removed = removeWorkload(sampleRecord, {
       workloadId: "steady",
-    }).project;
+    });
 
     expect(
       selectionAfterUndo({ from: removed, to: sample, selection: undefined }),
@@ -100,7 +112,7 @@ describe("selectionAfterUndo", () => {
   it("keeps a selected workflow or step through an undo that brings a workload back", () => {
     const removed = removeWorkload(sampleRecord, {
       workloadId: "steady",
-    }).project;
+    });
     const workflow = { kind: "workflow", workflowId: "read" } as const;
     const step = {
       kind: "step",
@@ -118,7 +130,7 @@ describe("selectionAfterUndo", () => {
   // Fails if undoing the add of the selected workload keeps the selection,
   // so Details would show a workload that isn't there.
   it("clears a selected workload the undo takes away", () => {
-    const added = addWorkload(sampleRecord, { workloadId: "new" }).project;
+    const added = addWorkload(sampleRecord, { workloadId: "new" });
 
     expect(
       selectionAfterUndo({
@@ -151,13 +163,13 @@ describe("selectionAfterUndo", () => {
   // away, or a step is looked for in another workflow than its own. No
   // edit removes a step yet (#117), so the projects are built here.
   it("clears a selected step or workflow the undo or redo takes away", () => {
-    const [read] = sample.workflows;
+    const [read] = sample.project.workflows;
     if (read === undefined) throw new Error("sample has no workflow");
-    const withoutWorkflow = { ...sample, workflows: [] };
-    const withoutStep = {
-      ...sample,
+    const withoutWorkflow = withProject({ ...sample.project, workflows: [] });
+    const withoutStep = withProject({
+      ...sample.project,
       workflows: [{ ...read, root: { ...read.root, calls: [] } }],
-    };
+    });
     const step = {
       kind: "step",
       workflowId: "read",
@@ -195,7 +207,7 @@ describe("selectionAfterUndo", () => {
     const renamed = renameComponent(sampleRecord, {
       componentId: "table",
       name: "Orders",
-    }).project;
+    });
 
     const changes = [
       selectionAfterUndo({
@@ -242,7 +254,7 @@ describe("selectionAfterUndo", () => {
     const renamed = renameComponent(sampleRecord, {
       componentId: "table",
       name: "Orders",
-    }).project;
+    });
     const fn = { kind: "component", componentId: "fn" } as const;
 
     const changes = [
@@ -273,7 +285,7 @@ describe("selectionAfterUndo of an added workflow", () => {
       name: "Get order",
       componentId: "table",
       action: "read",
-    }).project;
+    });
 
     const change = selectionAfterUndo({
       from: added,
@@ -299,7 +311,7 @@ describe("selectionAfterUndo of an added workflow", () => {
   // Fails if a workload that's still in the project is cleared, or one the
   // project no longer has is kept, so Details would show what isn't there.
   it("keeps a selected workload that's still there, and clears one that isn't", () => {
-    const withoutWorkloads = { ...sample, workloads: [] };
+    const withoutWorkloads = withProject({ ...sample.project, workloads: [] });
     const workload = { kind: "workload", workloadId: "steady" } as const;
 
     const changes = [
@@ -312,5 +324,79 @@ describe("selectionAfterUndo of an added workflow", () => {
     ];
 
     expect(changes).toEqual([{ kind: "keep" }, { kind: "clear" }]);
+  });
+});
+
+describe("selectionAfterUndo of a group", () => {
+  const backend = { kind: "group", groupId: "backend" } as const;
+  const withoutBackend = removeGroup(sampleRecord, { groupId: "backend" });
+
+  // Fails if undoing a group's remove leaves nothing selected, so the
+  // group the user removed isn't selected again (UX §5).
+  it("selects a group brought back", () => {
+    const change = selectionAfterUndo({
+      from: withoutBackend,
+      to: sample,
+      selection: undefined,
+    });
+
+    expect(change).toEqual({ kind: "select", selection: backend });
+  });
+
+  // Fails if an undo that takes away the selected group keeps it, so the
+  // inspector would show a group that isn't there; or one that leaves it
+  // there, as undoing a move does, clears it.
+  it("clears a selected group the undo takes away, and keeps one that stays", () => {
+    const made = makeGroup(sampleRecord, {
+      groupId: "solo",
+      componentId: "api",
+    });
+
+    const changes = [
+      selectionAfterUndo({
+        from: sample,
+        to: withoutBackend,
+        selection: backend,
+      }),
+      selectionAfterUndo({ from: made, to: sample, selection: backend }),
+    ];
+
+    expect(changes).toEqual([{ kind: "clear" }, { kind: "keep" }]);
+  });
+
+  // Fails if undoing a move that emptied another group, and so brings it
+  // back, moves the selection off the group the user was working in.
+  it("keeps the selected group when the undo brings back an emptied one", () => {
+    const made = makeGroup(sampleRecord, {
+      groupId: "solo",
+      componentId: "api",
+    });
+    const moved = addToGroup(made, { groupId: "backend", componentId: "api" });
+
+    const change = selectionAfterUndo({
+      from: moved,
+      to: made,
+      selection: backend,
+    });
+
+    expect(change).toEqual({ kind: "keep" });
+  });
+
+  // Fails if a component brought back with the group it was the last in
+  // selects the group: the component is what the user removed.
+  it("selects a component brought back with its group, not the group", () => {
+    const alone = removeFromGroup(sampleRecord, { componentId: "fn" });
+    const gone = removeComponent(alone, { componentId: "table" });
+
+    const change = selectionAfterUndo({
+      from: gone,
+      to: alone,
+      selection: undefined,
+    });
+
+    expect(change).toEqual({
+      kind: "select",
+      selection: { kind: "component", componentId: "table" },
+    });
   });
 });

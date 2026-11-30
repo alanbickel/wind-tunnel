@@ -3,6 +3,7 @@ import type { WorkloadDetails } from "../../../application/details/details";
 import { awsDescribeSelection } from "../../../application/testing/aws-describe-selection";
 import type { Project, Workload } from "../../../domain/model/project";
 import { projectA, projectB } from "../testing/scenario-runs";
+import { NO_LAYOUT } from "../../../application/testing/no-layout";
 
 // The worked example in docs/architecture/workload-editor.md: each
 // template's workloads as Details shows them, read-only. Accept an
@@ -15,6 +16,7 @@ const describeSelection = awsDescribeSelection();
 function detailsOf(project: Project, { id }: Workload): WorkloadDetails {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "workload", workloadId: id },
   });
   if (details?.kind !== "workload") throw new Error(`No workload ${id}`);

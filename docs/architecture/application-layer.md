@@ -81,7 +81,7 @@ Each use case is a class: ports go into the constructor as one object, and the w
 | `RunSimulation` | runner, registry | `finished` with the run, `stopped`, `workload-missing`, or `cant-run` with the workload's run check |
 | `CheckWorkloads` | registry | Each workload's run check: whether it can run, its issues worded by name, and a summary for the top bar. Synchronous: it reads no port |
 | `CheckWorkflows` | registry | Each workflow's run check: its problem count for the workflows list, and each step's issues worded for the outline. Synchronous |
-| `DescribeSelection` | registry, field descriptors | What the inspector's Details shows for a selected component, edge, workflow, or step, or undefined if the project has no such item. Synchronous: it reads no port |
+| `DescribeSelection` | registry, field descriptors | What the inspector's Details shows for a selected component, edge, visual group, workflow, step, or workload, from the project and its layout, or undefined if they have no such item. Synchronous: it reads no port |
 | `ListComponentTypes` | registry, field descriptors | The types the dock's Library offers, grouped by category in the order of `COMPONENT_CATEGORIES` (a category with no types left out, a type with no descriptors in a last group with no heading), each group's types by display name, each with its line on what it's for. Synchronous |
 | `NewComponent` | registry, ids | The input for `addComponent`: a new id and the type's `defaultConfig`, or undefined for an unknown type. Synchronous |
 | `NewEdge` | registry, ids | The input for `connectComponents`: a new id and the caller type's `edgeDefaults`, or undefined if the caller isn't in the project or its type is unknown. Synchronous |
@@ -90,6 +90,7 @@ Each use case is a class: ports go into the constructor as one object, and the w
 | `NewCall` | registry, ids | What a new call under a step starts with: its id, and the components it can go to, which are the ones the caller has an edge to, in edge order (a call never adds an edge; none to offer is an empty list), each with the actions its type accepts. Undefined for a step that can't take a call. Also starts the draft for an `enqueue` step's async work, with the queue as the caller. Changes nothing: `addCall` adds the call once its component and action are chosen. Synchronous |
 | `NewWorkflow` | registry, ids | What a new workflow starts with: its id and its root step's, the first free name, and every component with the actions its type accepts. Changes nothing: `addWorkflow` adds the workflow once its first step is complete. Synchronous |
 | `NewWorkload` | ids | The input for `addWorkload`: a new id. The command names the workload and gives it the editor's defaults. Synchronous |
+| `NewGroup` | ids | The input for `makeGroup`: a new id. The command names the group with the first free "Group N". Synchronous |
 
 Most are a single call on a port. The ones with logic:
 

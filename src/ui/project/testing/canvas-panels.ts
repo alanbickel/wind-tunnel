@@ -9,7 +9,7 @@ export const TEST_SHELL: ShellParts = {
 
 /**
  * The dock's polite region, which says what a remove of a component, an
- * edge, a workflow, or a workload, or a move, did.
+ * edge, a group, a workflow, or a workload, or a move, did.
  */
 export function dockRegion(): HTMLElement {
   const dock = screen.getByRole("region", { name: "Dock" });

@@ -31,7 +31,9 @@ function select(name: string): void {
 
 /** The Components tab's list, which the focus goes to after a remove. */
 function componentsList(): HTMLElement {
-  return screen.getByRole("group", { name: "Components and connections" });
+  return screen.getByRole("group", {
+    name: "Components, connections, and groups",
+  });
 }
 
 /** The polite region in the dock, which says what a remove took. */

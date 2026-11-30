@@ -48,6 +48,7 @@ function renderTab({
     addingWorkload: { onAdd: vi.fn(), buttonRef: { current: null } },
     stepRows: { buttons: () => () => undefined, after: vi.fn() },
     announcement: "",
+    groupEdits: { make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() },
   };
   render(
     <UseCasesProvider useCases={fakeUseCases()}>
@@ -185,6 +186,61 @@ describe("ComponentsOverlay", () => {
     ]);
   });
 
+  // Fails if the tab leaves out a group, lists its components other than
+  // by name in the group's order, or lists them by id.
+  it("lists each group with its components, by name", () => {
+    renderTab({
+      record: {
+        ...sampleRecord,
+        layout: {
+          ...sampleRecord.layout,
+          groups: [
+            { id: "edge", name: "Edge", componentIds: ["api"] },
+            { id: "backend", name: "Backend", componentIds: ["table", "fn"] },
+          ],
+        },
+      },
+    });
+
+    expect(itemsOf("Groups")).toEqual([
+      "Edge: API",
+      "Backend: Table, Function",
+    ]);
+  });
+
+  // Fails if a group's row selects anything but the group, or isn't marked
+  // current while the group is selected.
+  it("selects a group from its row, and marks it while it's selected", () => {
+    const { select } = renderTab({
+      selection: { kind: "group", groupId: "backend" },
+    });
+    const row = screen.getByRole("button", {
+      name: "Backend: Function, Table",
+    });
+
+    fireEvent.click(row);
+
+    expect(select.mock.calls).toEqual([
+      [{ kind: "group", groupId: "backend" }],
+    ]);
+    const current = screen.getAllByRole("button", { current: true });
+    expect(current).toEqual([row]);
+  });
+
+  // Fails if a project with no groups gets an empty Groups list, which a
+  // screen reader announces as a list of zero items.
+  it("has no Groups list while there are no groups", () => {
+    renderTab({
+      record: {
+        ...sampleRecord,
+        layout: { ...sampleRecord.layout, groups: [] },
+      },
+    });
+
+    expect(screen.queryByRole("list", { name: "Groups" })).toBeNull();
+    expect(itemsOf("Components")).toHaveLength(3);
+  });
+
   // Fails if a project with no components gets empty lists, which a screen
   // reader announces as lists of zero items, or no line saying what to do.
   it("says there are no components, and points to adding one", () => {
@@ -201,7 +257,11 @@ describe("ComponentsOverlay", () => {
 
     expect(screen.getByText(/No components yet\. Add one/)).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
-    expect(screen.getByRole("group", { name: "Components and connections" }));
+    expect(
+      screen.getByRole("group", {
+        name: "Components, connections, and groups",
+      }),
+    );
   });
 });
 

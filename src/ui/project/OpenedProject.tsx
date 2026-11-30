@@ -32,6 +32,7 @@ import {
   useFocusAfterRedraw,
   type FocusAfterRedraw,
 } from "./useFocusAfterRedraw";
+import { useGroupEdits, type GroupEdits } from "./useGroupEdits";
 import { useProjectEdits, type ProjectEdits } from "./useProjectEdits";
 import { useSelection, type ProjectSelection } from "./useSelection";
 import { useUndoRedo, type UndoRedo } from "./useUndoRedo";
@@ -165,6 +166,7 @@ function overlayPropsOf(screen: ProjectScreen): OverlayProps {
     addingWorkload: changes.addingWorkload,
     stepRows: screen.stepRows,
     announcement: changes.announcement,
+    groupEdits: screen.groupEdits,
   };
 }
 
@@ -195,6 +197,8 @@ interface ProjectScreen {
   readonly changes: DockChanges;
   /** The outline's step lines, which a step's remove or add focuses. */
   readonly stepRows: FocusAfterRedraw;
+  /** Making a group, and moving components in and out of one. */
+  readonly groupEdits: GroupEdits;
   readonly architecture: ReactNode;
 }
 
@@ -222,6 +226,7 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
     announce: changes.announce,
   });
   const remove = usePickingRemove({ changes, edits, projectRun });
+  const groupEdits = useGroupEdits({ edits, selecting, changes });
   const dockChanges = useDockChanges(changes);
   // The screen's, so its layout effect runs after the outline's has drawn.
   const stepRows = useFocusAfterRedraw();
@@ -233,7 +238,7 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
     badges: projectRun.badges,
   });
   const held = { edits, projectRun, selecting, undoRedo, stepRows };
-  return { ...held, remove, changes: dockChanges, architecture };
+  return { ...held, remove, changes: dockChanges, groupEdits, architecture };
 }
 
 /**

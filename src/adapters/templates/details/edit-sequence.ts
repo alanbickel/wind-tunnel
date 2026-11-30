@@ -31,6 +31,7 @@ export function detailsOf(
 ): WorkflowDetails {
   const details = describeSelection.execute({
     project: record.project,
+    layout: record.layout,
     selection: { kind: "workflow", workflowId },
   });
   if (details?.kind !== "workflow") throw new Error(`No ${workflowId}`);

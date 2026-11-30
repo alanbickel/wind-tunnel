@@ -1,6 +1,6 @@
 import { useId, useMemo } from "react";
 import type { Selection } from "../../../application/details/selection";
-import type { Project } from "../../../domain/model/project";
+import type { ProjectRecord } from "../../../application/ports/project-record";
 import { useUseCases } from "../../app/useUseCases";
 import { useAnnouncement } from "../../shared/useAnnouncement";
 import { WorkflowList } from "../WorkflowList";
@@ -66,7 +66,7 @@ interface WorkflowEditorProps extends OverlayProps {
  */
 function WorkflowEditor(props: WorkflowEditorProps) {
   const { project, selecting, onEdit, stepRows, workflowId } = props;
-  const details = useWorkflowDetails(project, workflowId);
+  const details = useWorkflowDetails(props.record, workflowId);
   const [announcement, announce] = useAnnouncement();
   const headingId = useId();
   if (details?.kind !== "workflow") return null;
@@ -95,15 +95,17 @@ function WorkflowEditor(props: WorkflowEditorProps) {
 }
 
 /** The workflow's details, as `describeSelection` says them. */
-function useWorkflowDetails(project: Project, workflowId: string) {
+function useWorkflowDetails(record: ProjectRecord, workflowId: string) {
   const { describeSelection } = useUseCases();
+  const { project, layout } = record;
   return useMemo(
     () =>
       describeSelection.execute({
         project,
+        layout,
         selection: { kind: "workflow", workflowId },
       }),
-    [describeSelection, project, workflowId],
+    [describeSelection, project, layout, workflowId],
   );
 }
 

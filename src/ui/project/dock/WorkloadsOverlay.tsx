@@ -1,5 +1,6 @@
 import { useId, useMemo } from "react";
 import type { Edit } from "../useProjectEdits";
+import type { Layout } from "../../../application/ports/project-record";
 import type { Project } from "../../../domain/model/project";
 import { useUseCases } from "../../app/useUseCases";
 import { useAnnouncement } from "../../shared/useAnnouncement";
@@ -38,7 +39,7 @@ export function WorkloadsOverlay(props: OverlayProps) {
  * shows in another's; or, with none open (none selected yet, or the open
  * one gone), what a workload is, once there's one to open.
  */
-function OpenWorkload({ project, selecting, onEdit }: OverlayProps) {
+function OpenWorkload({ record, project, selecting, onEdit }: OverlayProps) {
   const { openWorkloadId } = selecting;
   const open = project.workloads.find((w) => w.id === openWorkloadId);
   if (open !== undefined) {
@@ -46,6 +47,7 @@ function OpenWorkload({ project, selecting, onEdit }: OverlayProps) {
       <WorkloadEditor
         key={open.id}
         project={project}
+        layout={record.layout}
         workloadId={open.id}
         onEdit={onEdit}
       />
@@ -63,6 +65,8 @@ function OpenWorkload({ project, selecting, onEdit }: OverlayProps) {
 
 interface WorkloadEditorProps {
   readonly project: Project;
+  /** The record's layout, which `describeSelection` reads beside the project. */
+  readonly layout: Layout;
   readonly workloadId: string;
   /** Saves a change to the duration, the seed, the mix, or the profile. */
   readonly onEdit: (edit: Edit) => void;
@@ -74,15 +78,17 @@ interface WorkloadEditorProps {
  * Its name, problems, and Remove are the inspector's. A field's message
  * is said in its own polite region.
  */
-function WorkloadEditor({ project, workloadId, onEdit }: WorkloadEditorProps) {
+function WorkloadEditor(props: WorkloadEditorProps) {
+  const { project, layout, workloadId, onEdit } = props;
   const { describeSelection } = useUseCases();
   const details = useMemo(
     () =>
       describeSelection.execute({
         project,
+        layout,
         selection: { kind: "workload", workloadId },
       }),
-    [describeSelection, project, workloadId],
+    [describeSelection, project, layout, workloadId],
   );
   const [announcement, announce] = useAnnouncement();
   const headingId = useId();

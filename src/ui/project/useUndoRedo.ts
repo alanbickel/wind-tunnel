@@ -95,8 +95,8 @@ function useFollowSelection(
   return useCallback(
     (move: HistoryMove) => {
       const change = selectionAfterUndo({
-        from: move.from.project,
-        to: move.to.project,
+        from: move.from,
+        to: move.to,
         selection,
       });
       dispatchKind(SELECTION_CHANGES, change)({ select, clear });

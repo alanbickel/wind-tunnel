@@ -3,6 +3,7 @@ import type { Project } from "../../domain/model/project";
 import type { WorkflowDetails } from "../details/details";
 import { awsDescribeSelection } from "../testing/aws-describe-selection";
 import { sampleRecord } from "../testing/sample-record";
+import { NO_LAYOUT } from "../testing/no-layout";
 
 // A workflow's "Used by", as DescribeSelection describes it: the workloads
 // whose mix has it, each with its share. The rest of a workflow's details
@@ -20,6 +21,7 @@ function usedByOf(
 ): WorkflowDetails["usedBy"] {
   const details = describeSelection.execute({
     project,
+    layout: NO_LAYOUT,
     selection: { kind: "workflow", workflowId },
   });
   if (details?.kind !== "workflow") throw new Error(`No ${workflowId}`);
@@ -79,6 +81,7 @@ describe("DescribeSelection's workflow use", () => {
     const project: Project = { ...sample, workloads: [thirds] };
     const workload = describeSelection.execute({
       project,
+      layout: NO_LAYOUT,
       selection: { kind: "workload", workloadId: thirds.id },
     });
     const row =

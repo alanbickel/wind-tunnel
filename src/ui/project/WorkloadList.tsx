@@ -118,6 +118,7 @@ function WorkloadRow({ name, problems, current, onSelect }: WorkloadRowProps) {
 const SHOWN_WORKLOAD: KindHandlers<Selection, string | undefined> = {
   component: () => undefined,
   edge: () => undefined,
+  group: () => undefined,
   workflow: () => undefined,
   step: () => undefined,
   workload: ({ workloadId }) => workloadId,

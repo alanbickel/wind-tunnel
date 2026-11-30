@@ -58,10 +58,10 @@ export interface DiagramContent {
   readonly edges: readonly DiagramEdge[];
 }
 
-/** What can be selected on a diagram: a box or an arrow. */
-export type DiagramItemKind = "node" | "edge";
+/** What can be selected on a diagram: a box, an arrow, or a group. */
+export type DiagramItemKind = "node" | "edge" | "group";
 
-/** A node or an edge, by its id. */
+/** A node, an edge, or a group, by its id. */
 export interface DiagramItem {
   readonly kind: DiagramItemKind;
   readonly id: string;

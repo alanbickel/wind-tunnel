@@ -3,6 +3,7 @@ import type { ProjectRecord } from "../../../application/ports/project-record";
 import type { Project } from "../../../domain/model/project";
 import type { ProjectRun } from "../../run/useProjectRun";
 import type { AddAndRemove } from "../useAddAndRemove";
+import type { GroupEdits } from "../useGroupEdits";
 import type { ProjectEdits } from "../useProjectEdits";
 import type { FocusAfterRedraw } from "../useFocusAfterRedraw";
 import type { ProjectSelection } from "../useSelection";
@@ -34,10 +35,12 @@ export interface OverlayProps {
    */
   readonly stepRows: FocusAfterRedraw;
   /**
-   * What a remove of a component, a connection, a workflow, or a workload
-   * says: "Removed Table."
+   * What a remove of a component, a connection, a group, a workflow, or a
+   * workload says: "Removed Table."
    */
   readonly announcement: string;
+  /** Makes a group, and moves components in and out of one, from the inspector. */
+  readonly groupEdits: GroupEdits;
 }
 
 /** One overlay the dock can show, in a tab of its own. */

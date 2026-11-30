@@ -10,10 +10,11 @@ import {
 } from "../../domain/shared/kind-handlers";
 import type { Selection, StepSelection } from "./selection";
 
-/** Some of an architecture's components and edges, by id, each once. */
+/** Some of an architecture's components, edges, and groups, by id, each once. */
 export interface ArchitectureParts {
   readonly componentIds: readonly string[];
   readonly edgeIds: readonly string[];
+  readonly groupIds: readonly string[];
 }
 
 /** What the architecture diagram shows of a selection (UX design §4.1). */
@@ -30,7 +31,11 @@ export interface SelectionOnArchitecture {
   readonly path: ArchitectureParts;
 }
 
-const NO_PARTS: ArchitectureParts = { componentIds: [], edgeIds: [] };
+const NO_PARTS: ArchitectureParts = {
+  componentIds: [],
+  edgeIds: [],
+  groupIds: [],
+};
 const NOTHING_SHOWN: SelectionOnArchitecture = {
   ringed: NO_PARTS,
   path: NO_PARTS,
@@ -73,7 +78,9 @@ const ON_ARCHITECTURE: KindHandlers<
   step: (selection) => (project) => stepOn(project, selection),
   // A group marks its boundary, not its boxes (UX design §5), so it rings
   // no component or edge.
-  group: () => () => NOTHING_SHOWN,
+  group:
+    ({ groupId }) =>
+    () => ({ ringed: { ...NO_PARTS, groupIds: [groupId] }, path: NO_PARTS }),
   // A workload is traffic, not part of the architecture.
   workload: () => () => NOTHING_SHOWN,
   // A draft isn't on the diagram until it's saved.
@@ -109,6 +116,7 @@ function stepOn(
     ringed: {
       componentIds: componentsIn(project, [step.componentId]),
       edgeIds: edge === undefined ? [] : [edge.id],
+      groupIds: [],
     },
     path: pathOf(project, workflow),
   };
@@ -123,6 +131,7 @@ function pathOf(project: Project, workflow: Workflow): ArchitectureParts {
   return {
     componentIds: componentsIn(project, called),
     edgeIds: [...new Set(edgeIds)],
+    groupIds: [],
   };
 }
 

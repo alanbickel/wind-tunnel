@@ -190,6 +190,30 @@ describe("ArchitectureView", () => {
     ]);
   });
 
+  // Fails if a selected group's boundary doesn't get the selected class
+  // (the accent bar), or a box of the group is ringed.
+  it("marks a selected group's boundary, and rings none of its boxes", async () => {
+    renderView({ selection: { kind: "group", groupId: "backend" } });
+    const nodes = await drawnNodes(diagram());
+    const boundary = diagram().querySelector(".group-boundary");
+
+    expect(boundary?.classList.contains("selected")).toBe(true);
+    expect(boxesWith(nodes, "selected")).toEqual([]);
+  });
+
+  // Fails if the boundary is marked with no group selected, or with a
+  // component selected.
+  it("leaves a group's boundary unmarked unless the group is selected", async () => {
+    renderView({ selection: { kind: "component", componentId: "fn" } });
+    await drawnNodes(diagram());
+
+    expect(
+      diagram()
+        .querySelector(".group-boundary")
+        ?.classList.contains("selected"),
+    ).toBe(false);
+  });
+
   // Fails if the view stops passing a workflow's path to the diagram, or
   // the path takes in a component no step calls, or rings one. The path's
   // arrows are tested in selection-on-architecture.test.ts and

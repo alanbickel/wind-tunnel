@@ -72,9 +72,12 @@ const project: Project = {
   workloads: [],
 };
 
+const NONE = { componentIds: [], edgeIds: [], groupIds: [] };
+
 const PATH = {
   componentIds: ["api", "fn", "queue", "writer", "db", "cache"],
   edgeIds: ["api-fn", "fn-queue", "queue-writer", "writer-db"],
+  groupIds: [],
 };
 
 describe("selectionOnArchitecture", () => {
@@ -87,13 +90,12 @@ describe("selectionOnArchitecture", () => {
     });
 
     expect(selectionOnArchitecture(project, keyAt("db"))).toEqual({
-      ringed: { componentIds: ["db"], edgeIds: [] },
-      path: { componentIds: [], edgeIds: [] },
+      ringed: { componentIds: ["db"], edgeIds: [], groupIds: [] },
+      path: NONE,
     });
-    expect(selectionOnArchitecture(project, keyAt("gone")).ringed).toEqual({
-      componentIds: [],
-      edgeIds: [],
-    });
+    expect(selectionOnArchitecture(project, keyAt("gone")).ringed).toEqual(
+      NONE,
+    );
   });
 
   // Fails if the path leaves out async work or a call's own calls, takes in
@@ -104,10 +106,7 @@ describe("selectionOnArchitecture", () => {
       workflowId: "create",
     });
 
-    expect(shown).toEqual({
-      ringed: { componentIds: [], edgeIds: [] },
-      path: PATH,
-    });
+    expect(shown).toEqual({ ringed: NONE, path: PATH });
   });
 
   // Fails if a step rings its caller's component, or the edge its call
@@ -127,7 +126,7 @@ describe("selectionOnArchitecture", () => {
       });
 
       expect(shown).toEqual({
-        ringed: { componentIds: [id], edgeIds: [edgeId] },
+        ringed: { componentIds: [id], edgeIds: [edgeId], groupIds: [] },
         path: PATH,
       });
     },
@@ -141,7 +140,11 @@ describe("selectionOnArchitecture", () => {
       stepId: "api-step",
     });
 
-    expect(shown.ringed).toEqual({ componentIds: ["api"], edgeIds: [] });
+    expect(shown.ringed).toEqual({
+      componentIds: ["api"],
+      edgeIds: [],
+      groupIds: [],
+    });
   });
 
   // Fails if a call with no edge to it rings some other edge out of its
@@ -153,16 +156,17 @@ describe("selectionOnArchitecture", () => {
       stepId: "cache-step",
     });
 
-    expect(shown.ringed).toEqual({ componentIds: ["cache"], edgeIds: [] });
+    expect(shown.ringed).toEqual({
+      componentIds: ["cache"],
+      edgeIds: [],
+      groupIds: [],
+    });
   });
 
   // Fails if a workflow the project doesn't have, or a step its workflow
   // doesn't have, still shows the workflow's path or rings its component.
   it("shows nothing for a workflow or a step the project doesn't have", () => {
-    const nothing = {
-      ringed: { componentIds: [], edgeIds: [] },
-      path: { componentIds: [], edgeIds: [] },
-    };
+    const nothing = { ringed: NONE, path: NONE };
 
     expect(
       selectionOnArchitecture(project, { kind: "workflow", workflowId: "x" }),
@@ -185,14 +189,25 @@ describe("selectionOnArchitecture", () => {
         componentId: "db",
       }),
     ).toEqual({
-      ringed: { componentIds: ["db"], edgeIds: [] },
-      path: { componentIds: [], edgeIds: [] },
+      ringed: { componentIds: ["db"], edgeIds: [], groupIds: [] },
+      path: NONE,
     });
     expect(
       selectionOnArchitecture(project, { kind: "edge", edgeId: "fn-db" }),
     ).toEqual({
-      ringed: { componentIds: [], edgeIds: ["fn-db"] },
-      path: { componentIds: [], edgeIds: [] },
+      ringed: { componentIds: [], edgeIds: ["fn-db"], groupIds: [] },
+      path: NONE,
+    });
+  });
+
+  // Fails if a group's selection marks no group, rings any box or arrow of
+  // its own, or shows a path.
+  it("marks a selected group, and rings none of its boxes", () => {
+    expect(
+      selectionOnArchitecture(project, { kind: "group", groupId: "backend" }),
+    ).toEqual({
+      ringed: { componentIds: [], edgeIds: [], groupIds: ["backend"] },
+      path: NONE,
     });
   });
 });

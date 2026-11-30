@@ -191,7 +191,7 @@ describe("ArchitectureView", () => {
   });
 
   // Fails if a selected group's boundary doesn't get the selected class
-  // (the accent bar), another group's does, or a box of the group is ringed.
+  // (the accent bar), or a box of the group is ringed.
   it("marks a selected group's boundary, and rings none of its boxes", async () => {
     renderView({ selection: { kind: "group", groupId: "backend" } });
     const nodes = await drawnNodes(diagram());

@@ -22,14 +22,25 @@ import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-
 import { FADED_CLASS, ON_PATH_CLASS } from "../diagram/to-react-flow";
 import { preloadBeforeAll } from "../shared/testing/preload-before-all";
 
-/** The diagram's boxes, once React Flow has loaded and drawn them. */
+/** The components in the order the architecture lists them. */
+const COMPONENT_ORDER = ["api", "fn", "table", "spare"];
+
+/**
+ * The diagram's boxes, once React Flow has loaded and drawn them, in the
+ * architecture's order (the DOM follows Tab order, which puts the boxes in a
+ * group after their group).
+ */
 async function drawnNodes(diagram: HTMLElement): Promise<Element[]> {
-  // The boxes only: a group's boundary is a node too, and inert.
+  // The boxes only: a group's boundary is a node too.
   const boxes = ".react-flow__node:not(.group-boundary)";
   await waitFor(() => {
     expect(diagram.querySelector(boxes)).not.toBeNull();
   });
-  return [...diagram.querySelectorAll(boxes)];
+  const idOf = (node: Element) => node.getAttribute("data-id") ?? "";
+  return [...diagram.querySelectorAll(boxes)].sort(
+    (a, b) =>
+      COMPONENT_ORDER.indexOf(idOf(a)) - COMPONENT_ORDER.indexOf(idOf(b)),
+  );
 }
 
 interface RenderViewInput {

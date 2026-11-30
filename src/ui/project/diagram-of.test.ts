@@ -33,6 +33,7 @@ describe("diagramOf", () => {
         caption: "Lambda",
         icon: "lambda",
         position: { x: 250, y: 0 },
+        groupLabel: "Backend",
       },
       {
         id: "table",
@@ -40,7 +41,38 @@ describe("diagramOf", () => {
         caption: "DynamoDB",
         icon: "dynamodb",
         position: { x: 500, y: 0 },
+        groupLabel: "Backend",
       },
+    ]);
+  });
+
+  // Fails if a box in two groups isn't named for the first, the one it's
+  // tabbed under, or a box in none gets a group name.
+  it("names the first group that holds a box, and none for a box in no group", () => {
+    const compute = { id: "g1", name: "Compute", componentIds: ["fn"] };
+    const everything = {
+      id: "g2",
+      name: "Everything",
+      componentIds: ["api", "fn", "table"],
+    };
+    const record = {
+      ...sampleRecord,
+      layout: { ...sampleRecord.layout, groups: [compute] },
+    };
+    const both = {
+      ...record,
+      layout: { ...record.layout, groups: [compute, everything] },
+    };
+
+    expect(diagramOf(both, options).nodes.map((n) => n.groupLabel)).toEqual([
+      "Everything",
+      "Compute",
+      "Everything",
+    ]);
+    expect(diagramOf(record, options).nodes.map((n) => n.groupLabel)).toEqual([
+      undefined,
+      "Compute",
+      undefined,
     ]);
   });
 

@@ -29,13 +29,15 @@ import {
   type DiagramNode,
 } from "./diagram-model";
 import { fitOptions } from "./fit-options";
-import { nodeIdOf } from "./node-id-of";
+import { groupIdOf, nodeIdOf } from "./node-id-of";
+import { inTabOrder } from "./tab-order";
 import type { ZoomActions } from "./zoom-actions";
 import { toFlowEdge, toFlowNode, withOffer } from "./to-react-flow";
 import { OFFER_EDGE_TYPE, OfferEdge } from "./OfferEdge";
 import { NODE_TYPES as BOX_NODE_TYPES } from "./BoxNode";
 import { flowGroupsOf } from "./flow-groups";
 import { GROUP_NODE_TYPES } from "./GroupBoundaryNode";
+import { groupIdOfNode } from "./group-node";
 import { useMeasuredSizes, type MeasuredSizes } from "./useMeasuredSizes";
 import {
   useNodeMoves,
@@ -154,8 +156,7 @@ export interface DiagramCanvasProps {
  */
 export function DiagramCanvas(props: DiagramCanvasProps) {
   const { content, onSelect, onConnect, onMove, onZoom } = props;
-  const { marks = NO_MARKS } = props;
-  const items = useFlowItems({ content, marks, offers: props.offers, onMove });
+  const items = useFlowItems(props);
   const fitting = useFitState(props.fitLeftInsetPx ?? 0);
   return (
     <ReactFlow
@@ -205,12 +206,38 @@ function useFitState(leftInsetPx: number): Fitting {
   return { state: { fit, viewMoved }, onMoveStart };
 }
 
-/** What the canvas draws: its content and its marks, and what a move is reported to. */
-interface FlowItemsInput {
+/** What the canvas draws, and what a move and a selection are reported to. */
+type FlowItemsInput = Pick<
+  DiagramCanvasProps,
+  "content" | "marks" | "offers" | "onMove" | "onSelect"
+>;
+
+/** What the nodes are drawn from, once the moves are held and the sizes measured. */
+interface FlowNodesInput {
   readonly content: DiagramContent;
   readonly marks: DiagramMarks;
-  readonly offers: DiagramCanvasProps["offers"];
-  readonly onMove: DiagramCanvasProps["onMove"];
+  readonly positions: HeldPositions;
+  readonly sizes: MeasuredSizes;
+  /** What a screen reader is told to do with a group; undefined if groups can't be selected. */
+  readonly groupDescription: string | undefined;
+}
+
+/**
+ * The groups' boundaries and the boxes as React Flow takes them, in Tab
+ * order, with each box drawn where it's held and at the size measured.
+ */
+function flowNodesOf(input: FlowNodesInput): Node[] {
+  const { content, marks, positions, sizes, groupDescription } = input;
+  const boxes = content.nodes.map((node) => placed(node, positions));
+  const groupNodes = flowGroupsOf({
+    groups: content.groups,
+    nodes: boxes,
+    sizes,
+    marks,
+    description: groupDescription,
+  });
+  const boxNodes = boxes.map((box) => sized(toFlowNode(box, marks), sizes));
+  return inTabOrder({ groups: content.groups, groupNodes, boxNodes });
 }
 
 /**
@@ -230,23 +257,18 @@ interface FlowItems {
  */
 function useFlowItems({
   content,
-  marks,
+  marks = NO_MARKS,
   offers,
   onMove,
+  onSelect,
 }: FlowItemsInput): FlowItems {
   const { positions, props } = useNodeMoves({ nodes: content.nodes, onMove });
   const { sizes, remember } = useMeasuredSizes();
-  const nodes = useMemo(() => {
-    const boxes = content.nodes.map((node) => placed(node, positions));
-    const groups = flowGroupsOf({
-      groups: content.groups,
-      nodes: boxes,
-      sizes,
-      marks,
-    });
-    const flowBoxes = boxes.map((box) => sized(toFlowNode(box, marks), sizes));
-    return [...groups, ...flowBoxes];
-  }, [content.nodes, content.groups, marks, positions, sizes]);
+  const groupDescription = groupDescriptionOf(onSelect);
+  const nodes = useMemo(
+    () => flowNodesOf({ content, marks, positions, sizes, groupDescription }),
+    [content, marks, positions, sizes, groupDescription],
+  );
   const edges = useMemo(
     () => edgesOf({ content, marks, offers }),
     [content, marks, offers],
@@ -259,7 +281,11 @@ function useFlowItems({
 }
 
 /** The arrows as React Flow takes them: marked, numbered, and with their offers. */
-function edgesOf({ content, marks, offers }: Omit<FlowItemsInput, "onMove">) {
+function edgesOf({
+  content,
+  marks,
+  offers,
+}: Pick<FlowItemsInput, "content" | "offers"> & { marks: DiagramMarks }) {
   return content.edges.map((edge) =>
     withOffer(
       toFlowEdge(edge, marks),
@@ -297,6 +323,18 @@ function descriptionsOf(abilities: Abilities): Partial<AriaLabelConfig> {
   };
 }
 
+/**
+ * What a group's tab stop is described as: it can be selected and nothing
+ * else, so no sentence about connecting. Undefined without `onSelect`, where
+ * a group is inert.
+ */
+function groupDescriptionOf(
+  onSelect: DiagramCanvasProps["onSelect"],
+): string | undefined {
+  if (onSelect === undefined) return undefined;
+  return `${SELECT_SENTENCE} ${TEXT_VERSION}`;
+}
+
 /** A sentence for each thing a box can do, or "Read-only.", then the text version. */
 function nodeDescription({ onSelect, onConnect, onMove }: Abilities): string {
   const sentences = [
@@ -327,7 +365,7 @@ function selectionProps(
     // move it if the canvas moves boxes.
     nodesFocusable: true,
     onNodeClick: (_event, node) => {
-      onSelect({ kind: "node", id: node.id });
+      onSelect(itemOfNode(node));
     },
     onEdgeClick: (_event, edge) => {
       onSelect({ kind: "edge", id: edge.id });
@@ -370,12 +408,25 @@ function connectionProps({
   };
 }
 
-/** Selects the focused box when Enter is pressed on it; other keys pass. */
+/** The group a node is the boundary of, if it is one, else the box it is. */
+function itemOfNode(node: Node): DiagramItem {
+  const groupId = groupIdOfNode(node);
+  return groupId === undefined
+    ? { kind: "node", id: node.id }
+    : { kind: "group", id: groupId };
+}
+
+/** Selects the focused box or group when Enter is pressed on it; other keys pass. */
 function selectNodeByKey(
   event: KeyboardEvent,
   onSelect: (item: DiagramItem) => void,
 ): void {
   if (event.key !== "Enter") return;
+  const groupId = groupIdOf(event.target);
+  if (groupId !== undefined) {
+    onSelect({ kind: "group", id: groupId });
+    return;
+  }
   const id = nodeIdOf(event.target);
   if (id === undefined) return;
   onSelect({ kind: "node", id });

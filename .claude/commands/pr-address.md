@@ -73,7 +73,7 @@ The protocol's [defect] rule says when each answer applies. Try them in this ord
 1. Fix, test, and commit on the branch. One commit per finding, or one for a few related ones, in the commit style (`fix(ui): ...`).
 2. Run the docs drift check from `docs/contributing/documentation.md` for whatever your fixes rename or change.
 3. Sync with `main` only if the PR conflicts (`mergeable` is `CONFLICTING`) or CI needs a change from `main`: `git -C ../wind-tunnel-address-$ARGUMENTS merge origin/main`. Never rebase, amend, or force-push.
-4. Run `npm --prefix ../wind-tunnel-address-$ARGUMENTS run check`. It must pass before you push.
+4. Run `npm --prefix ../wind-tunnel-address-$ARGUMENTS run check:changed`. It must pass before you push. CI runs the full check on the push.
 5. `git -C ../wind-tunnel-address-$ARGUMENTS push`.
 
 ## Posting the answers

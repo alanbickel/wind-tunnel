@@ -73,8 +73,8 @@ describe("groupBoundsOf", () => {
     ).toBeUndefined();
   });
 
-  // Fails if the boundary uses the position the layout saved, not where the box is held.
-  it("follows a box's position as it changes", () => {
+  // Fails if the boundary's corner doesn't come from the position it's given.
+  it("follows the position it's given for a box", () => {
     const moved = new Map([["a", { x: 500, y: 200 }]]);
     const bounds = groupBoundsOf({
       nodeIds: ["a"],

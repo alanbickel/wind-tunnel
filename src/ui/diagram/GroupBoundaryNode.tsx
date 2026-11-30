@@ -21,8 +21,9 @@ export const GROUP_BOUNDARY_CLASS = "group-boundary";
 /**
  * A group's boundary: a dashed line round its boxes, with the name in a
  * band along the top. It's a picture only, so nothing in it takes a click or
- * a tab stop (a later slice of the groups work makes it selectable). The wrapper, which React Flow
- * sizes, is hidden from screen readers by `toFlowGroup`.
+ * a tab stop (a later slice of the groups work makes it selectable). The
+ * wrapper, which React Flow sizes, is hidden from screen readers by
+ * `toFlowGroup`.
  */
 export function GroupBoundaryNode({ data }: NodeProps<GroupBoundaryFlowNode>) {
   return (

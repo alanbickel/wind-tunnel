@@ -52,7 +52,7 @@ const WRITE_STEP = "create-order-orders-db";
 function withQueueAndWriter(): ProjectRecord {
   const base: ProjectRecord = {
     project: projectA,
-    layout: { nodes: {} },
+    layout: { nodes: {}, groups: [] },
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   };

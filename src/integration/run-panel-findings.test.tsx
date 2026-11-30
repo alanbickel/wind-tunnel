@@ -106,7 +106,7 @@ async function runInPanel(input: PanelRunInput): Promise<PanelRun> {
   render(
     <UseCasesProvider useCases={useCases}>
       <OpenedProject
-        record={{ ...sampleRecord, project, layout: { nodes: {} } }}
+        record={{ ...sampleRecord, project, layout: { nodes: {}, groups: [] } }}
         shell={TEST_SHELL}
       />
     </UseCasesProvider>,

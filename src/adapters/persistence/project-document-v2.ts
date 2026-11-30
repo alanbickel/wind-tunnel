@@ -79,6 +79,16 @@ const workloadSchema = z.strictObject({
 
 const pointSchema = z.strictObject({ x: z.number(), y: z.number() });
 
+/**
+ * A visual group (ADR-0026). Only its shape is checked here; that a
+ * component is in at most one group is kept by the group commands.
+ */
+const groupSchema = z.strictObject({
+  id,
+  name,
+  componentIds: z.array(id).min(1),
+});
+
 export const projectDocumentV2Schema = z.strictObject({
   schemaVersion: z.literal(2),
   id,
@@ -99,12 +109,22 @@ export const projectDocumentV2Schema = z.strictObject({
   }),
   workflows: z.array(workflowSchema),
   workloads: z.array(workloadSchema),
-  /** Canvas positions, keyed by component ID. Not part of the domain. */
-  layout: z.strictObject({ nodes: z.record(z.string(), pointSchema) }),
+  /** The canvas: not part of the domain. */
+  layout: z.strictObject({
+    /** Canvas positions, keyed by component ID. */
+    nodes: z.record(z.string(), pointSchema),
+    /**
+     * Visual groups. Optional, so a document saved before groups loads
+     * without it, with no new schema version; written only when there's one.
+     */
+    groups: z.array(groupSchema).optional(),
+  }),
 });
 
 export type ProjectDocumentV2 = z.infer<typeof projectDocumentV2Schema>;
 export type StepDocument = z.infer<typeof stepSchema>;
 export type ArchitectureDocument = ProjectDocumentV2["architecture"];
+export type LayoutDocument = ProjectDocumentV2["layout"];
+export type GroupDocument = z.infer<typeof groupSchema>;
 export type WorkflowDocument = z.infer<typeof workflowSchema>;
 export type WorkloadDocument = z.infer<typeof workloadSchema>;

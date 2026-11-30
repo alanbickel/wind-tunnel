@@ -83,7 +83,8 @@ function numbered(name: string, number: number): string {
 
 /**
  * What two names are compared by: no spaces around it, and one case.
- * Workflow names compare the same way (`checkWorkflowName`).
+ * Workflow and group names compare the same way (`checkWorkflowName`,
+ * `checkGroupName`).
  */
 export function nameKey(name: string): string {
   return name.trim().toLowerCase();

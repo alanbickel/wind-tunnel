@@ -161,6 +161,35 @@ describe("component edit commands", () => {
     expect(sampleRecord).toEqual(before);
   });
 
+  // Fails if removeComponent leaves the component listed in its group, or
+  // drops the group while another component is still in it.
+  it("takes a removed component out of its group, keeping the group", () => {
+    const next = removeComponent(sampleRecord, { componentId: "fn" });
+
+    expect(next.layout.groups).toEqual([
+      { id: "backend", name: "Backend", componentIds: ["table"] },
+    ]);
+  });
+
+  // Fails if removing a group's last component leaves the group behind,
+  // empty, listing nothing, or removes a group it wasn't in.
+  it("removes a group with the last component in it", () => {
+    const withAuth: ProjectRecord = {
+      ...sampleRecord,
+      layout: {
+        ...sampleRecord.layout,
+        groups: [
+          ...sampleRecord.layout.groups,
+          { id: "auth", name: "auth", componentIds: ["api"] },
+        ],
+      },
+    };
+
+    const next = removeComponent(withAuth, { componentId: "api" });
+
+    expect(next.layout.groups).toEqual(sampleRecord.layout.groups);
+  });
+
   // Fails if a command for a missing component or default throws or
   // makes a new record, which would save a change that changed nothing.
   it("returns the record itself when there's nothing to change", () => {

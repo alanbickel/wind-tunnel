@@ -13,7 +13,7 @@ function withFnUnplaced(): ProjectRecord {
   const nodes = Object.fromEntries(
     Object.entries(sampleRecord.layout.nodes).filter(([id]) => id !== "fn"),
   );
-  return { ...sampleRecord, layout: { nodes } };
+  return { ...sampleRecord, layout: { ...sampleRecord.layout, nodes } };
 }
 
 describe("moveComponent", () => {

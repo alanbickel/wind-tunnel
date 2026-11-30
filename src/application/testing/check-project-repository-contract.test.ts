@@ -22,7 +22,7 @@ describe("checkProjectRepositoryContract", () => {
   it("reports a repository that drops document-only fields", async () => {
     class ForgetsLayout extends InMemoryProjectRepository {
       override save(record: Parameters<InMemoryProjectRepository["save"]>[0]) {
-        return super.save({ ...record, layout: { nodes: {} } });
+        return super.save({ ...record, layout: { nodes: {}, groups: [] } });
       }
     }
     expect(

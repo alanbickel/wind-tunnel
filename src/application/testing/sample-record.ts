@@ -14,7 +14,8 @@ const retry: Edge["retry"] = {
 
 /**
  * A small, valid project record (API Gateway → Lambda → DynamoDB) with every
- * optional field filled in, so round-trip tests notice a dropped field. It
+ * optional field filled in (the layout's "Backend" group holds the function
+ * and the table), so round-trip tests notice a dropped field. It
  * uses each type's default config, so it passes `validateComponents` with
  * the AWS registry.
  */
@@ -104,5 +105,6 @@ export const sampleRecord: ProjectRecord = {
       fn: { x: 250, y: 0 },
       table: { x: 500, y: 0 },
     },
+    groups: [{ id: "backend", name: "Backend", componentIds: ["fn", "table"] }],
   },
 };

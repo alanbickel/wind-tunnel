@@ -52,10 +52,29 @@ export interface DiagramEdge {
   readonly target: string;
 }
 
+/** How a group's boundary looks: only the visual group's dashed line so far. */
+export type DiagramGroupKind = "visual";
+
+/**
+ * A group of boxes, drawn as a boundary round them (ADR-0010's addendum on
+ * groups). Membership is this list of ids; the boundary fits the boxes
+ * wherever they are.
+ */
+export interface DiagramGroup {
+  readonly id: string;
+  /** The name in the band along the boundary's top. */
+  readonly label: string;
+  readonly kind: DiagramGroupKind;
+  /** The boxes in the group, by node id. */
+  readonly nodeIds: readonly string[];
+}
+
 /** Everything a `Diagram` shows. */
 export interface DiagramContent {
   readonly nodes: readonly DiagramNode[];
   readonly edges: readonly DiagramEdge[];
+  /** Drawn behind the boxes and the arrows. */
+  readonly groups: readonly DiagramGroup[];
 }
 
 /** What can be selected on a diagram: a box, an arrow, or a group. */

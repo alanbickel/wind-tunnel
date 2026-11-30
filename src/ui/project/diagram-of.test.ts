@@ -51,6 +51,33 @@ describe("diagramOf", () => {
     ]);
   });
 
+  // Fails if a group's name, members, or order is changed or dropped on the way.
+  it("makes a visual group per layout group, in the layout's order", () => {
+    const groups = [
+      { id: "g2", name: "Data", componentIds: ["table"] },
+      { id: "g1", name: "Compute", componentIds: ["api", "fn"] },
+    ];
+    const record = {
+      ...sampleRecord,
+      layout: { ...sampleRecord.layout, groups },
+    };
+
+    expect(diagramOf(record, options).groups).toEqual([
+      { id: "g2", label: "Data", kind: "visual", nodeIds: ["table"] },
+      { id: "g1", label: "Compute", kind: "visual", nodeIds: ["api", "fn"] },
+    ]);
+  });
+
+  // Fails if groups are invented for a layout that has none.
+  it("makes no groups for a layout without any", () => {
+    const record = {
+      ...sampleRecord,
+      layout: { ...sampleRecord.layout, groups: [] },
+    };
+
+    expect(diagramOf(record, options).groups).toEqual([]);
+  });
+
   it("puts a component the layout misses in a row below the placed ones", () => {
     const record = withLayout({ api: { x: 0, y: 0 }, fn: { x: 250, y: 100 } });
 

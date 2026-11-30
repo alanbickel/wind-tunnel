@@ -1,0 +1,24 @@
+/* A group's boundary (the mock's .grp): a dashed line round its boxes, the
+   name in a band along the top. It fills the node React Flow sizes to fit
+   the boxes. */
+.boundary {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: var(--line-width-thick) dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.name {
+  padding: var(--space-1) var(--space-2);
+  font-weight: 600;
+}
+
+/* The selected group: the accent bar down its left side, as a selected
+   box's bar (the mock's .grp.selected). React Flow puts `selected` on the
+   wrapper. */
+:global(.react-flow__node.selected) > .boundary {
+  border-left: var(--selection-bar-width) solid var(--color-accent);
+}

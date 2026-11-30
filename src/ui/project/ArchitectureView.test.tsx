@@ -24,10 +24,12 @@ import { preloadBeforeAll } from "../shared/testing/preload-before-all";
 
 /** The diagram's boxes, once React Flow has loaded and drawn them. */
 async function drawnNodes(diagram: HTMLElement): Promise<Element[]> {
+  // The boxes only: a group's boundary is a node too, and inert.
+  const boxes = ".react-flow__node:not(.group-boundary)";
   await waitFor(() => {
-    expect(diagram.querySelector(".react-flow__node")).not.toBeNull();
+    expect(diagram.querySelector(boxes)).not.toBeNull();
   });
-  return [...diagram.querySelectorAll(".react-flow__node")];
+  return [...diagram.querySelectorAll(boxes)];
 }
 
 interface RenderViewInput {

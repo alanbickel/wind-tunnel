@@ -55,3 +55,11 @@ ESLint enforces the boundary: importing `@xyflow/react` in `src/ui/` or `src/ada
 ## Addendum, 2026-11-11
 
 The UX design was rewritten for M7 ([#188](https://github.com/alanbickel/wind-tunnel/issues/188)), and its sections were renumbered. The links above to its §4.1, §2.1, and §2.4 were written for the M6 version, [kept at its last commit](https://github.com/alanbickel/wind-tunnel/blob/6ef2e1e9ace6a3cb9a419bc9187fa3c2b8869d38/docs/design/user-experience.md). Selection is now the new page's [§5](../design/user-experience.md#5-selection-and-focus), and connecting and moving boxes its [§4](../design/user-experience.md#4-the-canvas). This decision is unchanged.
+
+## Addendum, 2026-11-30
+
+**Context.** M8 draws visual groups on the canvas ([#354](https://github.com/alanbickel/wind-tunnel/issues/354), [UX design §4](../design/user-experience.md#4-the-canvas)). A group is a boundary round several boxes, which React Flow's own `group` node and `parentId` sub-flows could model, but those make membership a property of the node and move children with their parent.
+
+**What changed.** `DiagramContent` gained `groups`, in our own types (`DiagramGroup`: an `id`, a `label`, a `kind` that picks the boundary's look, and the `nodeIds` of its boxes). Membership stays the group's list, as [ADR-0026](0026-keep-visual-groups-in-the-layout.md) decides, so the canvas uses a node type of its own (`group-boundary`) with no `parentId`, and fits its rectangle to the boxes' held positions and measured sizes (`groupBoundsOf`), so dragging a box stretches it live. It is drawn as a React Flow node with a negative `zIndex`, which puts it under the boxes and the arrows; a larger boundary sits under a smaller one it overlaps. React Flow's types stay inside `src/ui/diagram/`. For now the boundary is inert: no pointer events, no tab stop, no drag.
+
+**Under the arrows.** The issue feared a node layer would draw over the edge layer, and said to draw the boundaries in a layer under the edges if so. React Flow gives an edge a `zIndex` of its own (0 by default) in the same stacking context as the nodes, so a node at a negative `zIndex` should be under the arrows. We went with the node, on that reading of React Flow; the check in a browser is the maintainer's, and if the arrows are covered, the boundaries move to a layer under the edges.

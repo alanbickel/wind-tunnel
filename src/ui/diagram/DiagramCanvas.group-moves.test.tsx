@@ -26,17 +26,31 @@ const content: DiagramContent = {
   groups: [{ id: "auth", label: "auth", kind: "visual", nodeIds: ["a", "b"] }],
 };
 
-/** What the canvas reports, and whether it selects. */
+// As `content`, with group "outer" holding all of "auth" and z as well.
+const nested: DiagramContent = {
+  ...content,
+  groups: [
+    ...content.groups,
+    { id: "outer", label: "outer", kind: "visual", nodeIds: ["a", "b", "z"] },
+  ],
+};
+
+/** What the canvas draws, and what it reports. */
 interface RenderInput {
+  readonly drawing?: DiagramContent;
   readonly onGroupMove?: (move: DiagramGroupMove) => void;
   readonly onMove?: (move: DiagramMove) => void;
 }
 
-function renderCanvas({ onGroupMove, onMove }: RenderInput = {}): void {
+function renderCanvas({
+  drawing = content,
+  onGroupMove,
+  onMove,
+}: RenderInput = {}): void {
   render(
     <div style={{ width: 800, height: 400 }}>
       <DiagramCanvas
-        content={content}
+        content={drawing}
         onSelect={vi.fn()}
         onMove={onMove}
         onGroupMove={onGroupMove}
@@ -51,8 +65,8 @@ function node(id: string): HTMLElement {
   return found;
 }
 
-function boundary(): HTMLElement {
-  return node("group-boundary:auth");
+function boundary(groupId = "auth"): HTMLElement {
+  return node(`group-boundary:${groupId}`);
 }
 
 /** Where each box is drawn, by its transform. */
@@ -110,6 +124,44 @@ describe("DiagramCanvas's group moves", () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  // Fails if dragging a group that holds another leaves out the boxes it
+  // holds only through the inner group or its own, or reports the move for
+  // the inner group as well.
+  it("moves every box of an outer group, the inner group's included", () => {
+    const onGroupMove = vi.fn();
+    renderCanvas({ drawing: nested, onGroupMove });
+
+    dragNode({ box: boundary("outer"), by: [40, 30] });
+
+    expect(drawn()).toEqual([
+      "translate(40px,30px)",
+      "translate(340px,30px)",
+      "translate(940px,30px)",
+    ]);
+    expect(onGroupMove.mock.calls).toEqual([
+      [{ groupId: "outer", offset: { x: 40, y: 30 } }],
+    ]);
+  });
+
+  // Fails if dragging an inner group moves the boxes of a group that holds
+  // it, as it would if the drag placed the boxes of every group holding a
+  // dragged box.
+  it("moves only an inner group's own boxes when it's dragged", () => {
+    const onGroupMove = vi.fn();
+    renderCanvas({ drawing: nested, onGroupMove });
+
+    dragNode({ box: boundary("auth"), by: [40, 30] });
+
+    expect(drawn()).toEqual([
+      "translate(40px,30px)",
+      "translate(340px,30px)",
+      "translate(900px,0px)",
+    ]);
+    expect(onGroupMove.mock.calls).toEqual([
+      [{ groupId: "auth", offset: { x: 40, y: 30 } }],
+    ]);
+  });
+
   // Fails if the boundary isn't drawn round its boxes' new places while
   // they're dragged, so it would be left behind.
   it("draws the boundary where its boxes are dragged", () => {
@@ -161,6 +213,26 @@ describe("DiagramCanvas's group moves", () => {
 
     expect(onGroupMove.mock.calls).toEqual([
       [{ groupId: "auth", offset: { x: -5, y: 0 } }],
+    ]);
+  });
+
+  // Fails if a press on a box drops the group's held move without reporting
+  // it, so the group's boxes would be drawn moved but never saved.
+  it("reports a group's held move before a press on one of its boxes", () => {
+    const onGroupMove = vi.fn();
+    const onMove = vi.fn();
+    renderCanvas({ onGroupMove, onMove });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    press(boundary(), "ArrowRight");
+    press(node("a"), "ArrowRight");
+    pause();
+
+    expect(onGroupMove.mock.calls).toEqual([
+      [{ groupId: "auth", offset: { x: 5, y: 0 } }],
+    ]);
+    expect(onMove.mock.calls).toEqual([
+      [{ id: "a", position: { x: 10, y: 0 } }],
     ]);
   });
 

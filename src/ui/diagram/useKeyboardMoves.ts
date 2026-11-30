@@ -114,7 +114,10 @@ function heldNodeIdOf(held: HeldItemMove): string {
 interface HeldMove {
   /** The move held, if any. */
   readonly current: () => HeldItemMove | undefined;
-  /** Holds `move`, in place of any held, and reports it after a pause. */
+  /**
+   * Holds `move`, and reports it after a pause. A held move on another box
+   * or group is reported first; one on the same is replaced.
+   */
   readonly hold: (move: HeldItemMove) => void;
   /** Reports the held move now, if there is one. */
   readonly report: () => void;
@@ -143,6 +146,11 @@ function useHeldMove(receivers: MoveReceivers): HeldMove {
   useEffect(() => report, [report]);
   const hold = useCallback(
     (move: HeldItemMove) => {
+      // A move on another box or group would replace this one unsaved.
+      const held = pending.current;
+      if (held !== undefined && heldNodeIdOf(held) !== heldNodeIdOf(move)) {
+        report();
+      }
       pending.current = move;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(report, KEYBOARD_MOVE_PAUSE_MS);

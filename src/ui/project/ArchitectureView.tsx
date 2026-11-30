@@ -204,10 +204,15 @@ function marksOf({
   return { selected: itemsOf(ringed), path: itemsOf(path) };
 }
 
-/** Components as nodes, and edges as edges. */
-function itemsOf({ componentIds, edgeIds }: ArchitectureParts): DiagramItem[] {
+/** Components as nodes, edges as edges, and groups as groups. */
+function itemsOf({
+  componentIds,
+  edgeIds,
+  groupIds,
+}: ArchitectureParts): DiagramItem[] {
   return [
     ...componentIds.map((id) => ({ kind: "node", id }) as const),
     ...edgeIds.map((id) => ({ kind: "edge", id }) as const),
+    ...groupIds.map((id) => ({ kind: "group", id }) as const),
   ];
 }

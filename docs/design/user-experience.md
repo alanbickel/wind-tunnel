@@ -79,21 +79,38 @@ Every part of the screen follows these. When a new feature seems to need an exce
 - **A screen reader** hears a heading for each category, one level under the tab's own, followed by that category's cards as a list named by the heading. Heading navigation jumps between categories, and each list announces its size. The Tab order is the cards in the order shown, one stop each, as before; headings take no tab stop.
 - **A type's category comes from its field descriptors,** beside its `purpose`, not from UI code: like `purpose`, it says how the product presents the type, and the engine never reads it. The categories are a closed list in the application layer, which owns their order and their labels, and `ListComponentTypes` hands the Library the types already grouped, so a new type joins its category with no UI code. A registered type without a category fails a test.
 
+### Groups
+
+A group is a labeled boundary around some boxes, such as "auth" or "orders service", so a larger architecture reads as its parts. It's a picture only: it changes nothing in a run, and editing one never makes a run out of date. Groups that mean something in AWS (an account and Region, the scope of limits that components of one type share; later a VPC and an Availability Zone) are drawn and edited the same way, and differ in where they're kept and how their boundary looks ([ADR-0026](../adr/0026-keep-visual-groups-in-the-layout.md)).
+
+![The canvas with two groups: "auth", a dashed boundary round API Gateway and the authorizer function, and "orders service", round fn-orders and orders-db, with the "auth" group selected, marked by a bar down its left side, and its name, its two boxes, and Add a component in the inspector](mocks/project-screen-group.png)
+
+- **A group lists its boxes.** A box is in a group because the group lists it, not because of where it sits. A box is in at most one group, and groups don't nest. Each kind is its own layer, so a box can be in a visual group and, later, an account group too, and their boundaries may cross. A box that isn't in a group can still sit inside one's boundary if you put it there; its accessible name and the Components tab say it isn't in the group.
+- **The boundary fits its boxes.** It's a dashed line round them with a margin, and the group's name in a band along its top. Nobody sizes it by hand: dragging a box away stretches it to follow. It's drawn behind the boxes and the arrows, so arrows cross it, and handles, badges, and a finding's marks stay on top; its margin is wider than a box's handles reach. It has no badge after a run, since it has no status of its own, and it doesn't fade when a workflow is selected: only boxes and arrows do.
+- **Making one.** A selected box's inspector says which group it's in, beside **Add to a group**: a menu of the project's groups, then **New group**. A new group holds that box, is named with the first free "Group N", and is selected with its name field focused, since naming it comes next. You can't select several boxes and group them, because the screen has one selection (§3, principle 2).
+- **Adding and removing boxes.** From a box's inspector, Add to a group moves the box into the group you pick, out of any it was in, and **Remove from group** takes it out. From a group's inspector, **Add a component…** picks a box to add, and each of its boxes has its own Remove from group. A group can't be empty: taking out its last box removes it, in the same undo step, and so does removing the last component in it.
+- **Moving.** Dragging a group's name band or its margin moves the group and every box in it together; with the focus on a group, the arrow keys do the same. A move is one undo step when it ends, as a box's is.
+- **Renaming and removing.** A group's inspector has its name field and Remove. Group names are unique (§6). Removing a group leaves its boxes where they are, without asking first, since only the boundary goes and Undo brings it back.
+- **The text version.** The Components tab lists the groups beside the components and the connections, each with its boxes, and each row selects its group (§3, principle 3).
+
+Each of these edits is one undo step, and saves as it's made (§6).
+
 ## 5. Selection and focus
 
-The screen has one selection, or none: a component, an edge, a workflow, a step, a workload, the run, or one of the run's findings. The screen holds it, above every region, so the canvas, the inspector, the dock's lists, and the run group all read the same one. It isn't saved, and it isn't an undo step.
+The screen has one selection, or none: a component, an edge, a group, a workflow, a step, a workload, the run, or one of the run's findings. The screen holds it, above every region, so the canvas, the inspector, the dock's lists, and the run group all read the same one. It isn't saved, and it isn't an undo step.
 
-**Focus and selection look different, because they are different.** The focus ring means the DOM focus: it's drawn on whatever has the focus, however it got there, and nothing else is ever a ring. The selection is a filled bar down the left edge of what's selected: a box, a row in one of the dock's lists, and the inspector itself, so one rule holds everywhere. A selected arrow has no left edge, so it's drawn thicker instead. Focus is where you are; the selection is what you act on.
+**Focus and selection look different, because they are different.** The focus ring means the DOM focus: it's drawn on whatever has the focus, however it got there, and nothing else is ever a ring. The selection is a filled bar down the left edge of what's selected: a box, a row in one of the dock's lists, and the inspector itself, so one rule holds everywhere. A selected arrow has no left edge, so it's drawn thicker instead; a selected group's boundary gets the bar down its left side. Focus is where you are; the selection is what you act on.
 
-**Tab on the canvas doesn't select**, because selecting moves the focus to the inspector's heading: selecting on focus would pull a keyboard user away before they reached the next box. Enter selects the focused box.
+**Tab on the canvas doesn't select**, because selecting moves the focus to the inspector's heading: selecting on focus would pull a keyboard user away before they reached the next box. Enter selects the focused box. Tab reaches each group just before the boxes in it, and the boxes in no group after the groups, so a group's boxes are together; Enter on a group selects it.
 
 ### What each selection shows
 
 | Selected | Canvas | Inspector | Dock |
 |---|---|---|---|
 | Nothing | Nothing marked | The project's overview: its description, what it holds, its problems, and the latest run's verdict, which selects the run | Unchanged |
-| Component | Marks the box | Its settings, then, after a run, **In this run**: its status, the findings that name it, and a link that selects the run | Its row in Components is marked |
+| Component | Marks the box | Its settings and its group, then, after a run, **In this run**: its status, the findings that name it, and a link that selects the run | Its row in Components is marked |
 | Edge | Thickens the arrow | Its latency, timeout, retry, and the steps that call along it | Its row in Components is marked |
+| Group | Marks its boundary; its boxes aren't marked | Its name, its boxes (each selects its box), Add a component…, and Remove | Its row in Components is marked |
 | Workflow | Highlights the boxes and arrows it uses, fades the rest, numbers its calls | Its name, which workloads run it and how big a share of each, and Remove | Shows the Workflows tab, with its outline open |
 | Step | Marks the step's box and the arrow its call arrives on | The step: what it calls, along which edge, and Remove | Shows the Workflows tab, with the step marked in the outline |
 | Workload | Nothing | Its name, its problems, and Remove | Shows the Workloads tab, with its editor open. The run group picks it |
@@ -113,8 +130,8 @@ The inspector never shows a list or a whole editor, and the dock never shows one
 7. **× clears the selection; the chevron collapses or folds.** The inspector's × (and Escape in it) clears the selection, so it shows the overview, and returns the focus to whatever made the selection. Its chevron collapses it to a strip, and the dock's chevron folds it to its tab strip. No control does both.
 
 - **Selecting** moves the focus to the inspector's heading, except when you select from a row in one of the dock's lists, or a finding: then the focus stays where it is, since what you selected it for is beside it.
-- **Clicking** a box, an arrow, or a row selects it; clicking the empty canvas clears the selection.
-- **When the selected thing goes**, the selection clears and the focus moves to where you'd go next in the dock, since what made the selection may be gone too: for a workflow or a workload, its tab's "Add workflow" or "Add workload"; for a component or an edge, the Components tab's list. A step's remove is the exception: the focus goes to its caller in the outline ([#95](https://github.com/alanbickel/wind-tunnel/issues/95)). Undoing the remove selects it again. When an Undo or Redo removes what had the focus, the focus moves to the Undo or Redo button just used.
+- **Clicking** a box, an arrow, or a row selects it; clicking the empty canvas clears the selection. Clicking a box in a group selects the box; clicking the group's name band or its margin selects the group.
+- **When the selected thing goes**, the selection clears and the focus moves to where you'd go next in the dock, since what made the selection may be gone too: for a workflow or a workload, its tab's "Add workflow" or "Add workload"; for a component, an edge, or a group, the Components tab's list. A step's remove is the exception: the focus goes to its caller in the outline ([#95](https://github.com/alanbickel/wind-tunnel/issues/95)). Undoing the remove selects it again. When an Undo or Redo removes what had the focus, the focus moves to the Undo or Redo button just used.
 - **A finding can name a component that's been removed since the run**, because the run keeps its own copy of the project (§9). Selecting that finding marks nothing, and the finding says the component isn't in the project any more.
 - **A new run replaces the run**, so a selected finding of the old one becomes the new run.
 
@@ -124,7 +141,7 @@ The screen's state is four things, and each changes only as the rules above say:
 
 | Part | Can be |
 |---|---|
-| The selection | Nothing, or one of the eight kinds in the table above |
+| The selection | Nothing, or one of the nine kinds in the table above |
 | The inspector | Open or collapsed |
 | The dock | Which tab shows, and folded or not. Library, Components, Workflows, and Workloads are always there; Run is there once a run has started |
 | The run | None; or running or finished, and, either way, current or out of date |
@@ -142,7 +159,7 @@ How the selection moves:
 ```mermaid
 stateDiagram-v2
     state "Nothing selected" as nothingSelected
-    state "A thing: a component, an edge, a workflow, a step, or a workload" as aThing
+    state "A thing: a component, an edge, a group, a workflow, a step, or a workload" as aThing
     state "The run" as theRun
     state "A finding" as aFinding
     [*] --> nothingSelected
@@ -202,7 +219,7 @@ How edits reach storage is [ADR-0019](../adr/0019-edit-projects-with-commands-an
 - **Undo** takes back one saved change at a time, and says which ("Undo change orders-db's query workers"). A remove comes back whole, with what it took. A draft, the selection, and a run are never undo steps. The history lasts while the project is open.
 - **If a save fails** (the browser's storage refused it), the banner under the top bar says so and offers "Try again", and the change stays on screen.
 
-Names are unique where a user picks one by name: projects, workflows, workloads, and components of one type. They're compared ignoring case and the spaces around them.
+Names are unique where a user picks one by name: projects, workflows, workloads, groups, and components of one type. They're compared ignoring case and the spaces around them.
 
 ## 7. Workflows
 
@@ -262,7 +279,8 @@ A change saves when its field is left, and what follows can show somewhere else 
 - **A field's error is tied to its field** (`aria-invalid` and `aria-describedby`), so it's read whenever the field has the focus, and announced when you leave a field whose draft failed.
 - **A save that works isn't announced**: the field shows it, and it's what you just did.
 - **A remove is announced** ("Removed orders-db."), from a region beside the "Add" button the focus moves to, since nothing at the new focus says what went.
-- **The canvas is never the only way.** The Components tab (each component with its type and status, and each connection), the workflow outline, and the profile table carry everything the canvas shows (§3, principle 3). Each row selects what it names, as clicking it on the canvas does.
+- **A group is heard with what it holds.** Its tab stop is named by the group and its size ("auth, group of 2 components"), and each box in a group says so after its type ("fn-authorizer, Lambda, in auth"). A box on the canvas isn't drawn inside its group in the page's structure, since each box is placed on its own, so the box's name carries the membership. Making a group and moving boxes in and out are controls in the inspector, so none of it needs the canvas.
+- **The canvas is never the only way.** The Components tab (each component with its type and status, each connection, and each group with its boxes), the workflow outline, and the profile table carry everything the canvas shows (§3, principle 3). Each row selects what it names, as clicking it on the canvas does.
 
 ## 11. How M7 builds it
 
@@ -283,7 +301,6 @@ The screen's view state ([#246](https://github.com/alanbickel/wind-tunnel/issues
 
 - **Point-in-time investigation.** A scrubber on the timeline that shows the boxes as they were at a moment, the start of playground-style exploration: drag to 31 s and see orders-db refusing. It builds on the read-only timeline; until then, the badges show the whole run.
 - **Labels on the arrows** after a run (the rate along an edge, its share of failures). The run's metrics are kept per component, not per edge, so they'd need per-edge totals first.
-- **Groups** on the canvas, such as an account or a Region drawn as a dashed boundary. They're a picture only, since nothing in the model is grouped.
 - **Patterns in the Library:** a few components already connected, such as an API in front of a function and its database, added in one go.
 - **Comparing a run with the one before**, and saying what changed since the run. Both need a comparison of two models. In the Roadmap's Not scheduled.
 - **A "take this fix" control** on a finding's fix, which needs a fix to name its component, setting, and value. Also Not scheduled.
@@ -291,6 +308,6 @@ The screen's view state ([#246](https://github.com/alanbickel/wind-tunnel/issues
 
 ## The mocks
 
-[`mocks/project-screen.html`](mocks/project-screen.html) is the sketch this page shows: one page with a switcher for each state in [§5](#5-selection-and-focus)'s map, from an empty project to a run that's out of date, a folded dock, and a narrow window. Run `npm run dev` and open `/docs/design/mocks/project-screen.html` to use it; GitHub shows HTML as source. Its PNGs are four of its states, taken with `#<state>` on the URL, which opens it on that state. Its Library cards leave out their icons. It's dated (2026-11-15, with the Library's categories added 2026-11-26) and isn't kept in step with the app or with this page, which is the authority where they differ.
+[`mocks/project-screen.html`](mocks/project-screen.html) is the sketch this page shows: one page with a switcher for each state in [§5](#5-selection-and-focus)'s map, from an empty project to a run that's out of date, a folded dock, and a narrow window. Run `npm run dev` and open `/docs/design/mocks/project-screen.html` to use it; GitHub shows HTML as source. Its PNGs are five of its states, taken with `#<state>` on the URL, which opens it on that state. Its Library cards leave out their icons. It's dated (2026-11-15, with the Library's categories added 2026-11-26, and groups 2026-11-30, for [#344](https://github.com/alanbickel/wind-tunnel/issues/344)) and isn't kept in step with the app or with this page, which is the authority where they differ.
 
 The earlier sketches, of #188's screen and its workflow and workload editors, were removed when #246 replaced them, so that only one sketch says how the screen looks. They're in the history at [`f1314b1`](https://github.com/alanbickel/wind-tunnel/tree/f1314b1/docs/design/mocks).

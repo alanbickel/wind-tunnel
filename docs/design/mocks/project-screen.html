@@ -235,6 +235,19 @@
       .category:first-child {
         margin-top: 0;
       }
+      .grp {
+        position: absolute;
+        border: 1.5px dashed var(--border-strong);
+        border-radius: 10px;
+      }
+      .grp.selected {
+        border-left: 4px solid var(--fill-accent);
+      }
+      .grp-name {
+        padding: 3px 8px;
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
       .screen.tall {
         height: 880px;
       }
@@ -304,10 +317,10 @@
       <p class="mock-caption">
         Sketch, 2026-11-15, for #246: the project screen in each state of the
         map in docs/design/user-experience.md §5; the Library's categories added
-        2026-11-26, for #326. Not the app, and not kept in step with it; that
-        page is the authority. Add #&lt;state&gt; to the URL to open on a state,
-        and ?shot to hide this caption and the switcher, as the design page's
-        PNGs do.
+        2026-11-26, for #326; groups added 2026-11-30, for #344. Not the app,
+        and not kept in step with it; that page is the authority. Add
+        #&lt;state&gt; to the URL to open on a state, and ?shot to hide this
+        caption and the switcher, as the design page's PNGs do.
       </p>
       <h1 class="sr-only">The project screen, state by state</h1>
       <div class="switcher" id="switcher" aria-label="State"></div>
@@ -377,6 +390,33 @@
           selection: "workload",
           run: "none",
           tab: "workloads",
+        },
+        groups: {
+          label: "Groups",
+          about:
+            "Two groups, auth and orders service, each a dashed boundary fitted to the boxes it lists, with its name in a band along the top. They're drawn behind the boxes and arrows; the arrow from API Gateway to fn-orders crosses from one to the other. Nothing is selected.",
+          selection: "none",
+          run: "none",
+          tab: "components",
+          groups: true,
+        },
+        group: {
+          label: "Group",
+          about:
+            "The auth group selected, by clicking its name band or its margin: a bar down its boundary's left side, its boxes unmarked. The inspector has its name, its boxes, Add a component, and Remove; the Components tab marks its row under Groups.",
+          selection: "group",
+          run: "none",
+          tab: "components",
+          groups: true,
+        },
+        "box-in-group": {
+          label: "Box in a group",
+          about:
+            "fn-authorizer, a box in the auth group, selected: the box is marked, not the group. Its inspector says which group it's in, with Remove from group, and Add to a group to move it to another or a new one.",
+          selection: "grouped-component",
+          run: "none",
+          tab: "components",
+          groups: true,
         },
         running: {
           label: "Running",
@@ -474,7 +514,48 @@
         },
       ];
 
+      // Only in the group states: a Lambda authorizer under API Gateway.
+      const AUTHORIZER = {
+        id: "auth-fn",
+        name: "fn-authorizer",
+        type: "Lambda",
+        x: 70,
+        y: 180,
+        status: "ok",
+      };
+
+      const GROUPS = [
+        { id: "auth", name: "auth", members: ["gw", "auth-fn"] },
+        { id: "orders", name: "orders service", members: ["fn", "db"] },
+      ];
+
+      const NODE_HEIGHT = 46;
+
+      function nodesOf(s) {
+        return s.groups ? [...NODES, AUTHORIZER] : NODES;
+      }
+
+      // A boundary fitted to its boxes: a margin round them, and a band
+      // above them for the name.
+      function groupHtml(group, s) {
+        const boxes = nodesOf(s).filter((n) => group.members.includes(n.id));
+        const margin = 16;
+        const band = 26;
+        const left = Math.min(...boxes.map((n) => n.x)) - margin;
+        const top = Math.min(...boxes.map((n) => n.y)) - margin - band;
+        const right = Math.max(...boxes.map((n) => n.x + 112)) + margin;
+        const bottom =
+          Math.max(...boxes.map((n) => n.y + NODE_HEIGHT)) + margin;
+        const selected = s.selection === "group" && group.id === "auth";
+        return `<div class="grp ${selected ? "selected" : ""}" style="left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px"><div class="grp-name">${group.name}</div></div>`;
+      }
+
+      function groupsHtml(s) {
+        return s.groups ? GROUPS.map((g) => groupHtml(g, s)).join("") : "";
+      }
+
       const MARKED = {
+        "grouped-component": ["auth-fn"],
         component: ["db"],
         step: ["db"],
         finding: ["db"],
@@ -510,16 +591,21 @@
           return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${color}" stroke-width="${width}" marker-end="url(#head)"/>${label}`;
         };
         const stepThick = s.selection === "step";
-        return `<svg style="position:absolute;left:0;top:0;width:600px;height:200px;overflow:visible" aria-hidden="true"><defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8880"/></marker></defs>${edge(70, 240, 1, false)}${edge(240, 410, 2, s.selection === "edge" || stepThick)}</svg>`;
+        const down = s.groups
+          ? `<line x1="126" y1="${70 + NODE_HEIGHT}" x2="126" y2="180" stroke="#8a8880" stroke-width="1.5" marker-end="url(#head)"/>`
+          : "";
+        return `<svg style="position:absolute;left:0;top:0;width:600px;height:200px;overflow:visible" aria-hidden="true"><defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8880"/></marker></defs>${edge(70, 240, 1, false)}${edge(240, 410, 2, s.selection === "edge" || stepThick)}${down}</svg>`;
       }
 
       function canvasHtml(s) {
-        const nodes = NODES.map((n) => nodeHtml(n, s)).join("");
+        const nodes = nodesOf(s)
+          .map((n) => nodeHtml(n, s))
+          .join("");
         const hint = s.unconnected
           ? `<div class="hint muted">Drag from a box's handle to another box to connect them</div>`
           : "";
         const rail = `<div class="rail"><i class="ti ti-zoom-in" aria-label="Zoom in"></i><i class="ti ti-zoom-out" aria-label="Zoom out"></i><i class="ti ti-maximize" aria-label="Fit"></i></div>`;
-        return `<div class="canvas"><div class="stage">${arrowsHtml(s)}${nodes}</div>${rail}${hint}</div>`;
+        return `<div class="canvas"><div class="stage">${groupsHtml(s)}${arrowsHtml(s)}${nodes}</div>${rail}${hint}</div>`;
       }
 
       function runGroupHtml(s) {
@@ -611,15 +697,31 @@
           const status = (n) =>
             s.run === "none" ? "" : `<td>${n.status}</td>`;
           const head = s.run === "none" ? "" : "<th>Last run</th>";
-          const rows = NODES.map(
-            (n) =>
-              `<tr style="${s.selection === "component" && n.id === "db" ? "border-left:3px solid var(--fill-accent)" : ""}"><td>${n.name}</td><td class="muted">${n.type}</td>${status(n)}</tr>`,
-          ).join("");
+          const marked = (n) =>
+            (s.selection === "component" && n.id === "db") ||
+            (s.selection === "grouped-component" && n.id === "auth-fn");
+          const rows = nodesOf(s)
+            .map(
+              (n) =>
+                `<tr style="${marked(n) ? "border-left:3px solid var(--fill-accent)" : ""}"><td>${n.name}</td><td class="muted">${n.type}</td>${status(n)}</tr>`,
+            )
+            .join("");
+          const groupOn =
+            s.selection === "group"
+              ? "border-left:3px solid var(--fill-accent)"
+              : "";
+          const groups = s.groups
+            ? `<div><b>Groups</b><table><tr style="${groupOn}"><td>auth</td><td class="muted">API Gateway, fn-authorizer</td></tr><tr><td>orders service</td><td class="muted">fn-orders, orders-db</td></tr></table></div>`
+            : "";
+          const authEdge = s.groups
+            ? "<tr><td>API Gateway → fn-authorizer</td></tr>"
+            : "";
+          const columns = s.groups ? "1fr 1fr 1.3fr" : "1fr 1fr";
           const edgeOn =
             s.selection === "edge"
               ? "border-left:3px solid var(--fill-accent)"
               : "";
-          return `<div class="split" style="grid-template-columns:1fr 1fr"><div><b>Components</b><table><tr><th>Name</th><th>Type</th>${head}</tr>${rows}</table></div><div><b>Connections</b><table><tr><td>API Gateway → fn-orders</td></tr><tr style="${edgeOn}"><td>fn-orders → orders-db</td></tr></table></div></div>`;
+          return `<div class="split" style="grid-template-columns:${columns}"><div><b>Components</b><table><tr><th>Name</th><th>Type</th>${head}</tr>${rows}</table></div><div><b>Connections</b><table><tr><td>API Gateway → fn-orders</td></tr>${authEdge}<tr style="${edgeOn}"><td>fn-orders → orders-db</td></tr></table></div>${groups}</div>`;
         },
         workflows: (s) => {
           const step = (n, text, on) =>
@@ -682,7 +784,9 @@
         none: (s) => {
           const counts = s.unconnected
             ? "3 components, no workflows, no workloads."
-            : "3 components, 2 workflows, 3 workloads.";
+            : s.groups
+              ? "4 components in 2 groups, 2 workflows, 3 workloads."
+              : "3 components, 2 workflows, 3 workloads.";
           const latest =
             s.run === "none"
               ? ""
@@ -698,6 +802,10 @@
           `${head("Step 3 of Get order", true)}<div>Calls <b>orders-db</b> with <b>read</b></div><div class="muted">Along fn-orders → orders-db</div><span class="pill" style="align-self:flex-start">Change…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
         workload: () =>
           `${head("Lunch rush · Workload", true)}<span class="muted">Name</span><span class="field">Lunch rush</span><p class="muted">No problems: it can run. Its traffic is edited in the Workloads tab.</p><span class="pill" style="align-self:flex-start">Remove</span>`,
+        group: () =>
+          `${head("auth · Group", true)}<span class="muted">Name</span><span class="field">auth</span><div class="sect">Components</div><div style="display:flex;justify-content:space-between">API Gateway <span class="link">Remove from group</span></div><div style="display:flex;justify-content:space-between">fn-authorizer <span class="link">Remove from group</span></div><span class="pill" style="align-self:flex-start">Add a component…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
+        "grouped-component": () =>
+          `${head("fn-authorizer · Lambda", true)}<span class="muted">Name</span><span class="field">fn-authorizer</span><span class="muted">Concurrency</span><span class="field">100</span><div class="sect">Group</div><div>In <span class="link">auth</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill">Remove from group</span><span class="pill">Add to a group <i class="ti ti-chevron-down" aria-hidden="true"></i></span></span><span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
         run: explanation,
         finding: explanation,
       };

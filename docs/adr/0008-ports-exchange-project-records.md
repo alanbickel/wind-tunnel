@@ -26,3 +26,7 @@ The stored format is the project document ([ADR-0004](0004-persist-projects-in-i
 - Canvas layout is visible to the application layer as opaque data. It still never reaches the domain or the engine.
 - A new document-only field needs changes in three places: the document schema, `ProjectRecord`, and the mapper. The contract's round-trip check catches a mapper that forgets one, as long as `sampleRecord` sets every field.
 - Templates come back as records too, so "new from template" is a copy with a new ID, new timestamps, and a `source`, the same in tests and in the app.
+
+## Addendum, 2026-11-30
+
+[ADR-0026](0026-keep-visual-groups-in-the-layout.md) adds visual groups to `layout`, as `layout.groups`: each group's id, name, and the ids of its components. The application layer reads and edits those lists (the group commands, and removing a component, which takes it out of its group), so the layout is no longer opaque data to it, as the second consequence above says. The decision is unchanged: the record still carries the layout beside the domain `Project`, and the layout still never reaches the domain or the engine.

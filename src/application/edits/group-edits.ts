@@ -37,13 +37,17 @@ export interface MakeGroupInput {
 /**
  * Makes a group holding one component, named with the first free
  * "Group N". The component leaves the group it was in, which goes too if
- * that leaves it empty. Unchanged if the project has no such component.
+ * that leaves it empty. Unchanged if the project has no such component, or
+ * the component is alone in its group already, since a new group would
+ * only rename it.
  */
 export function makeGroup(
   record: ProjectRecord,
   { groupId, componentId }: MakeGroupInput,
 ): ProjectRecord {
   if (!hasComponent(record, componentId)) return record;
+  const current = groupOf(record.layout, componentId);
+  if (current?.componentIds.length === 1) return record;
   const layout = withoutGroupMember(record.layout, componentId);
   const group: Group = {
     id: groupId,

@@ -60,25 +60,24 @@ describe("makeGroup", () => {
     expect(groupOf(next.layout, "api")?.name).toBe("Group 2");
   });
 
-  // Fails if the component stays in its old group as well, so it's in
-  // two, or its old group, left empty, isn't removed.
-  it("takes the component out of its group, removing the group if empty", () => {
-    const fromBackend = makeGroup(sampleRecord, {
-      groupId: "g",
-      componentId: "fn",
-    });
-    const fromAuth = makeGroup(withGroups(auth), {
-      groupId: "g",
-      componentId: "api",
-    });
+  // Fails if the component stays in its old group as well, so it's in two.
+  it("takes the component out of its group", () => {
+    const next = makeGroup(sampleRecord, { groupId: "g", componentId: "fn" });
 
-    expect(fromBackend.layout.groups.map((g) => g.componentIds)).toEqual([
+    expect(next.layout.groups.map((g) => g.componentIds)).toEqual([
       ["table"],
       ["fn"],
     ]);
-    expect(fromAuth.layout.groups).toEqual([
-      { id: "g", name: "Group 1", componentIds: ["api"] },
-    ]);
+  });
+
+  // Fails if a component alone in its group gets a new group, which would
+  // rename the user's group to "Group 1" and record an undo step for it.
+  it("returns the same record for a component alone in its group", () => {
+    const record = withGroups(auth);
+
+    expect(makeGroup(record, { groupId: "g", componentId: "api" })).toBe(
+      record,
+    );
   });
 
   // Fails if a group is made for a component the project doesn't have,

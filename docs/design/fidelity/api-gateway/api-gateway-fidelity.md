@@ -12,7 +12,7 @@ Where Wind Tunnel's model of API Gateway differs from AWS. How to read an entry,
 - **AWS:** the default limit applies per account, per Region, across all HTTP, REST, and WebSocket APIs. It's 2,500 requests/s with a burst of 1,250 in some newer Regions. Stage, method, and usage-plan limits can be lower.
 - **Evidence:** Documented: [API Gateway quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html), [throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html).
 - **Skew:** Optimistic for projects with more than one API.
-- **To close:** account-level limits shared by components of the same type.
+- **To close:** account-level limits shared by components of the same type, as [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decides.
 
 #### APIGW-2: Throttling is exact
 

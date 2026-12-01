@@ -6,7 +6,7 @@ The repository's rules are in `CONTRIBUTING.md` and its pages in `docs/contribut
 
 ## Starting a session
 
-Read the Roadmap (`gh issue view 32`, pinned) and pick the next task as CONTRIBUTING's "Milestones and the roadmap" says. Read that issue, with its comments, before starting.
+If you haven't been given a task, read the Roadmap (`gh issue view 32`, pinned) and pick the next one as CONTRIBUTING's "Milestones and the roadmap" says. If you have, skip the Roadmap. Read the task's issue before starting, with `gh issue view <n> --json title,body,comments` (`--comments` alone prints only the comments).
 
 ## What to read
 
@@ -26,6 +26,16 @@ Read `CONTRIBUTING.md` (the hub: setup, architecture rules, the rule headlines, 
 - Start simple: get the core model and wiring working before UX polish.
 - Check with `npm run check:changed` as you go. It usually takes seconds, because it runs only the tests whose imports reach a file changed since `main` (committed or not), and lints and format-checks only files changed since its last run. It can miss what the full check catches: ESLint's type-aware rules may not re-check an unchanged file whose types changed elsewhere, and the architecture tests in `tests/architecture/` read `src/` from disk rather than importing it, so a change in `src/` doesn't rerun them. It also skips the build. Run the full `npm run check` before declaring work done or opening a PR.
 - Lint can't check every coding standard. Check the ones that the Enforcement table in `coding-standards.md` leaves to reviewers yourself.
+
+## Keeping context small
+
+Every call re-reads the whole conversation, so what you read early is paid for again on every later call, and a session's cost grows faster than its length.
+
+- **Survey through a subagent.** To find where code goes and how it fits together, ask an Explore subagent and have it answer in a short summary with `path:line` references. Read a file yourself only when you'll change it or need its exact text.
+- **Read only the part you need.** Read one file at a time, only the part you need (`offset` and `limit`, or one section of a long doc). Never `cat` several whole files in one command. Scope searches to a folder or a glob, and list the matching files before you read their contents.
+- **Keep command output short.** When a check fails, rerun only what failed (one test file, or `npx tsc -b` alone) and read the errors, not the whole log.
+- **Batch edits.** Make several Edit calls in one turn, and use Write for a new file or a rewrite, rather than one small Edit per turn.
+- **Hand off before the context grows large.** Past about 150k tokens, or at a natural break (for example, a design is agreed and implementation comes next), commit and push. Post a short handoff on the issue: what's done, what's next, and the files that matter. Then suggest the maintainer continue in a fresh session.
 
 ## Commits, PRs, and reviews
 

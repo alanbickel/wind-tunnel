@@ -12,7 +12,7 @@ Where Wind Tunnel's model of Lambda differs from AWS. How to read an entry, and 
 - **AWS:** by default an account has 1,000 concurrent executions per Region, shared by all functions. Reserved concurrency sets aside part of the pool for one function, and caps it. Up to 900 can be reserved, because 100 always stay unreserved.
 - **Evidence:** Documented: [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html).
 - **Skew:** Optimistic for projects with several functions: Template B's two functions get 1,000 each in the model, but would share 1,000 in AWS.
-- **To close:** an account-level pool, with an optional reserved concurrency per function. The request rate (10 × concurrency, LMB-10) follows concurrency to whichever level holds it: AWS enforces it for the account and for each function with reserved concurrency.
+- **To close:** an account-level pool, with an optional reserved concurrency per function. The request rate (10 × concurrency, LMB-10) follows concurrency to whichever level holds it: AWS enforces it for the account and for each function with reserved concurrency. [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decides how: account groups, the implicit account, and reserved concurrency.
 
 #### LMB-2: Lambda scales out instantly
 

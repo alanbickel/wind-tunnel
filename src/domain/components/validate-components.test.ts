@@ -43,6 +43,7 @@ function project(root: Step, workers = 4): Project {
         pool("consumer"),
       ],
       edges: [edge("front", "q"), edge("q", "consumer")],
+      accountGroups: [],
     },
     workflows: [{ id: "w", name: "w", root }],
     workloads: [],

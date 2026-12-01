@@ -242,6 +242,10 @@ export const itemStoreDefinition: ComponentDefinition<ItemStoreConfig> = {
 - **A setting may be a distribution,** sampled in `arrive` from the random source `build` got, so a run stays deterministic for a seed.
 - **The registry** checks and parses them for everyone else: `checkSettings(action, settings)` gives issues with paths relative to the settings, and `parseSettings(action, settings)` fills in the defaults and throws on invalid ones.
 
+## Account limits
+
+A type whose limits belong to the AWS account and Region, shared by every component of the type in one account, declares `accountLimits` ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md)). Its `quotaSchema` follows the rules for request settings: strict, with a `.default()` on every field, which are AWS's defaults. An account group stores only the quotas it changes, by type; components in no account group are in the implicit account, which always has the defaults. The registry gives `declaresAccountLimits`, `checkQuotas`, and `parseQuotas`. No AWS type declares account limits yet, and nothing in a run reads the quotas: the state the members share, and its builder, come with Lambda's account concurrency ([#365](https://github.com/alanbickel/wind-tunnel/issues/365)). The test worker pool in [`testing/fake-definitions.ts`](../../src/domain/components/testing/fake-definitions.ts) declares them, for the tests of account groups.
+
 ## The contract every definition must pass
 
 [`checkComponentContract`](../../src/domain/components/check-component-contract.ts) plays the engine's part against any definition, using the small event loop in [`ContractHarness`](../../src/domain/components/contract-harness.ts) rather than the real engine, so an engine bug can't hide a component bug. Its scenario has two overload bursts separated by a long quiet period (so warm instances go cold), random hold times standing in for nested calls, and 20% failed async deliveries. It checks that:
@@ -253,6 +257,7 @@ export const itemStoreDefinition: ComponentDefinition<ItemStoreConfig> = {
 - `gauges` and `counters` are finite, and counters never decrease;
 - `limits` are the same on every read, declarations included; a limit whose waiting work holds another names a different limit of the same component, one that refuses; a concurrency limit's use stays within it; and a rate limit's bucket holds between 0 and its burst and never gives out more tokens than its burst and rate allow;
 - each `requestSettings` schema is for an action the type accepts, parses `{}`, and rejects a key it doesn't know; the scenario sends each action's default settings to `arrive`;
+- an `accountLimits.quotaSchema`, if there is one, parses `{}` and rejects a key it doesn't know;
 - `rejectionReasons` doesn't list `timeout` and gives each reason an error kind; every rejection's reason, and every refusing limit's, is on it; and a rejection whose reason a limit declares happens while one such limit is exhausted;
 - the same seed produces exactly the same effects (no state shared between runs).
 
@@ -311,7 +316,7 @@ The checker has its own tests, which feed it deliberately broken definitions to 
 
 ## Type-specific validation
 
-Two checks ask the registry about types (see [The domain model](domain-model.md#validation-who-checks-what) for the two groups). [`validateComponents`](../../src/domain/components/validate-components.ts), an architecture check that runs alongside `validateArchitecture`, checks that the type exists, the config passes the type's schema (issues get full paths like `architecture.components.3.config.workers`), and no two components of a type share a name. [`findStepIssues`](../../src/domain/components/find-step-issues.ts), a run check, checks that each step's action is one its target accepts, that the step's request settings fit what the type takes for that action, and that only `deliversAsync` types carry `async` work.
+Three checks ask the registry about types (see [The domain model](domain-model.md#validation-who-checks-what) for the two groups). [`validateComponents`](../../src/domain/components/validate-components.ts), an architecture check that runs alongside `validateArchitecture`, checks that the type exists, the config passes the type's schema (issues get full paths like `architecture.components.3.config.workers`), and no two components of a type share a name. [`validateAccountQuotas`](../../src/domain/components/validate-account-quotas.ts), another, checks that each account group's quotas are for a type that declares account limits and that the group has a component of, and fit its schema. [`findStepIssues`](../../src/domain/components/find-step-issues.ts), a run check, checks that each step's action is one its target accepts, that the step's request settings fit what the type takes for that action, and that only `deliversAsync` types carry `async` work.
 
 ## Writing a new definition: checklist
 

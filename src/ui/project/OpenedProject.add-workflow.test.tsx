@@ -25,7 +25,7 @@ import { addComponent, revealButton } from "./testing/canvas-panels";
 /** A blank project: no components, so no workflow can start. */
 const blank: Project = {
   ...sampleRecord.project,
-  architecture: { components: [], edges: [] },
+  architecture: { components: [], edges: [], accountGroups: [] },
   workflows: [],
   workloads: [],
 };

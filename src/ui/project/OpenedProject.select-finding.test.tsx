@@ -44,6 +44,7 @@ function withoutTable(): Project {
       edges: architecture.edges.filter(
         (e) => e.from !== "table" && e.to !== "table",
       ),
+      accountGroups: [],
     },
   };
 }

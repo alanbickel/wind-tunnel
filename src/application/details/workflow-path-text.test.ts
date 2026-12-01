@@ -33,6 +33,7 @@ const project: Project = {
       "fn-writer-id",
     ].map(component),
     edges: [],
+    accountGroups: [],
   },
   workflows: [],
   workloads: [],

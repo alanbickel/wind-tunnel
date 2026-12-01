@@ -63,6 +63,7 @@ export const sampleRecord: ProjectRecord = {
           retry: { maxAttempts: 3, backoff: "exponential", baseDelayMs: 50 },
         },
       ],
+      accountGroups: [],
     },
     workflows: [
       {

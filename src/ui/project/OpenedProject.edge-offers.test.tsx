@@ -120,6 +120,7 @@ const withQueue: Project = {
         retry,
       },
     ],
+    accountGroups: [],
   },
   workflows: [
     {

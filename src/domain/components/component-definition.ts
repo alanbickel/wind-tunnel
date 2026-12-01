@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { EdgeSettings } from "../model/edge-settings";
-import type { StepAction } from "../model/project";
+import type { AccountQuotas, StepAction } from "../model/project";
 import type { RandomSource } from "../random/random-source";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
 import type { RejectionReasons } from "./error-kind";
@@ -20,6 +20,21 @@ export interface BuildContext {
 export type RequestSettingsSchemas = Readonly<
   Partial<Record<StepAction, z.ZodType<RequestSettings>>>
 >;
+
+/**
+ * The limits of a type that belong to the account and Region, shared by
+ * the type's components in one account (ADR-0027 decision 2). The builder
+ * of the state they share comes with the engine's use of it (#365).
+ */
+export interface AccountLimits {
+  /**
+   * The account's quotas for the type: a strict Zod object schema whose
+   * every field has a `.default()`, so parsing `{}` gives AWS's defaults,
+   * which the implicit account always has. An account group stores only
+   * the fields it changes.
+   */
+  readonly quotaSchema: z.ZodType<AccountQuotas>;
+}
 
 /**
  * Describes one component type, e.g. "lambda": its config and how to build
@@ -62,6 +77,12 @@ export interface ComponentDefinition<Config> {
    * a type whose actions take none. `arrive` gets them parsed.
    */
   readonly requestSettings?: RequestSettingsSchemas;
+  /**
+   * The type's account-level limits, if it has any: only then may an
+   * account group hold quotas for it. Left out by a type whose limits are
+   * all its components' own (ADR-0027 decision 2.2).
+   */
+  readonly accountLimits?: AccountLimits;
   /**
    * True for queue-like types that run the `async` step of the requests they
    * accept, using `dispatched` effects. Only these may be the target of a

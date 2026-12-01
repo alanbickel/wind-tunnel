@@ -17,7 +17,7 @@ import {
 /** A blank project: no components, no workflows, no workloads. */
 const blank: Project = {
   ...sampleRecord.project,
-  architecture: { components: [], edges: [] },
+  architecture: { components: [], edges: [], accountGroups: [] },
   workflows: [],
   workloads: [],
 };

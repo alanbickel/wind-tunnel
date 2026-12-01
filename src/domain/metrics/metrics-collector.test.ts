@@ -73,6 +73,7 @@ function project({
         },
       ],
       edges: [edge("api", "fn"), edge("fn", "db", dbTimeoutMs)],
+      accountGroups: [],
     },
     workflows: [
       {

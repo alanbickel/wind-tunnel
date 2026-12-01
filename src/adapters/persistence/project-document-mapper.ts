@@ -1,4 +1,5 @@
 import type {
+  AccountGroup,
   Architecture,
   Project,
   Step,
@@ -12,6 +13,7 @@ import type {
   ProjectRecord,
 } from "../../application/ports/project-record";
 import type {
+  AccountGroupDocument,
   ArchitectureDocument,
   GroupDocument,
   LayoutDocument,
@@ -133,7 +135,27 @@ function toArchitecture(architecture: ArchitectureDocument): Architecture {
       timeoutMs: e.timeoutMs,
       retry: { ...e.retry },
     })),
+    accountGroups: (architecture.accountGroups ?? []).map(toAccountGroup),
   };
+}
+
+/** A group as the domain's: no `quotas` in the document is none set. */
+function toAccountGroup(group: AccountGroupDocument): AccountGroup {
+  return {
+    id: group.id,
+    name: group.name,
+    componentIds: [...group.componentIds],
+    quotas: copyQuotas(group.quotas ?? {}),
+  };
+}
+
+/** A copy of a group's quotas, each type's copied too. */
+function copyQuotas(
+  quotas: AccountGroup["quotas"],
+): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(quotas).map(([type, set]) => [type, { ...set }]),
+  );
 }
 
 function toWorkflow(workflow: WorkflowDocument): Workflow {
@@ -185,6 +207,22 @@ function toArchitectureDocument(
       timeoutMs: e.timeoutMs,
       retry: { ...e.retry },
     })),
+    ...(architecture.accountGroups.length === 0
+      ? {}
+      : {
+          accountGroups: architecture.accountGroups.map(toAccountGroupDocument),
+        }),
+  };
+}
+
+/** A group as the document's: `quotas` only when it sets one. */
+function toAccountGroupDocument(group: AccountGroup): AccountGroupDocument {
+  const { id, name, componentIds, quotas } = group;
+  return {
+    id,
+    name,
+    componentIds: [...componentIds],
+    ...(Object.keys(quotas).length === 0 ? {} : { quotas: copyQuotas(quotas) }),
   };
 }
 

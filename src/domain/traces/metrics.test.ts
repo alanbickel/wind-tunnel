@@ -53,6 +53,7 @@ describe("traces", () => {
           },
         ],
         edges: [edge("fn", "db")],
+        accountGroups: [],
       },
       workflows: [
         {

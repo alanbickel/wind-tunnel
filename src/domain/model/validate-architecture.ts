@@ -1,6 +1,7 @@
 import { edgeSettingsSchema } from "./edge-settings";
 import type { Edge, Project } from "./project";
 import { stepsOf } from "./step-tree";
+import { validateAccountGroups } from "./validate-account-groups";
 import type { IssuePath, ValidationIssue } from "./validation-issue";
 import { issuesFromZod } from "./zod-issues";
 
@@ -13,7 +14,9 @@ interface Identified {
  * Checks the architecture's rules that don't depend on component types and
  * that a schema can't express (MVP design §6, "Load-time checks"): unique
  * IDs, and edges whose ends exist, that don't loop to themselves, and that
- * don't duplicate another edge. It checks each edge's settings against
+ * don't duplicate another edge, and account groups that each list
+ * components that exist, none of them in two (`validateAccountGroups`).
+ * It checks each edge's settings against
  * `edgeSettingsSchema` too, so an edited edge saves only if the project
  * could open again. The document schema checks the rest of the shapes and
  * ranges when a project loads.
@@ -37,6 +40,7 @@ export function validateArchitecture(project: Project): ValidationIssue[] {
   const { components, edges } = project.architecture;
   const componentIds = new Set(components.map((c) => c.id));
   checkEdges(edges, { componentIds, report });
+  issues.push(...validateAccountGroups(project.architecture));
 
   return issues;
 }
@@ -51,7 +55,7 @@ interface UniqueIdList {
 }
 
 function checkAllUniqueIds(project: Project, report: Report): void {
-  const { components, edges } = project.architecture;
+  const { components, edges, accountGroups } = project.architecture;
   const lists: UniqueIdList[] = [
     {
       items: components,
@@ -59,6 +63,11 @@ function checkAllUniqueIds(project: Project, report: Report): void {
       kind: "component",
     },
     { items: edges, path: ["architecture", "edges"], kind: "edge" },
+    {
+      items: accountGroups,
+      path: ["architecture", "accountGroups"],
+      kind: "account group",
+    },
     { items: project.workflows, path: ["workflows"], kind: "workflow" },
     { items: project.workloads, path: ["workloads"], kind: "workload" },
   ];

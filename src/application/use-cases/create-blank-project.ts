@@ -47,7 +47,7 @@ export class CreateBlankProject {
       project: {
         id: this.deps.ids.newId(),
         name,
-        architecture: { components: [], edges: [] },
+        architecture: { components: [], edges: [], accountGroups: [] },
         workflows: [],
         workloads: [],
       },

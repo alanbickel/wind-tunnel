@@ -216,6 +216,7 @@ describe("traces", () => {
             },
           ],
           edges: [edge("api", "fn", 3_000), edge("fn", "db", 100)],
+          accountGroups: [],
         },
         workflows: [
           {

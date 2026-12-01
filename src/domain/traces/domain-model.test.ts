@@ -32,6 +32,7 @@ describe("traces", () => {
           { id: "db", type: "rds", name: "Database", config: {} },
         ],
         edges: [edge("api", "fn"), edge("fn", "db"), edge("fn", "cache")],
+        accountGroups: [],
       },
       workflows: [
         {

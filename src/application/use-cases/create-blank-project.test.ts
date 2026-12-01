@@ -30,7 +30,7 @@ describe("CreateBlankProject", () => {
       project: {
         id: "project-1",
         name: "Orders service",
-        architecture: { components: [], edges: [] },
+        architecture: { components: [], edges: [], accountGroups: [] },
         workflows: [],
         workloads: [],
       },

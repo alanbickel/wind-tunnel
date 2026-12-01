@@ -80,6 +80,7 @@ const withQueue: ProjectRecord = {
         queueWriterEdge,
         writerTableEdge,
       ],
+      accountGroups: [],
     },
   },
 };

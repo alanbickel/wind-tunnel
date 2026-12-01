@@ -63,6 +63,7 @@ function ordersWith(queueStep: Partial<Step>): Project {
     architecture: {
       components: [...architecture.components, SAMPLE_QUEUE, SAMPLE_WRITER],
       edges: [...architecture.edges, QUEUE_EDGE],
+      accountGroups: [],
     },
     workflows: [{ id: "orders", name: "Orders", root }],
   };

@@ -84,6 +84,7 @@ const queued: Project = {
       // To the queue, but from a component whose steps don't call it.
       { ...plainEdge, id: "fn-queue", from: "fn", to: "queue" },
     ],
+    accountGroups: [],
   },
   workflows: [
     {
@@ -438,7 +439,7 @@ describe("DescribeSelection", () => {
   it("names a step whose component was removed without its id", () => {
     const project = {
       ...sample,
-      architecture: { components: [], edges: [] },
+      architecture: { components: [], edges: [], accountGroups: [] },
     };
 
     expect(workflowIn(project, "read").outline.label).toBe(

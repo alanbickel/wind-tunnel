@@ -167,6 +167,7 @@ describe("callOffersOf for a queue", () => {
         edge("fn-queue", "fn", "queue"),
         edge("queue-writer", "queue", "writer"),
       ],
+      accountGroups: [],
     },
     workflows: [
       {

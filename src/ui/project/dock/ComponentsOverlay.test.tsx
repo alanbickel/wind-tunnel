@@ -249,7 +249,7 @@ describe("ComponentsOverlay", () => {
         ...sampleRecord,
         project: {
           ...sampleRecord.project,
-          architecture: { components: [], edges: [] },
+          architecture: { components: [], edges: [], accountGroups: [] },
           workflows: [],
         },
       },

@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type { StepAction } from "../model/project";
+import type { AccountQuotas, StepAction } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import { issuesFromZod } from "../model/zod-issues";
 import type { RequestSettings } from "./component-behavior";
 import type {
+  AccountLimits,
   ComponentDefinition,
   RequestSettingsSchemas,
 } from "./component-definition";
@@ -11,6 +12,9 @@ import type { ComponentRegistry, ComponentType } from "./component-registry";
 
 /** What an action that takes no request settings accepts: none at all. */
 const NO_SETTINGS: z.ZodType<RequestSettings> = z.strictObject({});
+
+/** What a type that declares no account limits accepts as quotas: none at all. */
+const NO_QUOTAS: z.ZodType<AccountQuotas> = z.strictObject({});
 
 /**
  * A `ComponentRegistry` kept in a `Map`. Factories such as
@@ -43,6 +47,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
         issuesOf(settingsFor(action).safeParse(settings ?? {})),
       parseSettings: (action, settings) =>
         settingsFor(action).parse(settings ?? {}),
+      ...quotaMembers(definition.accountLimits),
       build(config, context) {
         return definition.build(schema.parse(config), context);
       },
@@ -64,6 +69,22 @@ function settingsSchemaFor(
   schemas: RequestSettingsSchemas,
 ): (action: StepAction) => z.ZodType<RequestSettings> {
   return (action) => schemas[action] ?? NO_SETTINGS;
+}
+
+/** The quota members of a type's `ComponentType`. */
+type QuotaMembers = Pick<
+  ComponentType,
+  "declaresAccountLimits" | "checkQuotas" | "parseQuotas"
+>;
+
+/** How a type checks and parses quotas: with its schema, or `NO_QUOTAS` if it declares none. */
+function quotaMembers(accountLimits: AccountLimits | undefined): QuotaMembers {
+  const schema = accountLimits?.quotaSchema ?? NO_QUOTAS;
+  return {
+    declaresAccountLimits: accountLimits !== undefined,
+    checkQuotas: (quotas) => issuesOf(schema.safeParse(quotas)),
+    parseQuotas: (quotas) => schema.parse(quotas),
+  };
 }
 
 /** A parse's issues; none if it passed. */

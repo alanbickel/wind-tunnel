@@ -136,7 +136,7 @@ describe("the dock's overlays", () => {
       const run = { project, workloadId: "steady", snapshots: [] };
       const empty = {
         ...project,
-        architecture: { components: [], edges: [] },
+        architecture: { components: [], edges: [], accountGroups: [] },
         workflows: [],
         workloads: [],
       };

@@ -1,5 +1,5 @@
 import type { EdgeSettings } from "../model/edge-settings";
-import type { StepAction, StepSettings } from "../model/project";
+import type { AccountQuotas, StepAction, StepSettings } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
 import type { BuildContext } from "./component-definition";
@@ -43,6 +43,23 @@ export interface ComponentType {
     action: StepAction,
     settings: StepSettings | undefined,
   ): RequestSettings;
+  /**
+   * True if the type declares account limits (`accountLimits`), so an
+   * account group may hold quotas for it.
+   */
+  readonly declaresAccountLimits: boolean;
+  /**
+   * Problems with an account group's quotas for this type, as the group
+   * stores them, with paths relative to the quotas. A type that declares
+   * no account limits accepts only `{}`.
+   */
+  checkQuotas(quotas: AccountQuotas): ValidationIssue[];
+  /**
+   * The quotas with the defaults filled in; `{}` for a type that declares
+   * no account limits. Throws if they're invalid, so check them with
+   * `checkQuotas` first.
+   */
+  parseQuotas(quotas: AccountQuotas): AccountQuotas;
   /**
    * Parses `config` (applying schema defaults) and builds the behavior.
    * Throws if the config is invalid, so check it when the project loads.

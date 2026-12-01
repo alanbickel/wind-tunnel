@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ProjectRecord } from "../../application/ports/project-record";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { createAwsComponentRegistry } from "../../domain/components/aws";
+import {
+  accountGroup,
+  accountsProject,
+  accountsRegistry as createAccountsRegistry,
+} from "../../domain/components/testing/accounts-project";
+import type { AccountGroup } from "../../domain/model/project";
 import templateA from "../templates/template-a.json";
 import templateB from "../templates/template-b.json";
 import { loadProject } from "./load-project";
@@ -88,6 +94,89 @@ describe("the project document mapper", () => {
 
     expect(record.layout.groups).toEqual([]);
     expect(toProjectDocument(record)).toStrictEqual(before);
+  });
+
+  describe("account groups", () => {
+    const accountsRegistry = createAccountsRegistry();
+    const accountsRecord = (groups: AccountGroup[]): ProjectRecord => ({
+      ...sampleRecord,
+      project: accountsProject(groups),
+      layout: { nodes: {}, groups: [] },
+    });
+    const roundTrip = (record: ProjectRecord) =>
+      loadProject(
+        JSON.parse(JSON.stringify(toProjectDocument(record))),
+        accountsRegistry,
+      );
+
+    // Fails if either direction of the mapper drops an account group, its
+    // members, or its quotas, or the schema refuses them.
+    it("saves and loads an account group with its quotas unchanged", () => {
+      const record = accountsRecord([
+        {
+          ...accountGroup("g1", ["a", "q"]),
+          quotas: { "test-worker-pool": { accountWorkers: 7 } },
+        },
+        accountGroup("g2", ["b"]),
+      ]);
+
+      expect(roundTrip(record)).toStrictEqual({ ok: true, record });
+    });
+
+    // Fails if the mapper writes `accountGroups: []` or `quotas: {}`, so a
+    // project without them saves differently from before, or reads a
+    // missing field as anything but none.
+    it("writes account groups and quotas only when there's one", () => {
+      const none = toProjectDocument(accountsRecord([]));
+      const noQuotas = toProjectDocument(
+        accountsRecord([accountGroup("g", ["a"])]),
+      );
+
+      expect(Object.keys(none.architecture)).not.toContain("accountGroups");
+      expect(noQuotas.architecture.accountGroups).toEqual([
+        { id: "g", name: "g", componentIds: ["a"] },
+      ]);
+      expect(
+        load(toProjectDocument(sampleRecord)).project.architecture,
+      ).toEqual(sampleRecord.project.architecture);
+    });
+
+    // Fails if loadProject stops running the account quota checks, so a
+    // document could open with a quota no save would accept.
+    it("refuses a document whose quota its type's schema refuses", () => {
+      const record = accountsRecord([
+        {
+          ...accountGroup("g", ["a"]),
+          quotas: { "test-worker-pool": { accountWorkers: -1 } },
+        },
+      ]);
+
+      const result = roundTrip(record);
+
+      expect(result.ok).toBe(false);
+    });
+
+    // Fails if findGroupIdClashes stops comparing the two kinds' IDs, so
+    // one selection by ID could mean either group.
+    it("refuses a visual group with an account group's ID", () => {
+      const record: ProjectRecord = {
+        ...accountsRecord([accountGroup("g", ["a"])]),
+        layout: {
+          nodes: {},
+          groups: [{ id: "g", name: "Picture", componentIds: ["b"] }],
+        },
+      };
+
+      expect(roundTrip(record)).toEqual({
+        ok: false,
+        issues: [
+          {
+            path: ["layout", "groups", 0, "id"],
+            message: 'Group ID "g" is used by an account group too.',
+          },
+        ],
+      });
+    });
   });
 
   // Fails if the schema accepts a group with no components, which the

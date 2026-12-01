@@ -321,7 +321,7 @@ describe("ArchitectureView's tool rail", () => {
         ...sampleRecord,
         project: {
           ...sampleRecord.project,
-          architecture: { components: [], edges: [] },
+          architecture: { components: [], edges: [], accountGroups: [] },
         },
       },
     });
@@ -350,6 +350,7 @@ function unconnectedRecord(count: number): ProjectRecord {
       architecture: {
         components: architecture.components.slice(0, count),
         edges: [],
+        accountGroups: [],
       },
     },
   };

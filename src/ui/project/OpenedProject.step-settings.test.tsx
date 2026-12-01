@@ -54,6 +54,7 @@ function project(call: Step): Project {
           to: "store",
         } as Project["architecture"]["edges"][number],
       ],
+      accountGroups: [],
     },
     workflows: [
       {

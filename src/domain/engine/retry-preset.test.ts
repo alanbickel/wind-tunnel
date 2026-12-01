@@ -118,7 +118,11 @@ function project(target: string, retry: EdgeRetry): Project {
   return {
     id: "p",
     name: "Test",
-    architecture: { components: [...components], edges: [edge] },
+    architecture: {
+      components: [...components],
+      edges: [edge],
+      accountGroups: [],
+    },
     workflows: [{ id: "main", name: "Main", root }],
     workloads: [
       {

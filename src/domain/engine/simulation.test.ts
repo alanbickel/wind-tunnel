@@ -132,6 +132,7 @@ function run({
         config: { ...c.config, ...overrides[c.id] },
       })),
       edges,
+      accountGroups: [],
     },
     workflows: [{ id: "main", name: "Main", root }],
     workloads: [lightLoad],
@@ -568,7 +569,7 @@ describe("simulate", () => {
         project: {
           id: "p",
           name: "Empty",
-          architecture: { components: [], edges: [] },
+          architecture: { components: [], edges: [], accountGroups: [] },
           workflows: [],
           workloads: [],
         },

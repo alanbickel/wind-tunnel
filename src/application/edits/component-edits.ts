@@ -2,6 +2,7 @@ import { firstFreeName } from "../details/first-free-name";
 import type { Component } from "../../domain/model/project";
 import { valueAt } from "../details/config-value";
 import type { ProjectRecord } from "../ports/project-record";
+import { withoutAccountMember } from "./account-group-edits";
 import { withoutGroupMember } from "./group-edits";
 
 // Edit commands (ADR-0019): each takes the project record and returns the
@@ -121,8 +122,10 @@ export interface RemoveComponentInput {
 
 /**
  * Removes a component, every edge to or from it, its place in the layout
- * (ADR-0019, decision 3), and its place in its group, removing the group
- * if it was the last in it (ADR-0026). Workflow steps that call it stay as they
+ * (ADR-0019, decision 3), and its place in its visual group and its
+ * account group, removing either if it was the last in it (ADR-0026), and
+ * the account group's quotas for its type if it was the last of its type
+ * there (ADR-0027). Workflow steps that call it stay as they
  * are; they become run issues, which stop only the workloads that use them.
  */
 export function removeComponent(
@@ -145,7 +148,11 @@ export function removeComponent(
     ...record,
     project: {
       ...project,
-      architecture: { ...architecture, components, edges },
+      architecture: {
+        ...withoutAccountMember(architecture, componentId),
+        components,
+        edges,
+      },
     },
     layout: withoutGroupMember({ ...layout, nodes }, componentId),
   };

@@ -34,7 +34,20 @@ const workerPoolConfig = z.object({
 });
 type WorkerPoolConfig = z.infer<typeof workerPoolConfig>;
 
-/** N workers with a wait line in front: ConcurrencyLimit (queue) → ServiceTime. */
+/**
+ * The worker pool's account quotas, for tests of account groups (ADR-0027
+ * decision 2.1): strict, with a default for every field. Nothing in a run
+ * reads them yet.
+ */
+export const workerPoolQuotas = z.strictObject({
+  accountWorkers: z.number().int().min(0).default(100),
+  accountRatePerSec: z.number().positive().default(50),
+});
+
+/**
+ * N workers with a wait line in front: ConcurrencyLimit (queue) →
+ * ServiceTime. The one test type that declares account limits.
+ */
 export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
   type: "test-worker-pool",
   displayName: "Test worker pool",
@@ -45,6 +58,7 @@ export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
     serviceTime: { kind: "exponential", meanMs: 10 },
   },
   actions: ["invoke", "read"],
+  accountLimits: { quotaSchema: workerPoolQuotas },
   deliversAsync: false,
   rejectionReasons: { [QUEUE_FULL.reason]: "throttling" },
   edgeDefaults: TEST_EDGE_DEFAULTS,

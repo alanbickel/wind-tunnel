@@ -51,7 +51,7 @@ export function makeGroup(
   const layout = withoutGroupMember(record.layout, componentId);
   const group: Group = {
     id: groupId,
-    name: firstFreeGroupName(layout.groups),
+    name: firstFreeGroupName({ label: "Group", groups: layout.groups }),
     componentIds: [componentId],
   };
   return withLayout(record, { ...layout, groups: [...layout.groups, group] });
@@ -186,12 +186,25 @@ export function withoutGroupMember(
   return { ...layout, groups };
 }
 
-/** "Group 1", "Group 2", …: the first no group is named, ignoring case. */
-function firstFreeGroupName(groups: readonly Group[]): string {
+/** A new group's name: what it starts with, and the groups of its kind. */
+export interface FirstFreeGroupNameInput {
+  /** E.g. `"Group"`. */
+  readonly label: string;
+  readonly groups: readonly Pick<Group, "name">[];
+}
+
+/**
+ * "Group 1", "Group 2", …, or with another label: the first no group is
+ * named, ignoring case.
+ */
+export function firstFreeGroupName({
+  label,
+  groups,
+}: FirstFreeGroupNameInput): string {
   const taken = new Set(groups.map((g) => nameKey(g.name)));
   let number = 1;
-  while (taken.has(nameKey(`Group ${String(number)}`))) number++;
-  return `Group ${String(number)}`;
+  while (taken.has(nameKey(`${label} ${String(number)}`))) number++;
+  return `${label} ${String(number)}`;
 }
 
 function hasComponent(record: ProjectRecord, componentId: string): boolean {

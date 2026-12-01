@@ -52,6 +52,7 @@ const queued: Project = {
       { ...plainEdge, id: "api-queue", from: "api", to: "queue" },
       { ...plainEdge, id: "queue-fn", from: "queue", to: "fn" },
     ],
+    accountGroups: [],
   },
   workflows: [
     {
@@ -126,6 +127,7 @@ describe("DescribeSelection of a step", () => {
       architecture: {
         components,
         edges: edges.filter((e) => e.id !== "fn-table"),
+        accountGroups: [],
       },
     };
     const gone: Project = {
@@ -133,6 +135,7 @@ describe("DescribeSelection of a step", () => {
       architecture: {
         components: components.filter((c) => c.id !== "table"),
         edges: noEdge.architecture.edges,
+        accountGroups: [],
       },
     };
 

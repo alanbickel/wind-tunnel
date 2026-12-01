@@ -47,6 +47,7 @@ export function itemStoreProject(root: Step): Project {
     architecture: {
       components: [front(), store()],
       edges: [plainEdge("front", "store")],
+      accountGroups: [],
     },
     workflows: [{ id: "w", name: "W", root }],
     workloads: [loadWorkload({ mix: [{ workflowId: "w", weight: 1 }] })],

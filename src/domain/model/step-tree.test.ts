@@ -25,7 +25,7 @@ const project: Project = {
   id: "p",
   name: "p",
   description: "",
-  architecture: { components: [], edges: [] },
+  architecture: { components: [], edges: [], accountGroups: [] },
   workflows: [
     { id: "other", name: "Other", root: write },
     { id: "w", name: "W", root },

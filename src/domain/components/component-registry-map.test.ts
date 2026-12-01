@@ -116,4 +116,35 @@ describe("ComponentRegistryMap", () => {
       expect(issues?.map((i) => i.path)).toEqual([["itemSizeKb"], []]);
     });
   });
+
+  describe("account quotas", () => {
+    // Fails if declaresAccountLimits is true for a type with no
+    // accountLimits, or parseQuotas stops filling in the schema's defaults.
+    it("fills in the defaults an account group doesn't set, for a type that declares them", () => {
+      const pool = registry().get("test-worker-pool");
+      expect(pool?.declaresAccountLimits).toBe(true);
+      expect(pool?.parseQuotas({ accountWorkers: 7 })).toEqual({
+        accountWorkers: 7,
+        accountRatePerSec: 50,
+      });
+      expect(registry().get("test-message-queue")?.declaresAccountLimits).toBe(
+        false,
+      );
+    });
+
+    // Fails if checkQuotas stops reporting each problem with its path into the quotas.
+    it("checks quotas with the type's schema, with paths relative to them", () => {
+      const pool = registry().get("test-worker-pool");
+      expect(pool?.checkQuotas({})).toEqual([]);
+      const issues = pool?.checkQuotas({ accountWorkers: -1, colour: "red" });
+      expect(issues?.map((i) => i.path)).toEqual([["accountWorkers"], []]);
+    });
+
+    // Fails if a type with no accountLimits accepts quotas, or parses to anything but {}.
+    it("gives a type that declares none {}, and takes no keys for it", () => {
+      const queue = registry().get("test-message-queue");
+      expect(queue?.parseQuotas({})).toEqual({});
+      expect(queue?.checkQuotas({ accountWorkers: 1 })).toHaveLength(1);
+    });
+  });
 });

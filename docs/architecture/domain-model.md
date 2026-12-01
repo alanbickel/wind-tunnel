@@ -15,6 +15,7 @@ flowchart LR
         subgraph A[Architecture]
             C[Components]
             E[Edges]
+            AG[Account groups<br/>+ quotas by type]
         end
         WF[Workflows<br/>call trees of Steps]
         WL[Workloads<br/>mix + rate profile]
@@ -22,9 +23,12 @@ flowchart LR
     WF -->|steps target| C
     WF -.->|each call follows| E
     WL -->|mix weights| WF
+    AG -->|list| C
 ```
 
 The entities are plain readonly data with no methods, defined in [`project.ts`](../../src/domain/model/project.ts). Behavior lives elsewhere: in the behavior primitives, component definitions, and the engine. Layout positions and timestamps are not part of the domain; they stay in the stored project document ([ADR-0004](../adr/0004-persist-projects-in-indexeddb.md)).
+
+An **account group** is an AWS account and Region: it lists components, and holds the quotas of the account-level limits they share, by type, storing only those that differ from the type's defaults. A component is in at most one; components in none are in the **implicit account**, which nothing stores and which has the defaults ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md)). Account groups are in the architecture because they change a run; visual groups, which are only a picture, are in the record's layout ([ADR-0026](../adr/0026-keep-visual-groups-in-the-layout.md)). The engine doesn't read account groups yet ([#365](https://github.com/alanbickel/wind-tunnel/issues/365)).
 
 ## Workflows are call trees laid over the architecture
 
@@ -51,7 +55,7 @@ Each step has an `id`, unique among all the project's steps. It's how the screen
 
 A project's checks come in two groups ([ADR-0019](../adr/0019-edit-projects-with-commands-and-save-each-change.md), decision 2):
 
-- **Architecture checks** cover the components, their settings and names, and the edges. A project that fails one can't be saved or opened, so nothing invalid in the architecture is ever stored.
+- **Architecture checks** cover the components, their settings and names, the edges, and the account groups with their quotas. A project that fails one can't be saved or opened, so nothing invalid in the architecture is ever stored.
 - **Run checks** cover the workflows' steps and the workloads' mixes and profiles. A project that fails one saves and opens; only a run of the workloads it affects is refused. An edit can make one: removing a component that a step calls, for example. Their problems are **run issues**.
 
 Projects are stored as JSON documents ([ADR-0004](../adr/0004-persist-projects-in-indexeddb.md)). [`loadProject`](../../src/adapters/persistence/load-project.ts) turns one into a `ProjectRecord` (the domain `Project` plus timestamps, `source`, and `layout`; [ADR-0008](../adr/0008-ports-exchange-project-records.md)), checking the shape first, then the architecture:
@@ -59,8 +63,8 @@ Projects are stored as JSON documents ([ADR-0004](../adr/0004-persist-projects-i
 | Stage | Where | Checks |
 |---|---|---|
 | 1. Shape | [`projectDocumentV2Schema`](../../src/adapters/persistence/project-document-v2.ts) in `adapters/` | The schema version is one this build reads (only 2: version 1, whose steps had no IDs, was dropped; [ADR-0020](../adr/0020-give-workflow-steps-stable-ids.md)); fields exist and have the right types; numbers are in range (e.g. timeouts are positive); no unknown keys. An edge's settings use [`edgeSettingsSchema`](../../src/domain/model/edge-settings.ts) from `domain/model/` |
-| 2. Architecture | [`validateArchitecture`](../../src/domain/model/validate-architecture.ts) in `domain/` | Unique IDs, step IDs included, and edges, and each edge's settings in range, listed below |
-| 3. Component types | [`validateComponents`](../../src/domain/components/validate-components.ts) in `domain/` | Known types, valid configs, names unique among a type's components |
+| 2. Architecture | [`validateArchitecture`](../../src/domain/model/validate-architecture.ts) in `domain/` | Unique IDs, step IDs included, and edges, and each edge's settings in range, and account groups' members ([`validateAccountGroups`](../../src/domain/model/validate-account-groups.ts)), listed below |
+| 3. Component types | [`validateComponents`](../../src/domain/components/validate-components.ts) in `domain/` | Known types, valid configs, names unique among a type's components; account groups' quotas ([`validateAccountQuotas`](../../src/domain/components/validate-account-quotas.ts)) |
 
 ```mermaid
 flowchart LR
@@ -81,9 +85,10 @@ The document's structure mirrors the domain's, so an issue's path, like `["archi
 
 Architecture rules (`validateArchitecture`):
 
-- IDs are unique within components, edges, workflows, and workloads, and step IDs across all the workflows' steps. Workflows, workloads, and steps aren't the architecture, but every reference to one is by ID, so the run checks and the editor need them unique.
+- IDs are unique within components, edges, account groups, workflows, and workloads, and step IDs across all the workflows' steps. Workflows, workloads, and steps aren't the architecture, but every reference to one is by ID, so the run checks and the editor need them unique.
 - Edges connect two different, existing components, and there's at most one edge per direction between a pair.
 - Each edge's latency, timeout, and retry policy pass [`edgeSettingsSchema`](../../src/domain/model/edge-settings.ts), the schema the document's edges build on. The document schema has checked them by the time a project opens, but an edited edge reaches `SaveProject` without it, so the save checks them here.
+- Each account group lists at least one component, every component it lists exists, and no component is in two account groups ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md)). Its quotas, checked against the registry, are only for types that declare account limits and that the group has a component of, and fit the type's quota schema. `loadProject` also refuses a visual group with an account group's ID, which only a hand-edited document could have.
 
 Run rules (`findStepIssues` for steps, `findWorkloadIssues` for workloads):
 

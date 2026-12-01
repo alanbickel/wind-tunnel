@@ -69,6 +69,7 @@ export function queuedProject(): Project {
     architecture: {
       components: [pool("front"), queue("q"), pool("consumer")],
       edges: [plainEdge("front", "q"), plainEdge("q", "consumer")],
+      accountGroups: [],
     },
     workflows: [
       { id: "create", name: "Create", root: createRoot },

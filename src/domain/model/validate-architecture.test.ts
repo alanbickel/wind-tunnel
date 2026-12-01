@@ -40,6 +40,7 @@ function validProject(): Project {
         edge("orders-queue", "fn-writer"),
         edge("fn-writer", "orders-db"),
       ],
+      accountGroups: [],
     },
     workflows: [
       {

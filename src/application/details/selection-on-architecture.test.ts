@@ -67,6 +67,7 @@ const project: Project = {
       edge("queue", "writer"),
       edge("writer", "db"),
     ],
+    accountGroups: [],
   },
   workflows: [{ id: "create", name: "Create order", root: createOrder }],
   workloads: [],

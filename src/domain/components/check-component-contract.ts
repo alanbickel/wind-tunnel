@@ -68,6 +68,8 @@ export interface ContractReport {
  *   accepts, parses `{}` (every field has a default), and rejects a key it
  *   doesn't know (ADR-0024); the input's `requestSettings`, sent besides
  *   the defaults, parse with it;
+ * - `accountLimits.quotaSchema`, if set, parses `{}` and rejects a key it
+ *   doesn't know (ADR-0027 decision 2.1);
  * - `sdkRetryDefaults`, if set, has 1 to 10 attempts and a transient base
  *   delay of at least 0 ms (ADR-0025 decision 3.3);
  * - `rejectionReasons` doesn't list `timeout` and gives each reason an
@@ -127,7 +129,35 @@ function checkDefinition<Config>(
     ...problems,
     ...checkRejectionReasons(definition.rejectionReasons),
     ...checkRequestSettings(definition),
+    ...checkQuotaSchema(definition),
   ];
+}
+
+/** A key no quota schema takes, to show a schema is strict. */
+const UNKNOWN_QUOTA = "notAQuota";
+
+/**
+ * Problems with the definition's account quota schema, if it has one: it
+ * gives a default for every field, which the implicit account uses, and
+ * is strict (ADR-0027 decision 2.1).
+ */
+function checkQuotaSchema<Config>(
+  definition: ComponentDefinition<Config>,
+): string[] {
+  const schema = definition.accountLimits?.quotaSchema;
+  if (schema === undefined) return [];
+  const problems: string[] = [];
+  if (!schema.safeParse({}).success) {
+    problems.push(
+      "accountLimits.quotaSchema doesn't parse {}: every field needs a default.",
+    );
+  }
+  if (schema.safeParse({ [UNKNOWN_QUOTA]: 0 }).success) {
+    problems.push(
+      "accountLimits.quotaSchema accepts a key it doesn't know: make it strict.",
+    );
+  }
+  return problems;
 }
 
 /** True if the type leaves `sdkRetryDefaults` out, or sets them in range. */

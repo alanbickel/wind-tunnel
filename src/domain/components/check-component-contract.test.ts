@@ -24,6 +24,7 @@ import {
   itemStoreReadSettings,
   messageQueueDefinition,
   workerPoolDefinition,
+  workerPoolQuotas,
 } from "./testing/fake-definitions";
 
 type Behavior = ComponentBehavior<number>;
@@ -633,6 +634,31 @@ describe("checkComponentContract", () => {
         requestSettings: { read: itemStoreReadSettings.loose() },
       };
       expect(firstViolation(def)).toMatch(/requestSettings.read accepts a key/);
+    });
+
+    // Fails if checkQuotaSchema stops checking that a quota schema gives
+    // every field a default, which the implicit account needs.
+    it("an account quota with no default", () => {
+      const def = {
+        ...workerPoolDefinition,
+        accountLimits: {
+          quotaSchema: workerPoolQuotas.extend({ region: z.string() }),
+        },
+      };
+      expect(firstViolation(def)).toMatch(
+        /accountLimits.quotaSchema doesn't parse {}/,
+      );
+    });
+
+    // Fails if checkQuotaSchema stops checking that a quota schema is strict.
+    it("an account quota schema that accepts a key it doesn't know", () => {
+      const def = {
+        ...workerPoolDefinition,
+        accountLimits: { quotaSchema: workerPoolQuotas.loose() },
+      };
+      expect(firstViolation(def)).toMatch(
+        /accountLimits.quotaSchema accepts a key/,
+      );
     });
 
     // Fails if the contract sends the input's request settings without

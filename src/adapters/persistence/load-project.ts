@@ -31,10 +31,13 @@ export interface LoadFailed {
  * 3. Its rules for each component type: known types, valid configs, unique
  *    names (`validateComponents`).
  *
- * Stages 2 and 3 run together, once the schema passes. Every issue in the
- * failing stage is returned, with paths into the document. Run issues, in
- * the workflows and workloads, don't stop a project opening; they stop a
- * run of the workloads they affect (ADR-0019, decision 2).
+ * Stages 2 and 3 run together, once the schema passes, with a check that
+ * no visual group shares an ID with an account group (ADR-0026's
+ * Consequences), which the commands never do, as their IDs are new.
+ * Every issue in the failing stage is returned, with paths into the
+ * document. Run issues, in the workflows and workloads, don't stop a
+ * project opening; they stop a run of the workloads they affect
+ * (ADR-0019, decision 2).
  */
 export function loadProject(
   input: unknown,
@@ -49,9 +52,33 @@ export function loadProject(
   }
 
   const record = toProjectRecord(parsed.data);
-  const issues = findArchitectureIssues(record.project, registry).map(
-    toDocumentIssue,
-  );
+  const issues = [
+    ...findArchitectureIssues(record.project, registry).map(toDocumentIssue),
+    ...findGroupIdClashes(record),
+  ];
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, record };
+}
+
+/**
+ * A visual group whose ID an account group has too, at the visual group.
+ * One selection kind covers both kinds of group, by ID.
+ */
+function findGroupIdClashes({
+  project,
+  layout,
+}: ProjectRecord): ValidationIssue[] {
+  const accountIds = new Set(
+    project.architecture.accountGroups.map((g) => g.id),
+  );
+  return layout.groups.flatMap((group, index) =>
+    accountIds.has(group.id)
+      ? [
+          {
+            path: ["layout", "groups", index, "id"],
+            message: `Group ID "${group.id}" is used by an account group too.`,
+          },
+        ]
+      : [],
+  );
 }

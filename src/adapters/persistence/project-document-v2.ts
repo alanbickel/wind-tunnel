@@ -36,6 +36,22 @@ const edgeSchema = z.strictObject({
   ...edgeSettingsSchema.shape,
 });
 
+/**
+ * An account and Region group (ADR-0027). Only its shape is checked here;
+ * its members and quotas are checked by `validateAccountGroups` and
+ * `validateAccountQuotas`, against the components and their types.
+ */
+const accountGroupSchema = z.strictObject({
+  id,
+  name,
+  componentIds: z.array(id).min(1),
+  /**
+   * By component type, only what differs from the type's defaults.
+   * Optional, and written only when the group sets one.
+   */
+  quotas: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+});
+
 const stepSchema = z.strictObject({
   /** Unique across the project's steps; `validateArchitecture` checks that. */
   id,
@@ -106,6 +122,11 @@ export const projectDocumentV2Schema = z.strictObject({
   architecture: z.strictObject({
     components: z.array(componentSchema),
     edges: z.array(edgeSchema),
+    /**
+     * Optional, so a document saved before account groups loads without
+     * it, with no new schema version; written only when there's one.
+     */
+    accountGroups: z.array(accountGroupSchema).optional(),
   }),
   workflows: z.array(workflowSchema),
   workloads: z.array(workloadSchema),
@@ -126,5 +147,6 @@ export type StepDocument = z.infer<typeof stepSchema>;
 export type ArchitectureDocument = ProjectDocumentV2["architecture"];
 export type LayoutDocument = ProjectDocumentV2["layout"];
 export type GroupDocument = z.infer<typeof groupSchema>;
+export type AccountGroupDocument = z.infer<typeof accountGroupSchema>;
 export type WorkflowDocument = z.infer<typeof workflowSchema>;
 export type WorkloadDocument = z.infer<typeof workloadSchema>;

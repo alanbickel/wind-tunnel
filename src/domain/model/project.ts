@@ -55,9 +55,42 @@ export interface Edge {
   readonly retry: EdgeRetry;
 }
 
+/**
+ * One type's account-level quotas in an account group, as the group stores
+ * them: only the values that differ from the type's defaults, as a step's
+ * request settings are (ADR-0027 decision 4). The type's
+ * `accountLimits.quotaSchema` checks them, and fills in the rest.
+ */
+export type AccountQuotas = Readonly<Record<string, unknown>>;
+
+/**
+ * An account and Region group: the scope of the account-level limits its
+ * components share, by type (ADR-0026, ADR-0027). A component is in at
+ * most one. Components in none are in the implicit account, which nothing
+ * stores and whose quotas are the types' defaults (ADR-0027 decision 1.2).
+ */
+export interface AccountGroup {
+  /**
+   * Unique among the project's groups, visual groups included, from the
+   * `IdGenerator` port.
+   */
+  readonly id: string;
+  readonly name: string;
+  /** The components in it, in the order they joined. At least one. */
+  readonly componentIds: readonly string[];
+  /**
+   * Its quotas, keyed by component type: only for types that declare
+   * account limits and that the group has a component of, each holding
+   * only what differs from the type's defaults. `{}` when it sets none.
+   */
+  readonly quotas: Readonly<Record<string, AccountQuotas>>;
+}
+
 export interface Architecture {
   readonly components: readonly Component[];
   readonly edges: readonly Edge[];
+  /** In the order they were made. Empty when every component is in the implicit account. */
+  readonly accountGroups: readonly AccountGroup[];
 }
 
 /**

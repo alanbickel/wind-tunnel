@@ -303,8 +303,8 @@ The screen's view state ([#246](https://github.com/alanbickel/wind-tunnel/issues
 - **Point-in-time investigation.** A scrubber on the timeline that shows the boxes as they were at a moment, the start of playground-style exploration: drag to 31 s and see orders-db refusing. It builds on the read-only timeline; until then, the badges show the whole run.
 - **Labels on the arrows** after a run (the rate along an edge, its share of failures). The run's metrics are kept per component, not per edge, so they'd need per-edge totals first.
 - **Patterns in the Library:** a few components already connected, such as an API in front of a function and its database, added in one go.
-- **Comparing a run with the one before**, and saying what changed since the run. Both need a comparison of two models. In the Roadmap's Not scheduled.
-- **A "take this fix" control** on a finding's fix, which needs a fix to name its component, setting, and value. Also Not scheduled.
+- **Comparing a run with the one before**, and saying what changed since the run. Both need a comparison of two models. In the [Backlog milestone](https://github.com/alanbickel/wind-tunnel/milestone/8).
+- **A "take this fix" control** on a finding's fix, which needs a fix to name its component, setting, and value. Also in the Backlog.
 - **A "new random seed" control**, worth adding once runs can be compared.
 
 ## The mocks

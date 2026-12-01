@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { CountingSemaphore } from "../../behaviors/counting-semaphore";
 import { SampledServiceTime } from "../../behaviors/sampled-service-time";
-import { oneSecondOf, TokenBucket } from "../../behaviors/token-bucket";
 import { distributionSchema } from "../../random/distribution";
 import type { ComponentBehavior } from "../component-behavior";
 import { AWS_EDGE_DEFAULTS } from "./edge-defaults";
@@ -9,11 +7,13 @@ import type {
   BuildContext,
   ComponentDefinition,
 } from "../component-definition";
+import {
+  buildLambdaAccountState,
+  isLambdaAccountPool,
+} from "./lambda-account-pool";
 import { LambdaBehavior, THROTTLED } from "./lambda-behavior";
 
 const lambdaConfig = z.object({
-  /** Invocations running at once before Lambda throttles. 0 turns the function off. */
-  concurrency: z.number().int().min(0),
   /** Extra time when no warm execution environment is free. */
   coldStart: distributionSchema,
   /**
@@ -27,15 +27,18 @@ const lambdaConfig = z.object({
 export type LambdaConfig = z.infer<typeof lambdaConfig>;
 
 /**
- * Invocations a second Lambda allows per unit of concurrency: a function
- * with `concurrency` 1,000 is throttled over 10,000 a second.
+ * The account's Lambda quotas (ADR-0027): the concurrency its functions
+ * share, 1,000 by default. 0 throttles every invocation.
  */
-export const REQUESTS_PER_SEC_PER_CONCURRENCY = 10;
+const lambdaQuotas = z.strictObject({
+  concurrency: z.number().int().min(0).default(1_000),
+});
 
 /**
  * AWS Lambda (MVP design §3.2): a concurrency limit that throttles instead of
  * queueing, a request rate of 10 × the concurrency that throttles too, plus
- * warm execution environments. The rate is a token bucket holding one
+ * warm execution environments. Both limits are the account's, shared by its
+ * functions (`accountLimits`). The rate is a token bucket holding one
  * second of invocations, full at the start (LMB-10), so very short
  * functions at high rates throttle while concurrency has room.
  *
@@ -55,7 +58,6 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
   displayName: "Lambda",
   configSchema: lambdaConfig,
   defaultConfig: {
-    concurrency: 1_000,
     coldStart: { kind: "lognormal", medianMs: 300, p99Ms: 1_000 },
     idleTimeoutSec: 600,
     computeTime: { kind: "lognormal", medianMs: 20, p99Ms: 80 },
@@ -65,18 +67,20 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
   deliversAsync: false,
   // A 429 TooManyRequestsException (ADR-0025 decision 7).
   rejectionReasons: { [THROTTLED.reason]: "throttling" },
+  accountLimits: {
+    quotaSchema: lambdaQuotas,
+    build: ({ quotas }) =>
+      buildLambdaAccountState(lambdaQuotas.parse(quotas).concurrency),
+  },
   build<T>(
     config: LambdaConfig,
-    { random }: BuildContext,
+    { random, accountState }: BuildContext,
   ): ComponentBehavior<T> {
+    if (!isLambdaAccountPool(accountState)) {
+      throw new Error("Lambda needs its account's shared state to build");
+    }
     return new LambdaBehavior<T>({
-      slots: new CountingSemaphore<T>({
-        limit: config.concurrency,
-        whenFull: "reject",
-      }),
-      requestRate: new TokenBucket(
-        oneSecondOf(config.concurrency * REQUESTS_PER_SEC_PER_CONCURRENCY),
-      ),
+      pool: accountState,
       coldStart: new SampledServiceTime(config.coldStart, random),
       computeTime: new SampledServiceTime(config.computeTime, random),
       idleTimeoutMs: config.idleTimeoutSec * 1000,

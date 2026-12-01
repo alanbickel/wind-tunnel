@@ -1,11 +1,15 @@
-import type { AccountGroup, Architecture } from "./project";
+import {
+  IMPLICIT_ACCOUNT_ID,
+  type AccountGroup,
+  type Architecture,
+} from "./project";
 import type { IssuePath, ValidationIssue } from "./validation-issue";
 
 /**
  * Checks the account groups' rules that don't depend on component types
  * (ADR-0026 decision 1, ADR-0027): each group lists at least one
- * component, every component it lists exists, and no component is in two
- * groups, or twice in one. Their quotas depend on types, so
+ * component, every component it lists exists, no component is in two
+ * groups, or twice in one, and no group has the implicit account's ID. Their quotas depend on types, so
  * `validateAccountQuotas` checks them. `validateArchitecture` runs this,
  * and checks the groups' IDs are unique with the rest.
  */
@@ -44,6 +48,12 @@ function checkMembers(
   context: MemberContext,
 ): void {
   const { issues } = context;
+  if (group.id === IMPLICIT_ACCOUNT_ID) {
+    issues.push({
+      path: [...path.slice(0, -1), "id"],
+      message: `Account group ID "${group.id}" is the implicit account's.`,
+    });
+  }
   if (group.componentIds.length === 0) {
     issues.push({
       path,

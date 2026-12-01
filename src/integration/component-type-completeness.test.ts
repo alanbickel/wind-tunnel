@@ -40,6 +40,7 @@ const exportedDefinitions = Object.values(aws)
 function limitNamesOf(type: ComponentType): string[] {
   const behavior = type.build(type.defaultConfig, {
     random: new SeededRandom(1),
+    accountState: type.buildAccountState({}, [type.defaultConfig])?.state,
   });
   return (behavior.limits ?? []).map((limit) => limit.name);
 }

@@ -1,7 +1,8 @@
-import type {
-  AccountGroup,
-  Architecture,
-  Component,
+import {
+  IMPLICIT_ACCOUNT_ID,
+  type AccountGroup,
+  type Architecture,
+  type Component,
 } from "../../domain/model/project";
 import type { ProjectRecord } from "../ports/project-record";
 import { firstFreeGroupName } from "./group-edits";
@@ -48,13 +49,15 @@ export interface MakeAccountGroupInput {
  * Makes an account group holding one component, with no quotas, named
  * with the first free "Account N". The component leaves the account group
  * it was in, as `addToAccountGroup` has it. Unchanged if the project has
- * no such component, or the component is alone in its group already.
+ * no such component, the component is alone in its group already, or the
+ * ID is the implicit account's, which no group can have.
  */
 export function makeAccountGroup(
   record: ProjectRecord,
   { groupId, componentId }: MakeAccountGroupInput,
 ): ProjectRecord {
   const { architecture } = record.project;
+  if (groupId === IMPLICIT_ACCOUNT_ID) return record;
   if (componentOf(architecture, componentId) === undefined) return record;
   const current = accountGroupOf(architecture, componentId);
   if (current?.componentIds.length === 1) return record;

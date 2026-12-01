@@ -1,7 +1,8 @@
 import { TIMEOUT_REASON } from "../engine/simulation-events";
 import { edgeSettingsSchema } from "../model/edge-settings";
 import { sdkRetryDefaultsSchema } from "./sdk-retry-defaults";
-import type { StepAction } from "../model/project";
+import type { AccountQuotas, StepAction } from "../model/project";
+import { checkAccountSharing } from "./contract-sharing-checks";
 import type { ComponentDefinition } from "./component-definition";
 import { ERROR_KINDS, type RejectionReasons } from "./error-kind";
 import {
@@ -36,6 +37,19 @@ export interface ContractInput<Config> {
    * costs. Each arrival sends its action's defaults or one of these.
    */
   readonly requestSettings?: ContractRequestSettings;
+  /**
+   * The account's quotas, as a group stores them, for a type that declares
+   * `accountLimits`; the defaults if left out. The single-member run takes
+   * them for its account, so a small concurrency quota throttles it.
+   */
+  readonly accountQuotas?: AccountQuotas;
+  /**
+   * The quotas of the two-member sharing check, if they should differ from
+   * `accountQuotas`. The check needs quotas that one member can fill: a
+   * type whose defaults are out of reach of its own limits passes small
+   * ones here, and keeps the single-member run's scenario.
+   */
+  readonly sharingQuotas?: AccountQuotas;
 }
 
 export interface ContractReport {
@@ -70,6 +84,10 @@ export interface ContractReport {
  *   the defaults, parse with it;
  * - `accountLimits.quotaSchema`, if set, parses `{}` and rejects a key it
  *   doesn't know (ADR-0027 decision 2.1);
+ * - the two-member sharing check, for `accountLimits` (see
+ *   `checkAccountSharing`, ADR-0027 decision 3.3): the type's limits are
+ *   the account's, so what one member takes another can't, and their
+ *   reasons are used only while they're full;
  * - `sdkRetryDefaults`, if set, has 1 to 10 attempts and a transient base
  *   delay of at least 0 ms (ADR-0025 decision 3.3);
  * - `rejectionReasons` doesn't list `timeout` and gives each reason an
@@ -90,18 +108,35 @@ export function checkComponentContract<Config>(
     ...checkSentSettings(definition, input.requestSettings ?? {}),
   ];
   if (problems.length > 0) return { violations: problems, stats: emptyStats() };
+  return runContract(definition, input);
+}
 
+/** The single-member scenario, twice, then the sharing check if they passed. */
+function runContract<Config>(
+  definition: ComponentDefinition<Config>,
+  input: ContractInput<Config>,
+): ContractReport {
+  const config = input.config ?? definition.defaultConfig;
+  const accountQuotas = input.accountQuotas ?? {};
   const harnessInput: ContractHarnessInput<Config> = {
     definition,
-    config: input.config ?? definition.defaultConfig,
+    config,
     scenario: contractScenario(input),
+    accountQuotas,
   };
   const first = createContractHarness(harnessInput).run();
   const second = createContractHarness(harnessInput).run();
+  // The sharing check drives members the single-member run has found sound.
+  const sharing = (): string[] =>
+    checkAccountSharing({
+      definition,
+      config,
+      quotas: input.sharingQuotas ?? accountQuotas,
+    });
   const violations =
     first.violations.length > 0
       ? first.violations
-      : checkDeterminism(first.log, second.log);
+      : [...checkDeterminism(first.log, second.log), ...sharing()];
   return {
     violations: violations.slice(0, MAX_VIOLATIONS),
     stats: first.stats,

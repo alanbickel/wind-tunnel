@@ -2,7 +2,11 @@ import type { z } from "zod";
 import type { EdgeSettings } from "../model/edge-settings";
 import type { AccountQuotas, StepAction } from "../model/project";
 import type { RandomSource } from "../random/random-source";
-import type { ComponentBehavior, RequestSettings } from "./component-behavior";
+import type {
+  ComponentBehavior,
+  LimitGauge,
+  RequestSettings,
+} from "./component-behavior";
 import type { RejectionReasons } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 
@@ -10,6 +14,12 @@ import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 export interface BuildContext {
   /** The run's seeded randomness; service times are sampled from it. */
   readonly random: RandomSource;
+  /**
+   * The state its account shares among the type's components, built by
+   * the type's `accountLimits.build`; opaque to the engine (ADR-0027
+   * decision 3.1). Absent for a type that declares no account limits.
+   */
+  readonly accountState?: unknown;
 }
 
 /**
@@ -22,11 +32,30 @@ export type RequestSettingsSchemas = Readonly<
 >;
 
 /**
- * The limits of a type that belong to the account and Region, shared by
- * the type's components in one account (ADR-0027 decision 2). The builder
- * of the state they share comes with the engine's use of it (#365).
+ * What a type's account shares among its components there: the state
+ * they take from, which only the type looks inside, and the views of its
+ * limits that report it.
  */
-export interface AccountLimits {
+export interface AccountState {
+  /** Passed to each member's `build` as `BuildContext.accountState`. */
+  readonly state: unknown;
+  /** Live views of the shared limits, unique by `name` within the state. */
+  readonly limits: readonly LimitGauge[];
+}
+
+/** What a builder of an account's shared state is given. */
+export interface AccountStateInput<Config> {
+  /** The account's quotas for the type, parsed: every default filled in. */
+  readonly quotas: AccountQuotas;
+  /** The configs of the account's components of the type, in project order. */
+  readonly configs: readonly Config[];
+}
+
+/**
+ * The limits of a type that belong to the account and Region, shared by
+ * the type's components in one account (ADR-0027 decision 2).
+ */
+export interface AccountLimits<Config> {
   /**
    * The account's quotas for the type: a strict Zod object schema whose
    * every field has a `.default()`, so parsing `{}` gives AWS's defaults,
@@ -34,6 +63,13 @@ export interface AccountLimits {
    * the fields it changes.
    */
   readonly quotaSchema: z.ZodType<AccountQuotas>;
+  /**
+   * Builds the state one account's components of the type share, once per
+   * run (ADR-0027 decision 2.1). Fresh state on every call, so two
+   * accounts never share any. The members' behaviors take from it and
+   * still only return effects (ADR-0006).
+   */
+  build(input: AccountStateInput<Config>): AccountState;
 }
 
 /**
@@ -82,7 +118,7 @@ export interface ComponentDefinition<Config> {
    * account group hold quotas for it. Left out by a type whose limits are
    * all its components' own (ADR-0027 decision 2.2).
    */
-  readonly accountLimits?: AccountLimits;
+  readonly accountLimits?: AccountLimits<Config>;
   /**
    * True for queue-like types that run the `async` step of the requests they
    * accept, using `dispatched` effects. Only these may be the target of a

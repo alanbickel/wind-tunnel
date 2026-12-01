@@ -40,20 +40,49 @@ export interface MigrationRefused {
 }
 
 /** The schema version this build writes, and the one migrations end at. */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
+
+/**
+ * Version 3 moved Lambda's `concurrency` into its account's quotas
+ * (ADR-0027 decision 7). A function's own value has no exact equivalent, so
+ * it's dropped: the function takes its account's quota.
+ */
+const dropLambdaConcurrency: DocumentMigration = (document) => {
+  const { architecture } = document;
+  if (!isDocument(architecture)) return document;
+  const { components } = architecture;
+  if (!Array.isArray(components)) return document;
+  return {
+    ...document,
+    architecture: {
+      ...architecture,
+      components: components.map(withoutLambdaConcurrency),
+    },
+  };
+};
+
+/** A Lambda component without `config.concurrency`; anything else as it is. */
+function withoutLambdaConcurrency(component: unknown): unknown {
+  if (!isDocument(component) || component["type"] !== "lambda") {
+    return component;
+  }
+  const { config } = component;
+  if (!isDocument(config)) return component;
+  const kept = Object.entries(config).filter(([key]) => key !== "concurrency");
+  return { ...component, config: Object.fromEntries(kept) };
+}
 
 /**
  * This build's migrations. To change the document format, add the next
  * version's schema, add a migration here from the previous version, and
  * raise `CURRENT_SCHEMA_VERSION`.
  *
- * Empty at version 2: version 1 was dropped without a migration, since no
- * stored v1 project was worth keeping (ADR-0020). A v1 document is refused
- * as unsupported.
+ * Version 1 was dropped without a migration, since no stored v1 project was
+ * worth keeping (ADR-0020). A v1 document is refused as unsupported.
  */
 export const DOCUMENT_MIGRATIONS: DocumentMigrations = {
   currentVersion: CURRENT_SCHEMA_VERSION,
-  fromVersion: new Map(),
+  fromVersion: new Map([[2, dropLambdaConcurrency]]),
 };
 
 /**

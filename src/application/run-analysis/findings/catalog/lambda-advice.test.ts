@@ -11,13 +11,12 @@ import type { FindingNode } from "../order-findings";
 import type { RunSoFar } from "../../run-so-far";
 
 /**
- * A 2 ms function that calls nothing, with concurrency 10, so a request
- * rate of 100 a second, sent 300 requests a second: it needs about 1 of
- * its 10 slots, but only a third of the requests get a token. A 1 ms cold
- * start keeps the first invocations from filling the slots.
+ * A 2 ms function that calls nothing, in an account with concurrency 10,
+ * so a request rate of 100 a second, sent 300 requests a second: it needs
+ * about 1 of its 10 slots, but only a third of the requests get a token. A
+ * 1 ms cold start keeps the first invocations from filling the slots.
  */
 const fn: LambdaConfig = {
-  concurrency: 10,
   coldStart: { kind: "constant", valueMs: 1 },
   idleTimeoutSec: 600,
   computeTime: { kind: "constant", valueMs: 2 },
@@ -30,6 +29,14 @@ const project: Project = {
     components: sampleRecord.project.architecture.components.map((c) =>
       c.id === "fn" ? { ...c, config: fn } : c,
     ),
+    accountGroups: [
+      {
+        id: "account",
+        name: "Account",
+        componentIds: ["fn"],
+        quotas: { lambda: { concurrency: 10 } },
+      },
+    ],
   },
   workflows: sampleRecord.project.workflows.map((w) => ({
     ...w,

@@ -5,7 +5,10 @@ import {
   accountsRegistry,
 } from "../../domain/components/testing/accounts-project";
 import { findArchitectureIssues } from "../../domain/components/find-architecture-issues";
-import type { AccountGroup } from "../../domain/model/project";
+import {
+  IMPLICIT_ACCOUNT_ID,
+  type AccountGroup,
+} from "../../domain/model/project";
 import type { ProjectRecord } from "../ports/project-record";
 import { runIsCurrent } from "../run-analysis/run-freshness";
 import { NO_LAYOUT } from "../testing/no-layout";
@@ -92,6 +95,18 @@ describe("makeAccountGroup", () => {
     const record = recordWith();
     expect(
       makeAccountGroup(record, { groupId: "g", componentId: "gone" }),
+    ).toBe(record);
+  });
+
+  // Fails if a group can be made with the implicit account's ID, which no
+  // group can have (ADR-0027 decision 6.1).
+  it("refuses the implicit account's ID", () => {
+    const record = recordWith();
+    expect(
+      makeAccountGroup(record, {
+        groupId: IMPLICIT_ACCOUNT_ID,
+        componentId: "a",
+      }),
     ).toBe(record);
   });
 });

@@ -81,6 +81,21 @@ The pinned [Roadmap issue](https://github.com/alanbickel/wind-tunnel/issues/32) 
 - **The next task** is the first item, in order, that isn't done (an open issue or an unfiled stub) in the first milestone that still has one. If it's a stub, file it, with at most the one or two after it, and put their numbers in the Roadmap before starting. Filing in small batches keeps the issue list to work that's about to start.
 - **Edit the Roadmap** only to file stubs, list a newly filed issue, reorder, add or reshape a milestone, or finish one. An ordinary PR doesn't touch it: `Closes #<number>` closes the issue, and the Roadmap shows it as done. To edit it, read the current body (`gh issue view 32 --json body --jq .body`), change that, and write it back with `gh issue edit 32 --body-file <file>`, so you don't overwrite someone else's edit.
 - **Lessons for later work** go in [Gotchas](#gotchas) or the guide they belong to, not the Roadmap.
+- **Before an issue is picked up,** it has to be [ready to implement](#when-an-issue-is-ready-to-implement).
+
+### When an issue is ready to implement
+
+An issue is **ready** when it:
+
+- leaves no design choice open: nothing in it needs a new ADR or a choice between designs
+- names where the change goes, and an existing pattern to follow
+- has "Done when" checks that a test or a person can confirm without judgment calls
+- is small enough for one PR a reviewer can read in one sitting; if not, split it into sub-issues
+
+A **design issue** (label `design`) settles whatever a ready issue needs. Its output is an ADR, a design doc, or a plan comment on each child issue: what changes where, with `path:line` references and the pattern to copy. It brings each child up to ready before it closes.
+
+- **A small fix that already meets the list skips the design step.** Most `fix` issues do.
+- **An issue that isn't ready** gets groomed first, or you ask the maintainer. Don't implement on a guess, or make the open design choices on the fly.
 
 ### Finishing a milestone
 

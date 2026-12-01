@@ -33,10 +33,11 @@ export interface LoadFailed {
  *
  * Stages 2 and 3 run together, once the schema passes, with a check that
  * no visual group shares an ID with an account group (ADR-0026's
- * Consequences), which the commands never do, as their IDs are new. Every issue in the
- * failing stage is returned, with paths into the document. Run issues, in
- * the workflows and workloads, don't stop a project opening; they stop a
- * run of the workloads they affect (ADR-0019, decision 2).
+ * Consequences), which the commands never do, as their IDs are new.
+ * Every issue in the failing stage is returned, with paths into the
+ * document. Run issues, in the workflows and workloads, don't stop a
+ * project opening; they stop a run of the workloads they affect
+ * (ADR-0019, decision 2).
  */
 export function loadProject(
   input: unknown,

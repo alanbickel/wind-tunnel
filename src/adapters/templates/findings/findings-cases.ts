@@ -203,7 +203,11 @@ export const LONG_RUSH_10_CONNECTIONS: FindingsCase = {
   verdict: [
     "Degraded. All 273,539 answered requests succeeded, but work queued in orders-queue finished past the 29 s API Gateway waits for fn-api; 7 were still in progress when the run ended.",
     "No headroom: orders-db connections ran out in 170 seconds from 14 s to 185 s, and orders-db refused 445 attempts; no request failed with its rejections.",
-    "Closest to failing: fn-api concurrency, at most 104 of 1,000 (10.4%) from 70 s to 71 s, while fn-api had 3 cold starts; at most 99 of 1,000 (9.9%) in the seconds without cold starts.",
+    // Until #365 part 3 findings can't name Lambda's limits, which are the
+    // account's now: this line was "fn-api concurrency, at most 104 of 1,000
+    // (10.4%) from 70 s to 71 s, while fn-api had 3 cold starts; at most 99
+    // of 1,000 (9.9%) in the seconds without cold starts."
+    "Closest to failing: API Gateway requestRate, at most 6 of 5,000 tokens drawn (0.1%); its busiest second took 2,100 tokens, against a refill of 10,000 a second.",
   ].join("\n"),
   findings: [
     {

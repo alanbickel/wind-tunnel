@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LimitUse } from "../../domain/metrics/metrics-snapshot";
+import { IMPLICIT_ACCOUNT_ID } from "../../domain/model/project";
 import { sampleRecord } from "../testing/sample-record";
 import { sampleSnapshot } from "../testing/sample-snapshots";
 import { limitPeaks } from "./limit-peaks";
@@ -13,6 +14,7 @@ const concurrency = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** A bucket of 100 refilling at 50 per second. */
@@ -55,8 +57,8 @@ describe("limitPeaks", () => {
     expect(limitPeaks({ project, workloadId: "steady", snapshots })).toEqual([
       {
         id: "api requestRate",
-        componentId: "api",
-        componentLabel: "API",
+        owner: { kind: "component", componentId: "api" },
+        ownerLabel: "API",
         name: "requestRate",
         kind: "rate",
         whenFull: { kind: "refuse", reason: "throttled" },
@@ -68,8 +70,8 @@ describe("limitPeaks", () => {
       },
       {
         id: "fn concurrency",
-        componentId: "fn",
-        componentLabel: "Function",
+        owner: { kind: "component", componentId: "fn" },
+        ownerLabel: "Function",
         name: "concurrency",
         kind: "concurrency",
         whenFull: { kind: "refuse", reason: "throttled" },
@@ -112,6 +114,47 @@ describe("limitPeaks", () => {
       snapshots: [sampleSnapshot({ second: 1, fn: { limits: [zero] } })],
     });
     expect(row).toMatchObject({ peak: 0, peakShare: undefined });
+  });
+
+  // Fails if an account's limits are left out, are labelled with anything
+  // but "the default account" for the implicit one or the group's name
+  // otherwise, or take another account's or type's peak.
+  it("lists an account's shared limits after the components', labelled by account", () => {
+    const account = (accountId: string, peak: number) => ({
+      [accountId]: { limits: [{ ...concurrency(peak), type: "lambda" }] },
+    });
+    const grouped = {
+      ...project,
+      architecture: {
+        ...project.architecture,
+        accountGroups: [
+          { id: "prod", name: "Prod", componentIds: ["fn"], quotas: {} },
+        ],
+      },
+    };
+    const run = {
+      project: grouped,
+      workloadId: "steady",
+      snapshots: [3, 7, 5].map((peak, index) =>
+        sampleSnapshot({
+          second: index + 1,
+          accounts: {
+            ...account(IMPLICIT_ACCOUNT_ID, peak),
+            ...account("prod", peak + 1),
+          },
+        }),
+      ),
+    };
+    const peaks = limitPeaks(run).map((p) => [p.id, p.ownerLabel, p.peak]);
+    expect(peaks).toEqual([
+      [`${IMPLICIT_ACCOUNT_ID} lambda concurrency`, "the default account", 7],
+      ["prod lambda concurrency", "Prod", 8],
+    ]);
+    expect(limitPeaks(run)[0]?.owner).toEqual({
+      kind: "account",
+      accountId: IMPLICIT_ACCOUNT_ID,
+      type: "lambda",
+    });
   });
 
   // Fails if it reads limits from a snapshot that isn't there.

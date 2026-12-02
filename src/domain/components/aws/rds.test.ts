@@ -61,6 +61,8 @@ describe("rdsDefinition", () => {
         whenFull: { kind: "refuse", reason: "too-many-connections" },
         limit: 3,
         inUse: 3,
+        // d was turned away here; waiting at queryWorkers refuses none.
+        refused: 1,
       },
       {
         kind: "concurrency",
@@ -68,6 +70,7 @@ describe("rdsDefinition", () => {
         whenFull: { kind: "wait", holds: "connections" },
         limit: 1,
         inUse: 1,
+        refused: 0,
       },
     ]);
   });

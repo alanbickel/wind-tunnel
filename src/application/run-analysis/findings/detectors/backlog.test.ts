@@ -42,6 +42,7 @@ function second(s: QueueSecond): MetricsSnapshot {
     limit: 4,
     current: s.current,
     peak: s.peak,
+    refused: 0,
   };
   const table: Partial<ComponentMetrics> = {
     arrivals,

@@ -174,6 +174,7 @@ describe("late-async-work", () => {
       limit: 2,
       current: 0,
       peak,
+      refused: 0,
     });
     const refusing: LimitUse = {
       ...waiting("refusing", 2),

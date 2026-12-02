@@ -244,6 +244,7 @@ describe("retries-absorbed", () => {
       limit: 4,
       current: 0,
       peak: 1,
+      refused: 0,
     };
     const run = sampleRun([
       second({

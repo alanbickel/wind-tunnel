@@ -1,7 +1,4 @@
-import type {
-  LimitGauge,
-  RequestSettings,
-} from "../components/component-behavior";
+import type { RequestSettings } from "../components/component-behavior";
 import type {
   ComponentRegistry,
   ComponentType,
@@ -18,22 +15,19 @@ import {
 } from "../model/project";
 import { stepsOfWorkflow } from "../model/step-tree";
 import { resolveRetry } from "./resolve-retry";
-import type { RuntimeComponent, RuntimeEdge, Visit } from "./runtime-records";
+import type {
+  RuntimeAccount,
+  RuntimeComponent,
+  RuntimeEdge,
+  Visit,
+} from "./runtime-records";
 import type { RandomStreams } from "./simulation-events";
 import type { Topology } from "./topology";
-
-/** The views of one account's shared limits for one type. */
-export interface AccountLimitViews {
-  readonly accountId: string;
-  /** The type whose components share them. */
-  readonly type: string;
-  readonly limits: readonly LimitGauge[];
-}
 
 export interface ProjectTopologyInput {
   readonly components: ReadonlyMap<string, RuntimeComponent>;
   /** Every account's shared limits, in the order the engine built them. */
-  readonly accountLimits: readonly AccountLimitViews[];
+  readonly accountLimits: readonly RuntimeAccount[];
   /** Each edge with its retries resolved against its target's type. */
   readonly edges: readonly RuntimeEdge[];
   readonly workflows: readonly Workflow[];
@@ -45,7 +39,7 @@ export interface ProjectTopologyInput {
 export class ProjectTopology implements Topology {
   private readonly components: ReadonlyMap<string, RuntimeComponent>;
   /** The shared limits of every account, for the run to read (ADR-0027 decision 6.1). */
-  readonly accountLimits: readonly AccountLimitViews[];
+  readonly accountLimits: readonly RuntimeAccount[];
   /** Keyed by `edgeKey(from, to)`. */
   private readonly edges: ReadonlyMap<string, RuntimeEdge>;
   private readonly workflows: ReadonlyMap<string, Workflow>;
@@ -67,6 +61,10 @@ export class ProjectTopology implements Topology {
 
   allComponents(): Iterable<RuntimeComponent> {
     return this.components.values();
+  }
+
+  allAccounts(): Iterable<RuntimeAccount> {
+    return this.accountLimits;
   }
 
   edgeFor(fromId: string | undefined, toId: string): RuntimeEdge | undefined {
@@ -110,7 +108,7 @@ export interface TopologyInput {
 export function buildTopology(input: TopologyInput): ProjectTopology {
   const { workflows } = input.project;
   const accounts = buildAccounts(input);
-  const components = buildComponents(input, accounts.stateOf);
+  const components = buildComponents(input, accounts);
   return new ProjectTopology({
     components,
     accountLimits: accounts.limits,
@@ -167,8 +165,10 @@ function accountsWithMembers({
 interface BuiltAccounts {
   /** The state a component takes from its account, by component ID. */
   readonly stateOf: ReadonlyMap<string, unknown>;
+  /** The account each component shares limits of, by component ID. */
+  readonly accountOf: ReadonlyMap<string, RuntimeAccount>;
   /** The views of every shared limit, in build order. */
-  readonly limits: readonly AccountLimitViews[];
+  readonly limits: readonly RuntimeAccount[];
 }
 
 /**
@@ -178,7 +178,8 @@ interface BuiltAccounts {
  */
 function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
   const stateOf = new Map<string, unknown>();
-  const limits: AccountLimitViews[] = [];
+  const accountOf = new Map<string, RuntimeAccount>();
+  const limits: RuntimeAccount[] = [];
   const built = accountsWithMembers(project.architecture).flatMap((account) =>
     [...membersByType(account.components)].flatMap(([type, members]) => {
       const state = registry.get(type)?.buildAccountState(
@@ -191,10 +192,19 @@ function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
     }),
   );
   for (const { accountId, type, members, state } of built) {
-    for (const member of members) stateOf.set(member.id, state.state);
-    limits.push({ accountId, type, limits: state.limits });
+    const account: RuntimeAccount = {
+      accountId,
+      type,
+      limits: state.limits,
+      limitPeaks: state.limits.map(() => 0),
+    };
+    for (const member of members) {
+      stateOf.set(member.id, state.state);
+      accountOf.set(member.id, account);
+    }
+    limits.push(account);
   }
-  return { stateOf, limits };
+  return { stateOf, accountOf, limits };
 }
 
 /** Components by type, types in the order their first component appears. */
@@ -213,7 +223,7 @@ function membersByType(
 /** Builds each component's behavior from its type in the registry. */
 function buildComponents(
   { project, registry, random }: TopologyInput,
-  accountStates: ReadonlyMap<string, unknown>,
+  accounts: BuiltAccounts,
 ): Map<string, RuntimeComponent> {
   const components = new Map<string, RuntimeComponent>();
   for (const component of project.architecture.components) {
@@ -223,7 +233,7 @@ function buildComponents(
     }
     const behavior = type.build<Visit>(component.config, {
       random: random(`component:${component.id}`),
-      accountState: accountStates.get(component.id),
+      accountState: accounts.stateOf.get(component.id),
     });
     components.set(component.id, {
       id: component.id,
@@ -232,6 +242,7 @@ function buildComponents(
       peakInProgress: 0,
       peakQueueDepth: 0,
       limitPeaks: (behavior.limits ?? []).map(() => 0),
+      account: accounts.accountOf.get(component.id),
     });
   }
   return components;

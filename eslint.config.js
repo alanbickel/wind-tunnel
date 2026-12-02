@@ -174,6 +174,8 @@ const STATE_CLASSES = [
   "LatencyHistogram",
   "Tally",
   "ComponentTally",
+  "AccountTally",
+  "LimitTally",
   "WorkflowTally",
   "CauseCounts",
 ];

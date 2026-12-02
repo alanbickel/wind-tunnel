@@ -23,6 +23,7 @@ export class CountingSemaphore<T> implements ConcurrencyLimit<T> {
   readonly limit: number;
   private readonly waiting: Queue<T> | undefined;
   private held = 0;
+  private turnedAway = 0;
 
   constructor(input: CountingSemaphoreInput) {
     if (!(input.limit >= 0))
@@ -44,6 +45,11 @@ export class CountingSemaphore<T> implements ConcurrencyLimit<T> {
     return this.waiting?.size ?? 0;
   }
 
+  /** Acquires that returned "rejected". */
+  get refused(): number {
+    return this.turnedAway;
+  }
+
   /**
    * Takes a slot for `waiter` if one is free. Otherwise queues or rejects it,
    * depending on `whenFull`. A queued waiter gets its slot from a later
@@ -54,7 +60,9 @@ export class CountingSemaphore<T> implements ConcurrencyLimit<T> {
       this.held++;
       return "admitted";
     }
-    return this.waiting?.offer(waiter) === true ? "queued" : "rejected";
+    if (this.waiting?.offer(waiter) === true) return "queued";
+    this.turnedAway++;
+    return "rejected";
   }
 
   /**

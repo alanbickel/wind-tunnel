@@ -11,6 +11,11 @@ import {
   limitIn,
 } from "../../domain/metrics/testing/snapshot-lookups";
 import type { Project, Step } from "../../domain/model/project";
+import {
+  everyAccountLimit,
+  everyAccountReason,
+  sum,
+} from "./testing/account-limit-reads";
 import { stepsOf } from "../../domain/model/step-tree";
 import type { RunGetter, TemplateRun } from "../templates/testing/use-run";
 import { createDetectors } from "../../application/run-analysis/findings/create-detectors";
@@ -210,6 +215,58 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
         expect(limit.peak, where).toBe(peak(metrics));
       }
       expect(counted.length).toBeGreaterThanOrEqual(snapshots.length * 2);
+    });
+
+    // Fails if an account's use of a limit stops covering its peak, or the
+    // peak goes over the limit, as it does for a component's.
+    it("never uses more of an account's limit than it allows", () => {
+      const accountLimits = everyAccountLimit(project, snapshots);
+      for (const { limit, where } of accountLimits) {
+        expect(limit.current, where).toBeGreaterThanOrEqual(0);
+        expect(limit.current, where).toBeLessThanOrEqual(limit.peak);
+        expect(limit.peak, where).toBeLessThanOrEqual(limit.limit);
+      }
+      expect(accountLimits.length).toBeGreaterThanOrEqual(snapshots.length * 2);
+    });
+
+    // Fails if an account's slots stop being exactly the work its members
+    // have in progress, or its peak is something its members couldn't have
+    // held: at least the busiest member's own peak, and at most all of their
+    // peaks added up, since their peaks needn't coincide.
+    it("matches an account's concurrency to its members' work in progress", () => {
+      const slots = everyAccountLimit(project, snapshots).filter(
+        ({ limit }) => limit.kind === "concurrency",
+      );
+      for (const { snapshot, members, limit, where } of slots) {
+        const work = members.map((id) => componentIn(snapshot, id));
+        expect(limit.current, where).toBe(sum(work.map((m) => m.inProgress)));
+        expect(limit.peak, where).toBeGreaterThanOrEqual(
+          Math.max(...work.map((m) => m.peakInProgress)),
+        );
+        expect(limit.peak, where).toBeLessThanOrEqual(
+          sum(work.map((m) => m.peakInProgress)),
+        );
+      }
+      expect(slots.length).toBeGreaterThanOrEqual(snapshots.length);
+    });
+
+    // Fails if a limit's refusals stop adding up to its members' rejections
+    // for the reason it declares: for each account and reason, the `refused`
+    // of every limit that declares the reason (the account's and its
+    // members' own) equals the members' rejections, where limits are the
+    // reason's only source (Lambda's throttling), and is at most that where
+    // the type gives the reason for something else too. A type with several
+    // reasons can't be checked this way, since the metrics don't split
+    // `rejected` by reason, and fails here until they do.
+    it("adds up each account's refusals per reason to its members' rejections", () => {
+      const rows = [...snapshots, totals].flatMap((snapshot) =>
+        everyAccountReason(project, snapshot),
+      );
+      for (const { refused, rejected, onlyLimits, where } of rows) {
+        if (onlyLimits) expect(refused, where).toBe(rejected);
+        else expect(refused, where).toBeLessThanOrEqual(rejected);
+      }
+      expect(rows.length).toBeGreaterThanOrEqual(snapshots.length);
     });
 
     // Fails if a rate limit stops counting admitted requests' costs as

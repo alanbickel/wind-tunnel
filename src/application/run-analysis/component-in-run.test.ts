@@ -18,6 +18,7 @@ const fullWaitLimit: LimitUse = {
   limit: 10,
   current: 0,
   peak: 10,
+  refused: 0,
 };
 
 /** A finding of `kind` at the component. */

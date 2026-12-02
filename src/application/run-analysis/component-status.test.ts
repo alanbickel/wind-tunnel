@@ -14,6 +14,7 @@ const waitLimit = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** A concurrency limit of 10 that refuses work when full. */
@@ -24,6 +25,7 @@ const refuseLimit = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 function statusesOf(...seconds: Parameters<typeof sampleSnapshot>[0][]) {

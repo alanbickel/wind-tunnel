@@ -53,6 +53,7 @@ describe("sqsDefinition", () => {
         whenFull: { kind: "wait", holds: undefined },
         limit: 2,
         inUse: 2,
+        refused: 0,
       },
     ]);
     queue.dispatchFinished?.({ request: "m1", succeeded: true, nowMs: 20 });

@@ -1,4 +1,5 @@
 import type {
+  AccountMetrics,
   ComponentMetrics,
   MetricsSnapshot,
   WorkflowMetrics,
@@ -52,6 +53,8 @@ export interface SampleSecond {
   readonly api?: Partial<ComponentMetrics>;
   readonly fn?: Partial<ComponentMetrics>;
   readonly table?: Partial<ComponentMetrics>;
+  /** The limits components share, by account ID; none unless given. */
+  readonly accounts?: Readonly<Record<string, AccountMetrics>>;
 }
 
 /**
@@ -67,6 +70,7 @@ export function sampleSnapshot(second: SampleSecond): MetricsSnapshot {
       fn: componentMetrics(second.fn),
       table: componentMetrics(second.table),
     },
+    accounts: second.accounts ?? {},
     workflows: { read: workflowMetrics(second.read) },
   };
 }

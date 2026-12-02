@@ -13,9 +13,11 @@ import {
 } from "../../application/run-analysis/counts";
 import {
   limitPeaks,
+  ownerName,
   type LimitPeak,
   type RateFlow,
 } from "../../application/run-analysis/limit-peaks";
+import type { RunSoFar } from "../../application/run-analysis/run-so-far";
 import {
   workflowSeconds,
   type WorkflowSecond,
@@ -77,7 +79,7 @@ export function formatReport(input: ReportInput): string {
     section("Components", componentTable(context, totals)),
     section("Limits", limitTable(limitPeaks(soFar), context)),
     section("Workflows per second", workflowTimeline(snapshots)),
-    section("Components per second", componentTimeline(context, snapshots)),
+    section("Components per second", componentTimeline(context, soFar)),
   ];
   return sections.join("\n\n") + "\n";
 }
@@ -285,13 +287,14 @@ const LIMIT_UNITS: Readonly<Record<LimitUse["kind"], string>> = {
   rate: "tokens drawn",
 };
 
-/** A limit at its peak, with its component's name. */
+/** A limit at its peak, with the name of what owns it. */
 interface LimitRow extends LimitPeak {
-  readonly componentName: string;
+  /** The component's name, or the type and account sharing the limit. */
+  readonly ownerName: string;
 }
 
 const LIMIT_COLUMNS: readonly Column<LimitRow>[] = [
-  { header: "component", cell: (r) => r.componentName },
+  { header: "component", cell: (r) => r.ownerName },
   { header: "limit", cell: (r) => r.name },
   { header: "peak", cell: (r) => count(Math.round(r.peak)) },
   { header: "of", cell: (r) => count(r.limit) },
@@ -314,7 +317,10 @@ function limitTable(
   if (peaks.length === 0) return "None.";
   const rows = peaks.map((peak) => ({
     ...peak,
-    componentName: nameOf(peak.componentId),
+    ownerName:
+      peak.owner.kind === "component"
+        ? nameOf(peak.owner.componentId)
+        : ownerName(peak),
   }));
   return notedTable({ columns: LIMIT_COLUMNS, rows, notes: LIMIT_NOTES });
 }
@@ -357,13 +363,14 @@ const TIME_COLUMN: Column<MetricsSnapshot> = {
  */
 function componentTimeline(
   { project, nameOf }: ReportContext,
-  snapshots: readonly MetricsSnapshot[],
+  soFar: RunSoFar,
 ): string {
+  const { snapshots } = soFar;
   const columns = project.architecture.components.flatMap(({ id }) =>
     componentColumns({ id, name: nameOf(id) }, snapshots),
   );
   return notedTable({
-    columns: [TIME_COLUMN, ...columns],
+    columns: [TIME_COLUMN, ...columns, ...accountColumns(soFar)],
     rows: snapshots,
     notes: [
       "Each column is a peak during the second: a component's use of each of its limits (slots held, or tokens drawn out of a full bucket; see Limits), or, for a component without limits, its busy work; then its queue. Gauges are values at the second's end.",
@@ -413,6 +420,24 @@ function limitColumns(
     header: `${componentName} ${name}`,
     cell: (s) => count(Math.round(limitFor(metricsFor(s, id), name).peak)),
   }));
+}
+
+/**
+ * A column per limit that components share with their account, after the
+ * components': its peak use in each second, headed with the account and
+ * the type that shares it.
+ */
+function accountColumns(soFar: RunSoFar): Column<MetricsSnapshot>[] {
+  return limitPeaks(soFar).flatMap((peak) => {
+    const { owner } = peak;
+    if (owner.kind !== "account") return [];
+    const peakIn = (s: MetricsSnapshot) =>
+      s.accounts[owner.accountId]?.limits.find(
+        (l) => l.type === owner.type && l.name === peak.name,
+      )?.peak ?? 0;
+    const header = `${ownerName(peak)} ${peak.name}`;
+    return [{ header, cell: (s) => count(Math.round(peakIn(s))) }];
+  });
 }
 
 function limitFor(metrics: ComponentMetrics, name: string): LimitUse {

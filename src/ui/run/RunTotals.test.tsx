@@ -3,7 +3,10 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { sampleSnapshot } from "../../application/testing/sample-snapshots";
-import type { LimitUse } from "../../domain/metrics/metrics-snapshot";
+import type {
+  AccountMetrics,
+  LimitUse,
+} from "../../domain/metrics/metrics-snapshot";
 import { RunTotals } from "./RunTotals";
 
 const { project } = sampleRecord;
@@ -15,6 +18,7 @@ const concurrency = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** A bucket of 5,000 refilling at 10,000 per second. */
@@ -76,6 +80,46 @@ describe("RunTotals", () => {
         "2,076 of 10,000 per s",
       ],
       ["Function concurrency", "10", "10", "100%", "Yes", "–"],
+    ]);
+  });
+
+  // Fails if the table leaves out the limits components share with their
+  // account (Lambda's rows vanish), or doesn't call the implicit account
+  // "the default account" and a group by its name.
+  it("shows an account's shared limits, labelled by account", () => {
+    const shared = (peak: number): AccountMetrics => ({
+      limits: [
+        { ...concurrency(peak), limit: 1_000, type: "lambda" },
+        { ...requestRate(peak, 9), type: "lambda" },
+      ],
+    });
+    const snapshots = [
+      sampleSnapshot({
+        second: 1,
+        accounts: {
+          // The value of the domain's `IMPLICIT_ACCOUNT_ID`, which ui/ may not import.
+          "implicit-account": shared(116),
+          prod: shared(8),
+        },
+      }),
+    ];
+    const grouped = {
+      ...project,
+      architecture: {
+        ...project.architecture,
+        accountGroups: [
+          { id: "prod", name: "Prod", componentIds: ["fn"], quotas: {} },
+        ],
+      },
+    };
+    render(
+      <RunTotals run={{ project: grouped, workloadId: "steady", snapshots }} />,
+    );
+    expect(limitRows().map(([label, peak]) => [label, peak])).toEqual([
+      ["the default account's lambda concurrency", "116"],
+      ["the default account's lambda requestRate, tokens drawn", "116"],
+      ["Prod's lambda concurrency", "8"],
+      ["Prod's lambda requestRate, tokens drawn", "8"],
     ]);
   });
 

@@ -115,7 +115,9 @@ Per **component**:
 | `asyncFailures` | `component-async-finished` events | Failed deliveries grouped by cause, as a workflow's `failures` are (`"db: too-many-connections"`); sums to `asyncFailed` ([ADR-0017](../adr/0017-count-failed-async-deliveries-by-cause.md)) |
 | `gauges` | tick | Type-specific values at the window's end (no AWS component has one today) |
 | `counters` | tick | Type-specific counts during the window, e.g. Lambda `coldStarts` |
-| `limits` | tick | Each of the component's limits with its use: at the window's end, and its peak during it (see [Limits](#limits-and-their-use)) |
+| `limits` | tick | Each of the component's own limits with its use: at the window's end, and its peak during it (see [Limits](#limits-and-their-use)). Not the limits it shares with its account's other components: those are in the snapshot's `accounts` |
+
+A snapshot also has `accounts`, keyed by account ID: the limits that components of a type share with the others in their account, each reported once there and not by each component ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decision 6.1; see [Account limits](#account-limits)).
 
 Per **workflow**: `started`, `succeeded`, `failed`, `failures` grouped by cause (`"db: too-many-connections"`), and `latency` of successful requests.
 
@@ -133,8 +135,8 @@ A number like "90 connections" means little until you know the limit is 90. Each
 | Component | Limit | Kind | When full |
 |---|---|---|---|
 | API Gateway | `requestRate` | rate | refuses: `throttled` |
-| Lambda | `concurrency` | concurrency | refuses: `throttled` |
-| Lambda | `requestRate` (10 × `concurrency` a second) | rate | refuses: `throttled` |
+| Lambda, per account | `concurrency` | concurrency | refuses: `throttled` |
+| Lambda, per account | `requestRate` (10 × `concurrency` a second) | rate | refuses: `throttled` |
 | RDS | `connections` | concurrency | refuses: `too-many-connections` |
 | RDS | `queryWorkers` | concurrency | makes work wait, holding `connections` |
 | Neptune | `queryThreads` | concurrency | makes work wait, holding nothing, until its line of 8,192 is full; then refuses: `throttled` |
@@ -166,12 +168,20 @@ this.limits = [
 
 The engine reads every limit after every call into the component, so peaks are exact even when a pool fills and drains between ticks. Each `LimitUse` in a snapshot has its `name` and `whenFull`, the same in every snapshot and the totals, so a snapshot says what each limit is without the component's definition. It also has a `limit`, its use at the window's end (`current`), and the most used at once during the window (`peak`). For every kind, `peak / limit` runs from 0 to 1. `limitExhausted` says whether the limit ran out, so a request arriving then waited or was rejected; the rule depends on the kind, below.
 
-- **Concurrency:** slots held. RDS `connections` at 90 of 90 means every connection was taken: the limit is exhausted at `peak >= limit`.
+- **Concurrency:** slots held. RDS `connections` at 90 of 90 means every connection was taken: the limit is exhausted at `peak >= limit`. A concurrency limit that refuses counts its refusals in `refused`, as a bucket does: the requests it turned away in the window, and the whole run's in the totals. A limit that makes work wait has `refused` 0, since a request it holds isn't refused by it; a full line that then refuses is the line's refusal, not this limit's. Every refused request is counted by exactly one limit: Lambda checks its concurrency before it touches the bucket, so a throttled invocation is a refusal of either, never both.
 - **Rate:** a token bucket. Tokens refill at `ratePerSec` up to `limit` (the burst), and each request takes its cost: one token, except DynamoDB's, which take their units, from half a unit up. Use is how far the bucket was drawn down: tokens missing from a full bucket. A request is throttled when it finds less than its cost left, so the bucket is exhausted in a window in which it refused one: `refused` counts them, and `limitExhausted` reads it, not the level. What's left at a refusal depends on what the request cost: a 40 KB strongly consistent DynamoDB read, at 10 units, is throttled with 9 left, while a default read, at half a unit, is still served with 0.7 ([#314](https://github.com/alanbickel/wind-tunnel/issues/314)). So a bucket can run out short of `peak / limit` = 1. Throttled requests show as `rejected`, and in the run's totals `refused` is the whole run's. Each rate limit also carries its flow: `takenPerSec` against `ratePerSec`.
 
 > **Key concept: a bucket's level and its flow.** Picture a water tank. The tap refills it at `ratePerSec`, and each request scoops some out. The *level* (use) says how much buffer is left; the *flow* (`takenPerSec` against `ratePerSec`) says whether it's filling or draining. You need both. At 9,900 requests per second against a 10,000 rate, the tank stays full and use reads 0%, but a 2% rise in traffic starts it draining. When it is draining, it empties in `tokensLeft / (takenPerSec − ratePerSec)` seconds, and runs out a little before that, once what's left is less than the next request costs. Whether a given request is throttled depends on the level when it arrives, which is why use is the level and the flow is context. See [API Gateway's throttle](../learning/aws-did-you-know.md#api-gateway-has-account-level-throttling) and [DynamoDB's burst capacity](../learning/aws-did-you-know.md#dynamodb-saves-up-unused-capacity-for-bursts).
 
 [`checkComponentContract`](../../src/domain/components/check-component-contract.ts) checks every limit: the same limits and declarations on every read, a held limit that refuses, concurrency use within its limit, a bucket holding between 0 and its burst, its `refused` a count that never goes down, and no more tokens taken than the burst plus the rate allow. It also checks each rejection's reason: it must be in the type's `rejectionReasons`, and when a limit declares it, that limit must be exhausted at the time: a concurrency limit full, or a bucket that refused a request in the same call ([ADR-0016](../adr/0016-component-types-list-every-rejection-reason.md)). The tests in [`describeRejectionReasons`](../../src/adapters/templates/testing/describe-rejection-reasons.ts) check the same in whole template runs, against each second's `LimitUse`, which is what the findings read. `limitPeaks` ([`application/run-analysis/`](../../src/application/run-analysis/limit-peaks.ts)) gives each limit's highest use so far, for the CLI report and the run panel.
+
+### Account limits
+
+Some limits belong to an AWS account, not to a component: all of an account's Lambda functions draw on one `concurrency` and one `requestRate`. A component type that declares them (`accountLimits`) has one set of limit views per account, built once at the start of a run, and its members report none of them. The snapshot's `accounts` holds them, keyed by account ID (`IMPLICIT_ACCOUNT_ID` for components in no account group, a group's ID for its members). Each entry's `limits` are `LimitUse`s tagged with the component `type` that shares them (`{ type: "lambda", ...use }`), so one account can hold limits of several types.
+
+They are tallied as component limits are (`LimitTally`), and read the same way: `limit`, `current`, `peak`, and `refused` for a limit that refuses. Peaks are exact too: after every call into a component, the engine raises the peaks of its account's limits as well as its own, so an account's peak is exact even when its functions' peaks don't coincide. It is at least the busiest function's own `peakInProgress` and at most the sum of theirs.
+
+The members' rejections and the limits' refusals reconcile per reason. For each account and each rejection reason, the `refused` of every limit that declares the reason, the account's and the members' own, adds up to the members' `rejected` with that reason: equal where limits are the reason's only source (Lambda's `throttled`), and at most that where the type gives the reason for something else too. `limitPeaks` lists an account's limits after the components', labelled "the default account" for the implicit account and by the group's name otherwise. Findings read component limits only, until they name an account's ([#365](https://github.com/alanbickel/wind-tunnel/issues/365) part 3).
 
 ## Type-specific gauges and counters
 

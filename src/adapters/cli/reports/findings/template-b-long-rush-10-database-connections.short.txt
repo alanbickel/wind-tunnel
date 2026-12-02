@@ -1,6 +1,6 @@
 Verdict: all 273,539 answered requests succeeded
 No headroom: orders-db connections ran out and refused 445 attempts
-Closest to failing: fn-api concurrency peaked at 104 of 1,000 (10.4%)
+Closest to failing: API Gateway requestRate peaked at 6 of 5,000 tokens drawn (0.1%)
 
 1. work queued in orders-queue finished past the 29 s API Gateway waits for fn-api
    - the p99 of deliveries was over 29 s in 44 seconds

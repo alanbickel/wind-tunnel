@@ -13,6 +13,8 @@ export interface ConcurrencyLimit<T> {
   readonly inUse: number;
   /** Waiters queued for a slot. */
   readonly queued: number;
+  /** Acquires turned away, because every slot was taken and no line had room. Never decreases. */
+  readonly refused: number;
   /** Takes a slot for `waiter`, or queues or rejects it. */
   acquire(waiter: T): AcquireResult;
   /**

@@ -1,5 +1,6 @@
 import type {
   ComponentBehavior,
+  LimitGauge,
   RequestSettings,
 } from "../components/component-behavior";
 import type { ErrorKind, RejectionReasons } from "../components/error-kind";
@@ -27,6 +28,24 @@ export interface RuntimeComponent {
    * Highest use since the last tick of each of `behavior.limits`, by index:
    * slots held, or tokens drawn out of a full bucket.
    */
+  readonly limitPeaks: number[];
+  /**
+   * The account whose limits it shares, if its type declares any. The
+   * account's peaks are raised after a call into any member.
+   */
+  readonly account: RuntimeAccount | undefined;
+}
+
+/**
+ * One account's shared limits for one type, in a run: the views of the
+ * limits its members share (ADR-0027 decision 6.1), and their peaks.
+ */
+export interface RuntimeAccount {
+  readonly accountId: string;
+  /** The type whose components share the limits. */
+  readonly type: string;
+  readonly limits: readonly LimitGauge[];
+  /** As `RuntimeComponent.limitPeaks`, for `limits`. */
   readonly limitPeaks: number[];
 }
 

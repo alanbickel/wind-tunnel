@@ -5,7 +5,7 @@ import {
   said,
   type SaidStatement,
 } from "../../testing/sample-findings";
-import type { LimitPeak } from "../limit-peaks";
+import type { ComponentLimitPeak } from "../limit-peaks";
 import type { WorkflowTotals } from "../run-totals";
 import { say } from "./message";
 import type { RefusingLimits } from "./no-headroom";
@@ -20,11 +20,11 @@ function requests(
 }
 
 /** A limit of 10 of fn's at `peak`, which refuses when full. */
-function peakOf(peak: number): LimitPeak {
+function peakOf(peak: number): ComponentLimitPeak {
   return {
     id: "fn concurrency",
-    componentId: "fn",
-    componentLabel: "Function",
+    owner: { kind: "component", componentId: "fn" },
+    ownerLabel: "Function",
     name: "concurrency",
     kind: "concurrency",
     whenFull: { kind: "refuse", reason: "throttled" },
@@ -37,11 +37,11 @@ function peakOf(peak: number): LimitPeak {
 }
 
 /** api's bucket of 100 tokens, 90 of them drawn at its peak. */
-const requestRate: LimitPeak = {
+const requestRate: ComponentLimitPeak = {
   ...peakOf(90),
   id: "api requestRate",
-  componentId: "api",
-  componentLabel: "API",
+  owner: { kind: "component", componentId: "api" },
+  ownerLabel: "API",
   name: "requestRate",
   kind: "rate",
   limit: 100,

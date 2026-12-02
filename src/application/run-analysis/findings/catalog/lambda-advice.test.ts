@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../../../../domain/components/aws";
 import type { LambdaConfig } from "../../../../domain/components/aws/lambda";
 import { simulateWithMetrics } from "../../../../domain/metrics/metrics-collector";
-import { componentIn } from "../../../../domain/metrics/testing/snapshot-lookups";
+import {
+  accountLimitIn,
+  componentIn,
+} from "../../../../domain/metrics/testing/snapshot-lookups";
 import type { Project } from "../../../../domain/model/project";
 import { sampleRecord } from "../../../testing/sample-record";
 import { createDetectors } from "../create-detectors";
@@ -66,33 +69,49 @@ function flatten(nodes: readonly FindingNode[]): FindingNode["finding"][] {
 }
 
 describe("Lambda's request rate in a run's findings", () => {
-  // Fails if Lambda stops limiting its request rate (nothing fails), if the
-  // findings name concurrency for a refusal the rate made, or if
-  // lambda-advice.ts loses requestRate's fix or its Learn more.
-  it("names requestRate, with a fix, while concurrency has room", () => {
-    const run = runOf();
+  // Fails if Lambda stops limiting its request rate (nothing fails), or the
+  // account's bucket stops counting the refusals while its concurrency has
+  // room, so the run can't say which limit refused.
+  it("refuses at the account's request rate while its concurrency has room", () => {
+    const { snapshots } = runOf();
     const peakSlots = Math.max(
-      ...run.snapshots.map(
+      ...snapshots.map(
         (s) =>
-          componentIn(s, "fn").limits.find((l) => l.name === "concurrency")
-            ?.peak ?? 0,
+          accountLimitIn(s, { accountId: "account", name: "concurrency" }).peak,
       ),
     );
     expect(peakSlots).toBeLessThan(10);
+    const rejected = snapshots.reduce(
+      (sum, s) => sum + componentIn(s, "fn").rejected,
+      0,
+    );
+    const refused = (name: string) =>
+      snapshots.reduce(
+        (sum, s) =>
+          sum + accountLimitIn(s, { accountId: "account", name }).refused,
+        0,
+      );
+    expect(rejected).toBeGreaterThan(0);
+    expect(refused("requestRate")).toBe(rejected);
+    expect(refused("concurrency")).toBe(0);
+  });
 
-    const atFn = flatten(findRun(run, createDetectors()).findings).filter(
+  // Findings read component limits only until they name an account's
+  // (#365 part 3), so a throttle at fn has no limit to cite here.
+  // Fails if a finding at fn names a limit, which a component no longer has.
+  it("cites no limit for a throttle by the account, until findings name accounts", () => {
+    const atFn = flatten(findRun(runOf(), createDetectors()).findings).filter(
       (f) => f.key.componentId === "fn",
     );
     expect(atFn.length).toBeGreaterThan(0);
     for (const finding of atFn) {
-      expect(finding.limitNames).toEqual(["requestRate"]);
+      expect(finding.limitNames).toEqual([]);
     }
-    const failed = atFn.find((f) => f.key.kind === "failed-requests");
-    expect(failed?.fixes.map((f) => f.fidelityIds)).toEqual([
-      ["LMB-1", "LMB-10"],
-    ]);
-    expect(failed?.learnMore).toBe(
-      "fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
-    );
   });
+
+  // #365 part 3 restores what this test checked: the findings name
+  // requestRate, with its fix and Learn more
+  // ("fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
+  // fidelity LMB-1 and LMB-10), not concurrency.
+  it.todo("names requestRate, with a fix, while concurrency has room");
 });

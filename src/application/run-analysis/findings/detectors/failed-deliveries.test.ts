@@ -41,6 +41,7 @@ const consumers = (current: number): LimitUse => ({
   limit: 4,
   current,
   peak: 4,
+  refused: 0,
 });
 
 /**

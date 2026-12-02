@@ -1,7 +1,7 @@
 import {
   TIMEOUT_REASON,
-  type ComponentSample,
   type EdgeAttemptFailedEvent,
+  type MetricsTickEvent,
   type SimulationEvent,
   type SimulationInput,
 } from "../engine/simulation-events";
@@ -12,6 +12,8 @@ import type { MetricsSnapshot } from "./metrics-snapshot";
 import { Tally } from "./tally";
 
 export type {
+  AccountLimitUse,
+  AccountMetrics,
   ComponentMetrics,
   ConcurrencyLimitUse,
   LimitUse,
@@ -84,8 +86,8 @@ export class MetricsCollector {
     "component-async-finished": (event) => {
       this.window.component(event.componentId).finishAsync(event);
     },
-    "metrics-tick": ({ timeMs, components }) => {
-      this.tick(timeMs, components);
+    "metrics-tick": (event) => {
+      this.tick(event);
     },
     "component-queued": ignore,
     "component-started": ignore,
@@ -102,12 +104,19 @@ export class MetricsCollector {
     this.window.component(failure.componentId).timeouts++;
   }
 
-  private tick(timeMs: number, samples: readonly ComponentSample[]): void {
+  private tick({ timeMs, components, accounts }: MetricsTickEvent): void {
     const windowMs = timeMs - this.windowStartMs;
-    for (const sample of samples) {
+    for (const sample of components) {
       this.window.component(sample.componentId).sample({
         sample,
         soFar: this.total.component(sample.componentId),
+        windowMs,
+      });
+    }
+    for (const sample of accounts) {
+      this.window.account(sample).sample({
+        sample,
+        soFar: this.total.account(sample),
         windowMs,
       });
     }

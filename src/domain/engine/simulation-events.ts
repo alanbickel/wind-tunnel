@@ -35,6 +35,17 @@ export interface ComponentSample {
   readonly limits: readonly LimitSample[];
 }
 
+/**
+ * One account's limits for one type at a tick: the ones its members share,
+ * reported once here and not by each member (ADR-0027 decision 6.1).
+ */
+export interface AccountSample {
+  readonly accountId: string;
+  /** The type whose components share the limits. */
+  readonly type: string;
+  readonly limits: readonly LimitSample[];
+}
+
 /** One of a component's limits at a tick. */
 export type LimitSample = ConcurrencyLimitSample | RateLimitSample;
 
@@ -167,6 +178,8 @@ export interface MetricsTickEvent {
   readonly kind: "metrics-tick";
   readonly timeMs: number;
   readonly components: readonly ComponentSample[];
+  /** Every account's shared limits, in the order the engine built them. */
+  readonly accounts: readonly AccountSample[];
 }
 
 /** The random stream for a name such as `"arrivals"`. */

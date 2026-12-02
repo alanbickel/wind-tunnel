@@ -130,6 +130,12 @@ export interface ConcurrencyLimitGauge {
   readonly limit: number;
   /** Slots held now. */
   readonly inUse: number;
+  /**
+   * Requests this limit refused since the run began, when `whenFull` refuses;
+   * always 0 when it makes requests wait. Never decreases. A request is
+   * counted by exactly one limit (ADR-0014).
+   */
+  readonly refused: number;
 }
 
 /**

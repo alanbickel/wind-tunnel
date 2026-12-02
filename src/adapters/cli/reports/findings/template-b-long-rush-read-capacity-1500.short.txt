@@ -1,36 +1,43 @@
-Verdict: 3,952 of 273,539 answered requests failed
+Verdict: 3,943 of 273,541 answered requests failed
 
-1. 2,166 requests failed with orders-read: throttled
-   - that's 0.7% of the 273,539 answered
-   - the most in one second was 68, ending at 131 s
+1. 2,141 requests failed with orders-read: throttled
+   - that's 0.7% of the 273,541 answered
+   - the most in one second was 70, ending at 111 s
    - orders-read's readUnits bucket ran out
    - the last failure was at 144 s, with none in the 56 s after it
-   - after the last failure, orders-read's readUnits peaked at 7,436 of 7,500 tokens drawn
+   - after the last failure, orders-read's readUnits peaked at 7,418 of 7,500 tokens drawn
    1.1. orders-read's readUnits bucket drained from 18 s and ran out by 96 s
         - requests took 1,595 tokens a second on average, against a refill of 1,500
         - its burst of 7,500 tokens lasted at most 78 s
         - at that flow, a full bucket empties in about 78.9 s
 
-2. 1,786 requests failed with fn-api: throttled
-   - that's 0.6% of the 273,539 answered
-   - the most in one second was 190, ending at 116 s
-   - fn-api held all 1,000 of its concurrency
+2. 1,802 requests failed with fn-api: throttled
+   - that's 0.6% of the 273,541 answered
+   - the most in one second was 176, ending at 116 s
+   - fn-api's concurrency and requestRate never ran out while it refused with throttled
    - every attempt fn-api refused failed a request
-   - the last failure was at 139 s, with none in the 61 s after it
-   - after the last failure, fn-api's concurrency peaked at 1,000 of 1,000
+   - the last failure was at 140 s, with none in the 60 s after it
 
 3. work queued in orders-queue finished past the 29 s API Gateway waits for fn-api
-   - the p99 of deliveries was over 29 s in 18 seconds
-   - in 8 of those seconds, the p99 may have been under 29 s
+   - the p99 of deliveries was over 29 s in 38 seconds
+   - in 5 of those seconds, the p99 may have been under 29 s
    - users were answered quickly, because a request ends once its work is queued
    - API Gateway stops waiting for fn-api after 29 s
    3.1. messages waited for orders-queue's consumerConcurrency from 17 s to 183 s
         - all 15 of orders-queue's consumerConcurrency were busy from 15 s to 183 s
-        - the backlog peaked at 9,835 messages at 142 s
-        - deliveries landed up to 31.6 s after their requests
+        - the backlog peaked at 9,872 messages at 142 s
+        - deliveries landed up to 75.3 s after their requests
 
-4. orders-read refused 50,394 attempts, and only 2,166 requests failed with them
+4. orders-read refused 49,844 attempts, and only 2,141 requests failed with them
    - orders-read refused attempts in 49 seconds
    - the difference isn't how many requests the retries saved, since attempts aren't requests
    - orders-read refuses only with throttled
    - Get order's p99 was 4.9 s in the median second while orders-read refused attempts
+
+5. fn-writer refused 257 deliveries from orders-queue with throttled
+   - that's 257 of orders-queue's 54,359 delivery attempts (0.4%)
+   - a failed delivery waits in orders-queue's backlog again
+   - fn-writer's concurrency and requestRate never ran out while it refused with throttled
+   - every attempt fn-writer refused failed a delivery
+   - the last failed at 140 s, with none in the 60 s after it
+   - orders-queue had no messages waiting at the end

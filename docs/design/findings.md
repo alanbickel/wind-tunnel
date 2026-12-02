@@ -112,7 +112,7 @@ orders-queue's consumers were all busy in the first second, while fn-writer cold
 
 Not a shipped workload. It's here because it's the case the issue names: a failure whose cause starts long before it. To reproduce, set `orders-read`'s `readUnitsPerSec` to 1500 in `template-b.json`, and *Get order*'s read to strongly consistent, so each read takes one unit (don't commit either), and run the long rush. Under the lunch rush the same change fails nothing.
 
-> **Failing.** 3,952 of 273,539 answered requests failed (1.4%); 7 were still in progress when the run ended.
+> **Failing.** 3,943 of 273,541 answered requests failed (1.4%); 5 were still in progress when the run ended.
 
 1. **What, where, when.** orders-read throttled reads, and *Get order* requests failed with `orders-read: throttled` once their retries ran out. The edge into orders-read retries as the AWS SDK does ([ADR-0025](../adr/0025-give-each-failure-an-error-kind-and-retry-by-it.md)): 4 attempts, waiting from 1,000 ms after a throttle. So the first failure comes seconds after the bucket ran out, and the finding's cause window starts when the bucket ran out. [totals: Failures] [snapshots: `readUnits` exhausted in every failing second, and from a few seconds before the first]
 2. **Why: the cause started long before.** orders-read's read bucket was last full at 18 s. From then, reads took more tokens than the bucket refilled, so its 7,500 tokens of burst ran down until it ran out. The note beneath the failure gives the rates, and ADR-0014's formula for how long the burst lasts: burst ÷ (flow − refill). [snapshots: `readUnits.current`, `takenPerSec`, `ratePerSec`] [config: 1,500 × `burstSec` 5 = 7,500]
@@ -123,7 +123,7 @@ Not a shipped workload. It's here because it's the case the issue names: a failu
 7. **What would change this in AWS.** Probably everything: the reads' consistency (eventually consistent reads, AWS's default, take half a unit, so 1,500 units serve 3,000 reads a second), [DDB-2](fidelity/dynamodb/dynamodb-fidelity.md#ddb-2-the-burst-bucket-starts-full-and-is-reliable) (AWS keeps up to 300 s of burst, not the template's 5 s), and the SDK's retry quota, which stops retrying once failures are widespread, so fewer reads would wait and more would fail at once ([ENG-2](fidelity/engine-and-edges.md#eng-2-retries-follow-the-edges-policy-not-the-aws-sdks)). The variant teaches the shape of a finding, not a fact about DynamoDB.
 8. **Learn more:** [DynamoDB saves up unused capacity for bursts](../learning/aws-did-you-know.md#dynamodb-saves-up-unused-capacity-for-bursts).
 
-The variant's queue is unchanged, so it also gets §1.5's warning about late writes, below the failures.
+The variant's queue is unchanged, so it also gets §1.5's warning about late writes, below the failures. Since [#379](https://github.com/alanbickel/wind-tunnel/issues/379), fn-api and fn-writer share one account's concurrency and request rate, so fn-writer is throttled too while fn-api's reads fill the pool: a fifth finding, which says each function's own limits never ran out until [#365](https://github.com/alanbickel/wind-tunnel/issues/365) reports the account's.
 
 ### 1.8 Variant: Template B, lunch rush, database connections cut to 10: healthy, with failed deliveries
 

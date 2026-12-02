@@ -57,7 +57,7 @@ export class IntervalTickSampler implements TickSampler {
       component.peakQueueDepth,
       behavior.queueDepth,
     );
-    trackLimitPeaks({ owner: componentLimits(component), nowMs });
+    trackLimitPeaks({ owner: component, nowMs });
     if (component.account === undefined) return;
     trackLimitPeaks({ owner: component.account, nowMs });
   }
@@ -86,7 +86,6 @@ function sampleAndResetPeaks({
   nowMs,
 }: ComponentReadInput): ComponentSample {
   const { behavior } = component;
-  const owner = componentLimits(component);
   const sample: ComponentSample = {
     componentId: component.id,
     inProgress: behavior.inProgress,
@@ -95,11 +94,11 @@ function sampleAndResetPeaks({
     peakQueueDepth: component.peakQueueDepth,
     gauges: { ...behavior.gauges },
     counters: { ...behavior.counters },
-    limits: sampleLimits({ owner, nowMs }),
+    limits: sampleLimits({ owner: component, nowMs }),
   };
   component.peakInProgress = behavior.inProgress;
   component.peakQueueDepth = behavior.queueDepth;
-  resetLimitPeaks({ owner, nowMs });
+  resetLimitPeaks({ owner: component, nowMs });
   return sample;
 }
 
@@ -127,14 +126,6 @@ interface LimitOwner {
 interface LimitReadInput<Owner extends LimitOwner = LimitOwner> {
   readonly owner: Owner;
   readonly nowMs: number;
-}
-
-/** A component's own limits, with its peaks. */
-function componentLimits(component: RuntimeComponent): LimitOwner {
-  return {
-    limits: component.behavior.limits ?? [],
-    limitPeaks: component.limitPeaks,
-  };
 }
 
 /** Raises each limit's peak to its use now. */

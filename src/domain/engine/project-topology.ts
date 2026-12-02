@@ -241,6 +241,7 @@ function buildComponents(
       rejectionReasons: type.rejectionReasons,
       peakInProgress: 0,
       peakQueueDepth: 0,
+      limits: behavior.limits ?? [],
       limitPeaks: (behavior.limits ?? []).map(() => 0),
       account: accounts.accountOf.get(component.id),
     });

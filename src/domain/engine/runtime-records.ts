@@ -24,8 +24,10 @@ export interface RuntimeComponent {
   /** Highest values since the last tick. */
   peakInProgress: number;
   peakQueueDepth: number;
+  /** `behavior.limits`, or none, kept here so peaks read it as an account's does. */
+  readonly limits: readonly LimitGauge[];
   /**
-   * Highest use since the last tick of each of `behavior.limits`, by index:
+   * Highest use since the last tick of each of `limits`, by index:
    * slots held, or tokens drawn out of a full bucket.
    */
   readonly limitPeaks: number[];

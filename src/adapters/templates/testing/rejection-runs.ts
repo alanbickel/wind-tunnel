@@ -8,7 +8,10 @@ import {
 } from "../../../domain/metrics/metrics-collector";
 import type { LimitUse } from "../../../domain/metrics/metrics-snapshot";
 import { componentIn } from "../../../domain/metrics/testing/snapshot-lookups";
-import type { Project } from "../../../domain/model/project";
+import {
+  IMPLICIT_ACCOUNT_ID,
+  type Project,
+} from "../../../domain/model/project";
 import { mapSteps } from "../../../domain/model/step-tree";
 
 const registry = createAwsComponentRegistry();
@@ -45,42 +48,64 @@ export function runRecordingRejections({
 /**
  * The rejections that their component's limit declarations don't explain,
  * one line per component, reason, and second. A rejection is explained when
- * one of its component's limits declares that it refuses with the
- * rejection's reason and is exhausted (`limitExhausted`) in the second the
- * rejection happened. The failed-requests finding relies on this to name
- * the limit behind a failure (ADR-0015).
+ * one of its component's limits, or a limit its account shares for the
+ * component's type, declares that it refuses with the rejection's reason and
+ * is exhausted (`limitExhausted`) in the second the rejection happened. The
+ * failed-requests finding relies on this to name the limit behind a failure
+ * (ADR-0015).
  *
  * This is stricter than the contract, which also accepts a listed reason
  * that no limit declares (ADR-0016). Every reason the AWS types list comes
  * from a limit, so here every rejection must.
  */
-export function unexplainedRejections(run: RunWithRejections): string[] {
+export function unexplainedRejections(
+  run: RunWithRejections,
+  project: Project,
+): string[] {
+  const input = { snapshots: run.snapshots, project };
   const lines = run.rejections
-    .filter((r) => !explained(r, run.snapshots))
-    .map((r) => rejectionLine(r, run.snapshots));
+    .filter((r) => !explained(r, input))
+    .map((r) => rejectionLine(r, input));
   return [...new Set(lines)];
+}
+
+/** What a rejection's limits are read from. */
+interface LimitSources {
+  readonly snapshots: readonly MetricsSnapshot[];
+  readonly project: Project;
 }
 
 function explained(
   rejection: ComponentRejectedEvent,
-  snapshots: readonly MetricsSnapshot[],
+  sources: LimitSources,
 ): boolean {
-  return limitsAt(rejection, snapshots).some(
+  return limitsAt(rejection, sources).some(
     (limit) => refusesWith(limit, rejection.reason) && limitExhausted(limit),
   );
 }
 
-/** The component's limits in the second the rejection happened. */
+/**
+ * The component's own limits, and the account's limits of its type, in the
+ * second the rejection happened.
+ */
 function limitsAt(
   { componentId, timeMs }: ComponentRejectedEvent,
-  snapshots: readonly MetricsSnapshot[],
+  { snapshots, project }: LimitSources,
 ): readonly LimitUse[] {
   // Windows are [startMs, endMs), except that the last includes its end.
   const second = snapshots.findLast((s) => s.startMs <= timeMs);
   if (second === undefined) {
     throw new Error(`No snapshot covers ${String(timeMs)} ms`);
   }
-  return componentIn(second, componentId).limits;
+  const { architecture } = project;
+  const type = architecture.components.find((c) => c.id === componentId)?.type;
+  const accountId =
+    architecture.accountGroups.find((g) => g.componentIds.includes(componentId))
+      ?.id ?? IMPLICIT_ACCOUNT_ID;
+  const accountLimits = (second.accounts[accountId]?.limits ?? []).filter(
+    (l) => l.type === type,
+  );
+  return [...componentIn(second, componentId).limits, ...accountLimits];
 }
 
 function refusesWith(limit: LimitUse, reason: string): boolean {
@@ -89,10 +114,10 @@ function refusesWith(limit: LimitUse, reason: string): boolean {
 
 function rejectionLine(
   rejection: ComponentRejectedEvent,
-  snapshots: readonly MetricsSnapshot[],
+  sources: LimitSources,
 ): string {
   const { componentId, reason, timeMs } = rejection;
-  const limits = limitsAt(rejection, snapshots)
+  const limits = limitsAt(rejection, sources)
     .map((l) => `${l.name} ${String(l.peak)}/${String(l.limit)}`)
     .join(", ");
   return `${componentId}: ${reason} in the second from ${String(Math.floor(timeMs / 1000))} s; limits at peak: ${limits || "none"}`;

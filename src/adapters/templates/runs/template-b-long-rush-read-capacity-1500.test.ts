@@ -30,6 +30,5 @@ describe("Template B, long rush, read capacity 1,500", () => {
       "fn-api: throttled",
       "fn-writer: throttled",
     ],
-    sharedPoolRejecters: ["fn-api", "fn-writer"],
   });
 });

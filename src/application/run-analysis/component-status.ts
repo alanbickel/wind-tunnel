@@ -28,7 +28,9 @@ export function componentsThatWaited(run: RunSoFar): ReadonlySet<string> {
   return new Set(
     limitPeaks(run)
       .filter((peak) => peak.whenFull.kind === "wait" && peak.exhausted)
-      .map((peak) => peak.componentId),
+      .flatMap(({ owner }) =>
+        owner.kind === "component" ? [owner.componentId] : [],
+      ),
   );
 }
 

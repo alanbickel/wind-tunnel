@@ -1,5 +1,5 @@
 import type { MetricsSnapshot } from "../../../domain/metrics/metrics-snapshot";
-import { limitPeaks, type LimitPeak } from "../limit-peaks";
+import { componentLimitPeaks, type ComponentLimitPeak } from "../limit-peaks";
 import type { RunSoFar } from "../run-so-far";
 import type { TimeWindow } from "./finding";
 import { limitUseIn, type LimitRef } from "./limit-ref";
@@ -11,7 +11,7 @@ import { spanOf } from "./time-window";
  * that make work wait aren't headroom: waiting is what they're for.
  */
 export interface Headroom {
-  readonly limit: LimitPeak;
+  readonly limit: ComponentLimitPeak;
   /** Set when the peak came only while cold starts were warming up. */
   readonly warmUp: WarmUp | undefined;
 }
@@ -45,10 +45,10 @@ export function headroom(
   run: RunSoFar,
   refused: readonly LimitRef[] = [],
 ): Headroom | undefined {
-  const peaks = limitPeaks(run).filter(
+  const peaks = componentLimitPeaks(run).filter(
     (p) =>
       !refused.some(
-        (r) => r.componentId === p.componentId && r.name === p.name,
+        (r) => r.componentId === p.owner.componentId && r.name === p.name,
       ),
   );
   const limit = closestToRefusing(peaks);
@@ -57,10 +57,12 @@ export function headroom(
 }
 
 /** The highest share among the limits that refuse; the first of a tie. */
-function closestToRefusing(peaks: readonly LimitPeak[]): LimitPeak | undefined {
+function closestToRefusing(
+  peaks: readonly ComponentLimitPeak[],
+): ComponentLimitPeak | undefined {
   return peaks
     .filter((p) => p.whenFull.kind === "refuse" && p.peakShare !== undefined)
-    .reduce<LimitPeak | undefined>(
+    .reduce<ComponentLimitPeak | undefined>(
       (best, p) => ((p.peakShare ?? 0) > (best?.peakShare ?? -1) ? p : best),
       undefined,
     );
@@ -75,8 +77,11 @@ interface WarmUpTally {
   peakWhileWarm: boolean;
 }
 
-function warmUpOf(run: RunSoFar, limit: LimitPeak): WarmUp | undefined {
-  const warmers = warmersOf(run, limit.componentId);
+function warmUpOf(
+  run: RunSoFar,
+  limit: ComponentLimitPeak,
+): WarmUp | undefined {
+  const warmers = warmersOf(run, limit.owner.componentId);
   const tally: WarmUpTally = {
     peakSeconds: [],
     coldStarts: new Map(),
@@ -111,13 +116,14 @@ function warmersOf(run: RunSoFar, componentId: string): string[] {
 interface WarmUpSecond {
   readonly snapshot: MetricsSnapshot;
   readonly index: number;
-  readonly limit: LimitPeak;
+  readonly limit: ComponentLimitPeak;
   readonly warmers: readonly string[];
 }
 
 function addSecond(tally: WarmUpTally, second: WarmUpSecond): void {
   const { snapshot, index, limit, warmers } = second;
-  const peak = limitUseIn(snapshot, limit)?.peak ?? 0;
+  const ref = { componentId: limit.owner.componentId, name: limit.name };
+  const peak = limitUseIn(snapshot, ref)?.peak ?? 0;
   const cold = coldStartsIn(snapshot, warmers);
   if (cold.length === 0) {
     tally.warmPeak = Math.max(tally.warmPeak ?? 0, peak);

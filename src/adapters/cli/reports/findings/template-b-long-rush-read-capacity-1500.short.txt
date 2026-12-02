@@ -14,7 +14,7 @@ Verdict: 3,943 of 273,541 answered requests failed
 2. 1,802 requests failed with fn-api: throttled
    - that's 0.6% of the 273,541 answered
    - the most in one second was 176, ending at 116 s
-   - fn-api's concurrency and requestRate never ran out while it refused with throttled
+   - no limit of fn-api refuses with throttled
    - every attempt fn-api refused failed a request
    - the last failure was at 140 s, with none in the 60 s after it
 
@@ -37,7 +37,7 @@ Verdict: 3,943 of 273,541 answered requests failed
 5. fn-writer refused 257 deliveries from orders-queue with throttled
    - that's 257 of orders-queue's 54,359 delivery attempts (0.4%)
    - a failed delivery waits in orders-queue's backlog again
-   - fn-writer's concurrency and requestRate never ran out while it refused with throttled
+   - no limit of fn-writer refuses with throttled
    - every attempt fn-writer refused failed a delivery
    - the last failed at 140 s, with none in the 60 s after it
    - orders-queue had no messages waiting at the end

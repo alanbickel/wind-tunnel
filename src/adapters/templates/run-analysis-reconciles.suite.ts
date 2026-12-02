@@ -90,19 +90,51 @@ export function describeRunAnalysisReconciles(getRun: RunGetter): void {
       expect(workflowSeconds(snapshots).at(-1)?.inProgress).toBe(atApi);
     });
 
-    // Fails if `limitPeaks` drops a limit or takes a peak other than the
-    // highest, which the collector's totals keep separately.
+    // Fails if `limitPeaks` drops a limit, a component's or an account's,
+    // or takes a peak other than the highest, which the collector's totals
+    // keep separately.
     it("matches each limit's peak to the collector's totals", () => {
-      const expected = Object.entries(totals.components).flatMap(([id, c]) =>
-        c.limits.map((limit) => [
-          `${id} ${limit.name}`,
-          limit.limit,
-          limit.peak,
-        ]),
+      const ofComponents = Object.entries(totals.components).flatMap(
+        ([id, c]) =>
+          c.limits.map((limit) => [
+            `${id} ${limit.name}`,
+            limit.limit,
+            limit.peak,
+          ]),
+      );
+      const ofAccounts = Object.entries(totals.accounts).flatMap(
+        ([id, account]) =>
+          account.limits.map((limit) => [
+            `${id} ${limit.type} ${limit.name}`,
+            limit.limit,
+            limit.peak,
+          ]),
       );
       const rows = limitPeaks(finished).map((r) => [r.id, r.limit, r.peak]);
-      expect(rows).toEqual(expected);
-      expect(rows.length).toBeGreaterThanOrEqual(3);
+      expect(rows).toEqual([...ofComponents, ...ofAccounts]);
+      expect(ofComponents.length).toBeGreaterThanOrEqual(3);
+      expect(ofAccounts.length).toBeGreaterThanOrEqual(2);
+    });
+
+    // Fails if the totals' account limits come from anything but the
+    // windows: an account's refusals in the totals are the sum of its
+    // snapshots'.
+    it("adds up each account limit's refusals over the snapshots", () => {
+      for (const [id, account] of Object.entries(totals.accounts)) {
+        for (const limit of account.limits) {
+          const inWindows = snapshots.reduce(
+            (sum, s) =>
+              sum +
+              (s.accounts[id]?.limits.find(
+                (l) => l.type === limit.type && l.name === limit.name,
+              )?.refused ?? 0),
+            0,
+          );
+          expect(limit.refused, `${id} ${limit.type} ${limit.name}`).toBe(
+            inWindows,
+          );
+        }
+      }
     });
   });
 }

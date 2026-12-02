@@ -3,15 +3,10 @@ import type {
   ComponentSample,
   ComponentFinishedEvent,
 } from "../engine/simulation-events";
-import type { LimitSample, RateLimitSample } from "../engine/simulation-events";
-import { handleKind, type KindHandlers } from "../shared/kind-handlers";
 import { CauseCounts } from "./cause-counts";
 import { LatencyHistogram } from "./latency-histogram";
-import type {
-  ComponentMetrics,
-  LimitUse,
-  RateLimitUse,
-} from "./metrics-snapshot";
+import { LimitTally } from "./limit-tally";
+import type { ComponentMetrics } from "./metrics-snapshot";
 
 /** A tick's sample for this component, and what's needed to read it. */
 export interface ComponentTallySampleInput {
@@ -19,21 +14,6 @@ export interface ComponentTallySampleInput {
   /** The run's totals before this window, for the running totals' increase. */
   readonly soFar: ComponentTally;
   /** The window's length. */
-  readonly windowMs: number;
-}
-
-/** A rate limit's running totals since the start; 0 for a concurrency limit. */
-interface RateTotals {
-  readonly taken: number;
-  readonly refused: number;
-}
-
-const NO_RATE_TOTALS: RateTotals = { taken: 0, refused: 0 };
-
-/** A limit's sample, and what's needed to turn it into its use in a window. */
-interface LimitUseContext {
-  /** A rate limit's running totals at the previous tick. */
-  readonly before: RateTotals;
   readonly windowMs: number;
 }
 
@@ -57,9 +37,8 @@ export class ComponentTally {
   counters: Record<string, number> = {};
   /** Each counter's running total at the latest tick. */
   countersSoFar: Readonly<Record<string, number>> = {};
-  limits: readonly LimitUse[] = [];
-  /** Each rate limit's running totals at the latest tick, by index. */
-  rateSoFar: readonly RateTotals[] = [];
+  /** The use of its own limits. */
+  readonly limitTally = new LimitTally();
 
   /** Records work that finished here, successfully or not. */
   finish({ latencyMs, failure }: ComponentFinishedEvent): void {
@@ -95,16 +74,11 @@ export class ComponentTally {
     for (const [name, value] of Object.entries(sample.counters)) {
       this.counters[name] = value - (before[name] ?? 0);
     }
-    this.limits = sample.limits.map((limit, index) =>
-      handleKind(
-        LIMIT_USES,
-        limit,
-      )({
-        before: soFar.rateSoFar[index] ?? NO_RATE_TOTALS,
-        windowMs,
-      }),
-    );
-    this.rateSoFar = sample.limits.map(rateTotals);
+    this.limitTally.sample({
+      samples: sample.limits,
+      soFar: soFar.limitTally,
+      windowMs,
+    });
   }
 
   /** Adds a finished window into these run totals. */
@@ -127,10 +101,7 @@ export class ComponentTally {
     // Over the whole run, the increase is the running total.
     this.countersSoFar = window.countersSoFar;
     this.counters = { ...window.countersSoFar };
-    this.limits = window.limits.map((limit, index) =>
-      addLimit(limit, this.limits[index]),
-    );
-    this.rateSoFar = window.rateSoFar;
+    this.limitTally.add(window.limitTally);
   }
 
   reset(): void {
@@ -164,95 +135,7 @@ export class ComponentTally {
       asyncLatency: this.asyncLatency.summary(),
       gauges: this.gauges,
       counters: { ...this.counters },
-      limits: this.limits,
+      limits: this.limitTally.limits,
     };
   }
 }
-
-/** A limit's use in the window that a tick closes. */
-const LIMIT_USES: KindHandlers<
-  LimitSample,
-  (context: LimitUseContext) => LimitUse
-> = {
-  concurrency:
-    ({ name, whenFull, limit, inUse, peakInUse }) =>
-    () => ({
-      kind: "concurrency",
-      name,
-      whenFull,
-      limit,
-      current: inUse,
-      peak: peakInUse,
-    }),
-  rate: (sample) => (context) => rateLimitUse(sample, context),
-};
-
-function rateLimitUse(
-  sample: RateLimitSample,
-  { before, windowMs }: LimitUseContext,
-): RateLimitUse {
-  return {
-    kind: "rate",
-    name: sample.name,
-    whenFull: sample.whenFull,
-    limit: sample.burst,
-    current: sample.drawnDown,
-    peak: sample.peakDrawnDown,
-    ratePerSec: sample.ratePerSec,
-    takenPerSec: perSecond({ count: sample.taken - before.taken, windowMs }),
-    refused: sample.refused - before.refused,
-  };
-}
-
-/** Input for `perSecond`. */
-interface PerSecondInput {
-  readonly count: number;
-  readonly windowMs: number;
-}
-
-function perSecond({ count, windowMs }: PerSecondInput): number {
-  if (windowMs <= 0) return 0;
-  return (count * 1000) / windowMs;
-}
-
-function rateTotals(limit: LimitSample): RateTotals {
-  return handleKind(RATE_TOTALS, limit);
-}
-
-/** A rate limit's running totals; concurrency limits have none. */
-const RATE_TOTALS: KindHandlers<LimitSample, RateTotals> = {
-  concurrency: () => NO_RATE_TOTALS,
-  rate: ({ taken, refused }) => ({ taken, refused }),
-};
-
-/**
- * A window's limit added to the run so far: the highest peak, and for a
- * rate limit, the busiest window's flow and every window's refusals.
- * Everything else is the window's.
- */
-function addLimit(window: LimitUse, soFar: LimitUse | undefined): LimitUse {
-  if (soFar === undefined) return window;
-  const peak = Math.max(window.peak, soFar.peak);
-  return { ...handleKind(BUSIEST_FLOW, window)(soFar), peak };
-}
-
-/** A rate limit keeps the busiest window's `takenPerSec` and sums `refused`. */
-const BUSIEST_FLOW: KindHandlers<LimitUse, (soFar: LimitUse) => LimitUse> = {
-  concurrency: (window) => () => window,
-  rate: (window) => (soFar) => {
-    const before = handleKind(FLOW_SO_FAR, soFar);
-    return {
-      ...window,
-      takenPerSec: Math.max(window.takenPerSec, before.takenPerSec),
-      refused: window.refused + before.refused,
-    };
-  },
-};
-
-/** What a rate limit's totals carry over; a concurrency limit carries none. */
-type FlowSoFar = Pick<RateLimitUse, "takenPerSec" | "refused">;
-
-const FLOW_SO_FAR: KindHandlers<LimitUse, FlowSoFar> = {
-  concurrency: () => ({ takenPerSec: 0, refused: 0 }),
-  rate: ({ takenPerSec, refused }) => ({ takenPerSec, refused }),
-};

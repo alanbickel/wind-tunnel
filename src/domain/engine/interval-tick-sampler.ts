@@ -1,7 +1,8 @@
 import type { LimitGauge } from "../components/component-behavior";
 import { handleKind, type KindHandlers } from "../shared/kind-handlers";
-import type { RuntimeComponent } from "./runtime-records";
+import type { RuntimeAccount, RuntimeComponent } from "./runtime-records";
 import type {
+  AccountSample,
   ComponentSample,
   LimitSample,
   MetricsTickEvent,
@@ -56,14 +57,19 @@ export class IntervalTickSampler implements TickSampler {
       component.peakQueueDepth,
       behavior.queueDepth,
     );
-    trackLimitPeaks({ component, nowMs });
+    trackLimitPeaks({ owner: component, nowMs });
+    if (component.account === undefined) return;
+    trackLimitPeaks({ owner: component.account, nowMs });
   }
 
   private tick(timeMs: number): void {
     const components = [...this.topology.allComponents()].map((component) =>
       sampleAndResetPeaks({ component, nowMs: timeMs }),
     );
-    this.observe({ kind: "metrics-tick", timeMs, components });
+    const accounts = [...this.topology.allAccounts()].map((account) =>
+      sampleAccount({ owner: account, nowMs: timeMs }),
+    );
+    this.observe({ kind: "metrics-tick", timeMs, components, accounts });
   }
 }
 
@@ -75,8 +81,10 @@ function checkTickMs(tickMs: number): number {
 }
 
 /** The component's state for a tick; its peaks start again from now. */
-function sampleAndResetPeaks(input: LimitReadInput): ComponentSample {
-  const { component } = input;
+function sampleAndResetPeaks({
+  component,
+  nowMs,
+}: ComponentReadInput): ComponentSample {
   const { behavior } = component;
   const sample: ComponentSample = {
     componentId: component.id,
@@ -86,33 +94,53 @@ function sampleAndResetPeaks(input: LimitReadInput): ComponentSample {
     peakQueueDepth: component.peakQueueDepth,
     gauges: { ...behavior.gauges },
     counters: { ...behavior.counters },
-    limits: sampleLimits(input),
+    limits: sampleLimits({ owner: component, nowMs }),
   };
   component.peakInProgress = behavior.inProgress;
   component.peakQueueDepth = behavior.queueDepth;
+  resetLimitPeaks({ owner: component, nowMs });
+  return sample;
+}
+
+/** An account's limits for a tick; their peaks start again from now. */
+function sampleAccount(input: LimitReadInput<RuntimeAccount>): AccountSample {
+  const { accountId, type } = input.owner;
+  const sample = { accountId, type, limits: sampleLimits(input) };
   resetLimitPeaks(input);
   return sample;
 }
 
-/** A component whose limits are read at `nowMs`. */
-interface LimitReadInput {
+/** A component whose state is read at `nowMs`. */
+interface ComponentReadInput {
   readonly component: RuntimeComponent;
   readonly nowMs: number;
 }
 
+/** What has limits to read, and the peaks kept for them by index. */
+interface LimitOwner {
+  readonly limits: readonly LimitGauge[];
+  readonly limitPeaks: number[];
+}
+
+/** A limit owner whose limits are read at `nowMs`. */
+interface LimitReadInput<Owner extends LimitOwner = LimitOwner> {
+  readonly owner: Owner;
+  readonly nowMs: number;
+}
+
 /** Raises each limit's peak to its use now. */
-function trackLimitPeaks({ component, nowMs }: LimitReadInput): void {
-  const { behavior, limitPeaks } = component;
-  for (const [index, gauge] of (behavior.limits ?? []).entries()) {
+function trackLimitPeaks({ owner, nowMs }: LimitReadInput): void {
+  const { limits, limitPeaks } = owner;
+  for (const [index, gauge] of limits.entries()) {
     const use = handleKind(USE_AT, gauge)(nowMs);
     limitPeaks[index] = Math.max(limitPeaks[index] ?? 0, use);
   }
 }
 
 /** Each limit's peak starts again from its use now. */
-function resetLimitPeaks({ component, nowMs }: LimitReadInput): void {
-  const { behavior, limitPeaks } = component;
-  for (const [index, gauge] of (behavior.limits ?? []).entries()) {
+function resetLimitPeaks({ owner, nowMs }: LimitReadInput): void {
+  const { limits, limitPeaks } = owner;
+  for (const [index, gauge] of limits.entries()) {
     limitPeaks[index] = handleKind(USE_AT, gauge)(nowMs);
   }
 }
@@ -127,9 +155,9 @@ const USE_AT: KindHandlers<LimitGauge, (nowMs: number) => number> = {
 };
 
 /** A copy of each limit's values now, with its peak since the last tick. */
-function sampleLimits({ component, nowMs }: LimitReadInput): LimitSample[] {
-  const { behavior, limitPeaks } = component;
-  return (behavior.limits ?? []).map((gauge, index) => {
+function sampleLimits({ owner, nowMs }: LimitReadInput): LimitSample[] {
+  const { limits, limitPeaks } = owner;
+  return limits.map((gauge, index) => {
     const use = handleKind(USE_AT, gauge)(nowMs);
     const peak = Math.max(limitPeaks[index] ?? 0, use);
     return handleKind(LIMIT_SAMPLES, gauge)({ use, peak });
@@ -148,12 +176,13 @@ const LIMIT_SAMPLES: KindHandlers<
   (now: LimitUseNow) => LimitSample
 > = {
   concurrency:
-    ({ name, whenFull, limit }) =>
+    ({ name, whenFull, limit, refused }) =>
     ({ use, peak }) => ({
       kind: "concurrency",
       name,
       whenFull,
       limit,
+      refused,
       inUse: use,
       peakInUse: peak,
     }),

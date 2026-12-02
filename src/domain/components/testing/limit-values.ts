@@ -18,8 +18,8 @@ export interface RateLimitValues extends Omit<RateLimitGauge, "tokensLeft"> {
  * A behavior's limits as plain values, read at `nowMs`. The limits are live
  * views, so a test copies them to compare against what it expects.
  */
-export function limitValues<T>(
-  behavior: ComponentBehavior<T>,
+export function limitValues(
+  behavior: Pick<ComponentBehavior<unknown>, "limits">,
   nowMs = 0,
 ): LimitValues[] {
   return (behavior.limits ?? []).map((limit) =>
@@ -29,8 +29,8 @@ export function limitValues<T>(
 
 const READ_VALUES: KindHandlers<LimitGauge, (nowMs: number) => LimitValues> = {
   concurrency:
-    ({ kind, name, whenFull, limit, inUse }) =>
-    () => ({ kind, name, whenFull, limit, inUse }),
+    ({ kind, name, whenFull, limit, inUse, refused }) =>
+    () => ({ kind, name, whenFull, limit, inUse, refused }),
   rate: (gauge) => (nowMs) => ({
     kind: gauge.kind,
     name: gauge.name,

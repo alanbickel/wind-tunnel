@@ -65,6 +65,8 @@ describe("neptuneDefinition", () => {
         whenFull: { kind: "wait", holds: undefined },
         limit: 2,
         inUse: 2,
+        // A full line refuses with throttled, but that isn't this limit's refusal.
+        refused: 0,
       },
     ]);
     expect(

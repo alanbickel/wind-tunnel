@@ -1,6 +1,6 @@
 import type { LimitUse } from "../../../domain/metrics/metrics-snapshot";
 import { lookup } from "../../../domain/shared/kind-handlers";
-import type { LimitPeak } from "../limit-peaks";
+import type { ComponentLimitPeak } from "../limit-peaks";
 import type { WorkflowTotals } from "../run-totals";
 import { STATUS_WORDS } from "../status-words";
 import type { Headroom, WarmUp } from "./headroom";
@@ -185,17 +185,18 @@ const NO_HEADROOM: Phrase<NoHeadroomStatement> = {
 };
 
 /** "fn-api concurrency" */
-function limitNameOf(limit: LimitPeak, v: Vocabulary): Message {
-  const name = limitsOf(v, limit.componentId)(limit.name);
-  return say`${component(limit.componentId)} ${name}`;
+function limitNameOf(limit: ComponentLimitPeak, v: Vocabulary): Message {
+  const { componentId } = limit.owner;
+  const name = limitsOf(v, componentId)(limit.name);
+  return say`${component(componentId)} ${name}`;
 }
 
 /** "at most 13 of 90 (14.4%)", with the unit for a rate limit. */
-function atMost(limit: LimitPeak, peak: number): Message {
+function atMost(limit: ComponentLimitPeak, peak: number): Message {
   return say`at most ${amountOf(limit, peak)} (${share(peak / limit.limit)})`;
 }
 
-function warmUpClause(limit: LimitPeak, warmUp: WarmUp): Message {
+function warmUpClause(limit: ComponentLimitPeak, warmUp: WarmUp): Message {
   const cold = [...warmUp.coldStarts].map(
     ([id, n]) =>
       say`${component(id)} had ${count(n)} ${plural(n, ["cold start", "cold starts"])}`,
@@ -210,7 +211,7 @@ function warmUpClause(limit: LimitPeak, warmUp: WarmUp): Message {
  * its level is the number, since that's what refuses (ADR-0014).
  */
 const FLOW_CLAUSES: Readonly<
-  Record<LimitUse["kind"], (limit: LimitPeak) => Message>
+  Record<LimitUse["kind"], (limit: ComponentLimitPeak) => Message>
 > = {
   concurrency: () => [],
   rate: ({ flow }) =>

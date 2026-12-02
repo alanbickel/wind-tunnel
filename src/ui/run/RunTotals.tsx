@@ -11,6 +11,7 @@ import {
 } from "../../application/run-analysis/run-totals";
 import {
   limitPeaks,
+  ownerName,
   type LimitPeak,
   type RateFlow,
 } from "../../application/run-analysis/limit-peaks";
@@ -53,7 +54,7 @@ const LIMIT_COLUMNS: readonly CountsColumn<LimitRow>[] = [
 
 function limitRow(peak: LimitPeak): LimitRow {
   const unit = LIMIT_UNITS[peak.kind];
-  return { ...peak, label: `${peak.componentLabel} ${peak.name}${unit}` };
+  return { ...peak, label: `${ownerName(peak)} ${peak.name}${unit}` };
 }
 
 function flow(rate: RateFlow | undefined): string {

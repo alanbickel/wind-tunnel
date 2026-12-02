@@ -176,6 +176,7 @@ describe("bucket-drained", () => {
       limit: 4,
       current: 4,
       peak: 4,
+      refused: 0,
     };
     const run = sampleRun([
       sampleSnapshot({ second: 1, table: { limits: [full] } }),

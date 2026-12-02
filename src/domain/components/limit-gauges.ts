@@ -11,7 +11,8 @@ import type {
 export type ConcurrencySource = Pick<
   ConcurrencyLimit<unknown>,
   "limit" | "inUse"
->;
+> &
+  Partial<Pick<ConcurrencyLimit<unknown>, "refused">>;
 
 /** What a rate gauge reads: a `RateLimit`. */
 export type RateSource = Pick<
@@ -54,6 +55,11 @@ export function concurrencyGauge({
     },
     get inUse() {
       return source.inUse;
+    },
+    get refused() {
+      // A limit that makes requests wait refuses none; their refusals, if
+      // the line is full, belong to the limit that holds the line.
+      return whenFull.kind === "refuse" ? (source.refused ?? 0) : 0;
     },
   };
 }

@@ -76,6 +76,12 @@ export interface ConcurrencyLimitUse {
   readonly current: number;
   /** Most slots held at once during the window. */
   readonly peak: number;
+  /**
+   * Requests this limit refused during the window, when `whenFull` refuses;
+   * 0 when it makes requests wait. In the totals, the whole run's. Over 0,
+   * the limit ran out.
+   */
+  readonly refused: number;
 }
 
 /**
@@ -112,6 +118,19 @@ export interface RateLimitUse {
   readonly refused: number;
 }
 
+/**
+ * One account's limits for one component type: the ones its components
+ * share, such as Lambda's `concurrency`, reported here once and not by each
+ * component (ADR-0027 decision 6.1).
+ */
+export interface AccountMetrics {
+  /** In the type's order, each tagged with the component type that shares it. */
+  readonly limits: readonly AccountLimitUse[];
+}
+
+/** A limit's use, tagged with the component type whose members share it. */
+export type AccountLimitUse = LimitUse & { readonly type: string };
+
 /** One workflow's user requests that got an answer during a window. */
 export interface WorkflowMetrics {
   readonly started: number;
@@ -132,6 +151,13 @@ export interface MetricsSnapshot {
   readonly endMs: number;
   /** Keyed by component ID, in architecture order. */
   readonly components: Readonly<Record<string, ComponentMetrics>>;
+  /**
+   * The limits components share with the others in their account, keyed by
+   * account ID: the implicit account's `IMPLICIT_ACCOUNT_ID` for components
+   * in no group, a group's ID for its members. Only accounts with a shared
+   * limit appear; empty before the first tick.
+   */
+  readonly accounts: Readonly<Record<string, AccountMetrics>>;
   /** Keyed by workflow ID. */
   readonly workflows: Readonly<Record<string, WorkflowMetrics>>;
 }

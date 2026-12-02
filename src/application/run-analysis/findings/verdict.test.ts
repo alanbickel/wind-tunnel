@@ -13,6 +13,7 @@ const concurrency = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** A limit of 10 that makes work wait, at `peak`. */
@@ -23,6 +24,7 @@ const workers = (peak: number): LimitUse => ({
   limit: 10,
   current: 0,
   peak,
+  refused: 0,
 });
 
 // 10 requests start in second 1 and 7 succeed; 2 more succeed in second 5,
@@ -142,7 +144,7 @@ describe("the verdict's headroom", () => {
     ];
     const { headroom, headroomLine } = verdictOf(sampleRun(snapshots), []);
     expect(headroom?.limit).toMatchObject({
-      componentId: "fn",
+      owner: { componentId: "fn" },
       name: "concurrency",
       peak: 4,
     });
@@ -220,7 +222,7 @@ describe("the verdict's headroom", () => {
     ];
     const { headroom } = verdictOf(sampleRun(snapshots), []);
     expect(headroom?.limit).toMatchObject({
-      componentId: "api",
+      owner: { componentId: "api" },
       name: "requestRate",
       peak: 90,
       flow: { ratePerSec: 50, busiestTakenPerSec: 70 },
@@ -282,7 +284,7 @@ describe("the verdict's no-headroom line", () => {
     expect(verdict.noHeadroom).toEqual(refusing);
     expect(verdict.noHeadroomLine).toEqual({ kind: "no-headroom", refusing });
     expect(verdict.headroom?.limit).toMatchObject({
-      componentId: "table",
+      owner: { componentId: "table" },
       name: "readUnits",
       peak: 40,
     });
@@ -297,7 +299,7 @@ describe("the verdict's no-headroom line", () => {
     const verdict = verdictOf(sampleRun(full), []);
     expect(verdict.noHeadroomLine).toBeUndefined();
     expect(verdict.headroom?.limit).toMatchObject({
-      componentId: "fn",
+      owner: { componentId: "fn" },
       name: "concurrency",
       peak: 10,
     });

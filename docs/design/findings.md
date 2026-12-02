@@ -133,7 +133,9 @@ As built ([#74](https://github.com/alanbickel/wind-tunnel/issues/74)), the verdi
 
 > **Healthy.** All 65,966 answered requests succeeded; 8 were still in progress when the run ended.
 > No headroom: orders-db connections ran out in 39 seconds from 14 s to 54 s, and orders-db refused 90 attempts; no request failed with its rejections.
-> Closest to failing: fn-api concurrency, at most 101 of 1,000 (10.1%) from 27 s to 28 s, while fn-api had 5 cold starts; at most 96 of 1,000 (9.6%) in the seconds without cold starts.
+> Closest to failing: API Gateway requestRate, at most 5 of 5,000 tokens drawn (0.0%); its busiest second took 2,076 tokens, against a refill of 10,000 a second.
+
+Until [#365](https://github.com/alanbickel/wind-tunnel/issues/365) part 3, findings read a component's own limits only, and Lambda's concurrency and request rate are the account's, so the line above can't name fn-api's concurrency (101 of 1,000, 10.1%, from 27 s to 28 s). That is the line the design intends; part 3 restores it.
 
 **Note: orders-db refused 90 deliveries from orders-queue with too-many-connections in 33 seconds from 16 s to 53 s, and each went back to be tried again.**
 

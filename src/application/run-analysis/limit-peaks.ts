@@ -1,4 +1,5 @@
 import { limitExhausted } from "../../domain/metrics/limit-exhausted";
+import { IMPLICIT_ACCOUNT_ID } from "../../domain/model/project";
 import type {
   LimitUse,
   MetricsSnapshot,
@@ -10,13 +11,32 @@ import {
 } from "../../domain/shared/kind-handlers";
 import type { RunSoFar } from "./run-so-far";
 
-/** One of a component's limits, and the most of it used so far. */
+/** Who has a limit: one component, or the components of a type sharing an account. */
+export type LimitOwner =
+  | { readonly kind: "component"; readonly componentId: string }
+  | {
+      readonly kind: "account";
+      readonly accountId: string;
+      /** The component type whose components share the limit. */
+      readonly type: string;
+    };
+
+/** What the implicit account, the one holding the components in no group, is called. */
+export const DEFAULT_ACCOUNT_LABEL = "the default account";
+
+/** One of a component's or an account's limits, and the most of it used so far. */
 export interface LimitPeak {
-  /** The component ID and the limit's name, e.g. `orders-db connections`. */
+  /**
+   * The owner's ID and the limit's name, e.g. `orders-db connections`; an
+   * account's has its type between them, `prod lambda concurrency`.
+   */
   readonly id: string;
-  readonly componentId: string;
-  /** The component's name. */
-  readonly componentLabel: string;
+  readonly owner: LimitOwner;
+  /**
+   * What names the owner: a component's name, or an account's: "the default
+   * account" for the implicit one, the group's name otherwise.
+   */
+  readonly ownerLabel: string;
   /** The limit's name, e.g. `connections`. */
   readonly name: string;
   readonly kind: LimitUse["kind"];
@@ -51,40 +71,106 @@ export interface RateFlow {
   readonly busiestTakenPerSec: number;
 }
 
+/** A component's own limit: what findings read, until they name accounts (#365 part 3). */
+export interface ComponentLimitPeak extends LimitPeak {
+  readonly owner: Extract<LimitOwner, { kind: "component" }>;
+}
+
 /** What `limitPeak` needs to find one limit's peak. */
-interface LimitPeakContext {
-  readonly componentId: string;
-  readonly componentLabel: string;
+interface LimitPeakContext<Owner extends LimitOwner> {
+  readonly id: string;
+  readonly owner: Owner;
+  readonly ownerLabel: string;
   /** The limit's use in each snapshot that reports it. */
   readonly uses: readonly LimitUse[];
 }
 
+/** How to find one owner's limits in a snapshot. */
+type LimitsIn = (snapshot: MetricsSnapshot) => readonly LimitUse[];
+
 /**
- * Every component's limits, in architecture order, each with its highest
- * use in any second so far. A limit appears once a snapshot reports it, so
- * the list is empty before the first snapshot.
+ * Every component's limits in architecture order, then every account's
+ * shared limits in the order the run built them, each with its highest use
+ * in any second so far. A limit appears once a snapshot reports it, so the
+ * list is empty before the first snapshot.
  */
-export function limitPeaks({ project, snapshots }: RunSoFar): LimitPeak[] {
-  const latest = snapshots.at(-1);
-  return project.architecture.components.flatMap(({ id, name }) => {
-    const limits = latest?.components[id]?.limits ?? [];
-    return limits.map((limit) =>
-      limitPeak(limit, {
-        componentId: id,
-        componentLabel: name,
-        uses: usesOf({ snapshots, componentId: id, name: limit.name }),
-      }),
-    );
-  });
+export function limitPeaks(run: RunSoFar): LimitPeak[] {
+  return [...componentLimitPeaks(run), ...accountLimitPeaks(run)];
 }
 
-function limitPeak(limit: LimitUse, context: LimitPeakContext): LimitPeak {
-  const { componentId, componentLabel, uses } = context;
+/** Every component's own limits, as `limitPeaks` lists them, without the accounts'. */
+export function componentLimitPeaks({
+  project,
+  snapshots,
+}: RunSoFar): ComponentLimitPeak[] {
+  const limitsIn =
+    (id: string): LimitsIn =>
+    (s) =>
+      s.components[id]?.limits ?? [];
+  const latest = snapshots.at(-1);
+  return project.architecture.components.flatMap(({ id, name }) =>
+    (latest?.components[id]?.limits ?? []).map((limit) =>
+      limitPeak(limit, {
+        id: `${id} ${limit.name}`,
+        owner: { kind: "component", componentId: id },
+        ownerLabel: name,
+        uses: usesOf({ snapshots, limitsIn: limitsIn(id), name: limit.name }),
+      }),
+    ),
+  );
+}
+
+function accountLimitPeaks({ project, snapshots }: RunSoFar): LimitPeak[] {
+  const latest = snapshots.at(-1);
+  return Object.entries(latest?.accounts ?? {}).flatMap(
+    ([accountId, { limits }]) =>
+      limits.map((limit) => {
+        const { type } = limit;
+        const limitsIn: LimitsIn = (s) =>
+          (s.accounts[accountId]?.limits ?? []).filter((l) => l.type === type);
+        const accountName = accountLabel(project, accountId);
+        return limitPeak(limit, {
+          id: `${accountId} ${type} ${limit.name}`,
+          owner: { kind: "account", accountId, type },
+          ownerLabel: accountName,
+          uses: usesOf({ snapshots, limitsIn, name: limit.name }),
+        });
+      }),
+  );
+}
+
+/**
+ * Names the limit's owner for a reader: a component's name, or for an
+ * account's limit the account and the type that shares it, e.g.
+ * `the default account's lambda`.
+ */
+export function ownerName({ owner, ownerLabel }: LimitPeak): string {
+  if (owner.kind === "component") return ownerLabel;
+  return `${ownerLabel}'s ${owner.type}`;
+}
+
+/** The implicit account's label, or the group's name. */
+function accountLabel(
+  { architecture }: RunSoFar["project"],
+  accountId: string,
+): string {
+  if (accountId === IMPLICIT_ACCOUNT_ID) return DEFAULT_ACCOUNT_LABEL;
+  return (
+    architecture.accountGroups.find((g) => g.id === accountId)?.name ??
+    accountId
+  );
+}
+
+function limitPeak<Owner extends LimitOwner>(
+  limit: LimitUse,
+  context: LimitPeakContext<Owner>,
+): LimitPeak & { readonly owner: Owner } {
+  const { id, owner, ownerLabel, uses } = context;
   const peak = Math.max(...uses.map((use) => use.peak));
   return {
-    id: `${componentId} ${limit.name}`,
-    componentId,
-    componentLabel,
+    id,
+    owner,
+    ownerLabel,
     name: limit.name,
     kind: limit.kind,
     whenFull: limit.whenFull,
@@ -122,14 +208,13 @@ const TAKEN: KindHandlers<LimitUse, number> = {
 /** Where to look for one limit across the snapshots. */
 interface UsesOfInput {
   readonly snapshots: readonly MetricsSnapshot[];
-  readonly componentId: string;
+  readonly limitsIn: LimitsIn;
   readonly name: string;
 }
 
 /** The limit's use in each snapshot that reports it. */
-function usesOf({ snapshots, componentId, name }: UsesOfInput): LimitUse[] {
-  return snapshots.flatMap((snapshot) => {
-    const limits = snapshot.components[componentId]?.limits ?? [];
-    return limits.filter((limit) => limit.name === name);
-  });
+function usesOf({ snapshots, limitsIn, name }: UsesOfInput): LimitUse[] {
+  return snapshots.flatMap((snapshot) =>
+    limitsIn(snapshot).filter((limit) => limit.name === name),
+  );
 }

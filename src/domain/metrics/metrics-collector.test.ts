@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../components/aws";
 import type { SimulationEvent } from "../engine/simulation-events";
-import type { Edge, Project } from "../model/project";
+import { IMPLICIT_ACCOUNT_ID, type Edge, type Project } from "../model/project";
 import { limitExhausted } from "./limit-exhausted";
 import {
   MetricsCollector,
@@ -9,6 +9,7 @@ import {
   type MetricsSnapshot,
 } from "./metrics-collector";
 import {
+  accountLimitIn,
   componentIn,
   limitIn,
   rateLimitIn,
@@ -275,6 +276,70 @@ describe("simulateWithMetrics", () => {
   });
 });
 
+/** The test project with `fn` in a group whose Lambda quota is `concurrency`. */
+function groupedProject(concurrency: number): Project {
+  const base = project();
+  return {
+    ...base,
+    architecture: {
+      ...base.architecture,
+      accountGroups: [
+        {
+          id: "prod",
+          name: "Prod",
+          componentIds: ["fn"],
+          quotas: { lambda: { concurrency } },
+        },
+      ],
+    },
+  };
+}
+
+describe("account limits in a snapshot", () => {
+  // Fails if ungrouped functions aren't under the implicit account's fixed
+  // ID, a group's aren't under the group's, or a limit isn't tagged with its
+  // component type.
+  it("keys each account's limits by its ID, tagged with the type", () => {
+    const implicit = run(project()).totals;
+    expect(Object.keys(implicit.accounts)).toEqual([IMPLICIT_ACCOUNT_ID]);
+    const grouped = run(groupedProject(50)).totals;
+    expect(Object.keys(grouped.accounts)).toEqual(["prod"]);
+
+    const limits = grouped.accounts["prod"]?.limits ?? [];
+    expect(limits.map((l) => [l.type, l.name, l.kind])).toEqual([
+      ["lambda", "concurrency", "concurrency"],
+      ["lambda", "requestRate", "rate"],
+    ]);
+    expect(limits[0]).toMatchObject({ limit: 50 });
+  });
+
+  // Fails if the function stops reporting its own copy of a limit it takes
+  // from the account, or the account's limits are missing before a tick.
+  it("reports a shared limit on the account only, not on its members", () => {
+    const { totals } = run(project());
+    expect(componentIn(totals, "fn").limits).toEqual([]);
+    expect(totals.accounts[IMPLICIT_ACCOUNT_ID]?.limits).toHaveLength(2);
+  });
+
+  // Fails if a refusal by the account's concurrency isn't counted, or isn't
+  // summed over the windows in the totals: with no concurrency every
+  // invocation is refused there, so the limit's refusals are the function's
+  // `throttled` rejections.
+  it("counts the account's concurrency refusals, which add up to the members'", () => {
+    const { snapshots, totals } = run(groupedProject(0));
+    const limit = (s: MetricsSnapshot, name: string) =>
+      accountLimitIn(s, { accountId: "prod", name });
+    const fn = componentIn(totals, "fn");
+    expect(fn.rejected).toBeGreaterThan(0);
+    expect(limit(totals, "concurrency").refused).toBe(fn.rejected);
+    expect(
+      snapshots.reduce((sum, s) => sum + limit(s, "concurrency").refused, 0),
+    ).toBe(fn.rejected);
+    // Concurrency refuses before the bucket is touched, so the bucket refuses none.
+    expect(limit(totals, "requestRate").refused).toBe(0);
+  });
+});
+
 describe("MetricsCollector", () => {
   // Treats db as the queue: the collector counts whatever component an
   // event names.
@@ -293,6 +358,7 @@ describe("MetricsCollector", () => {
     kind: "metrics-tick",
     timeMs,
     components: [],
+    accounts: [],
   });
 
   // Fails if a failed delivery isn't counted by its cause, if its cause is

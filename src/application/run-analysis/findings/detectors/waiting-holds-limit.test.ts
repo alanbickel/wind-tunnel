@@ -24,6 +24,7 @@ const workers = (peak: number): LimitUse => ({
   limit: 2,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** table's 4 slots, which refuse a request when they're all held. */
@@ -34,6 +35,7 @@ const slots = (peak: number): LimitUse => ({
   limit: 4,
   current: 0,
   peak,
+  refused: 0,
 });
 
 /** One second of table, with its workers and slots at these peaks. */
@@ -209,6 +211,7 @@ describe("waiting-holds-limit", () => {
       limit: 2,
       current: 0,
       peak: 2,
+      refused: 0,
     };
     const run = sampleRun([
       sampleSnapshot({

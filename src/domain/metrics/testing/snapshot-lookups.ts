@@ -1,4 +1,5 @@
 import type {
+  AccountLimitUse,
   ComponentMetrics,
   LimitUse,
   RateLimitUse,
@@ -28,7 +29,22 @@ export function componentIn(
   return metrics;
 }
 
-export function limitIn(metrics: ComponentMetrics, name: string): LimitUse {
+/** An account's limit by name; throws if the account or the limit is missing. */
+export function accountLimitIn(
+  snapshot: MetricsSnapshot,
+  { accountId, name }: { accountId: string; name: string },
+): AccountLimitUse {
+  const account = snapshot.accounts[accountId];
+  if (account === undefined) throw new Error(`No metrics for ${accountId}`);
+  const limit = account.limits.find((l) => l.name === name);
+  if (limit === undefined) throw new Error(`No limit named ${name}`);
+  return limit;
+}
+
+export function limitIn(
+  metrics: Pick<ComponentMetrics, "limits">,
+  name: string,
+): LimitUse {
   const limit = metrics.limits.find((l) => l.name === name);
   if (limit === undefined) throw new Error(`No limit named ${name}`);
   return limit;

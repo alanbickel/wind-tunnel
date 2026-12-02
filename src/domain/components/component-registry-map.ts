@@ -47,7 +47,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
         issuesOf(settingsFor(action).safeParse(settings ?? {})),
       parseSettings: (action, settings) =>
         settingsFor(action).parse(settings ?? {}),
-      ...quotaMembers(definition.accountLimits),
+      ...quotaMembers(definition.accountLimits, schema),
       build(config, context) {
         return definition.build(schema.parse(config), context);
       },
@@ -74,16 +74,28 @@ function settingsSchemaFor(
 /** The quota members of a type's `ComponentType`. */
 type QuotaMembers = Pick<
   ComponentType,
-  "declaresAccountLimits" | "checkQuotas" | "parseQuotas"
+  "declaresAccountLimits" | "checkQuotas" | "parseQuotas" | "buildAccountState"
 >;
 
-/** How a type checks and parses quotas: with its schema, or `NO_QUOTAS` if it declares none. */
-function quotaMembers(accountLimits: AccountLimits | undefined): QuotaMembers {
+/**
+ * How a type checks and parses quotas, and builds its account's shared
+ * state: with its schemas, or `NO_QUOTAS` and no state if it declares no
+ * account limits.
+ */
+function quotaMembers<Config>(
+  accountLimits: AccountLimits<Config> | undefined,
+  configSchema: z.ZodType<Config>,
+): QuotaMembers {
   const schema = accountLimits?.quotaSchema ?? NO_QUOTAS;
   return {
     declaresAccountLimits: accountLimits !== undefined,
     checkQuotas: (quotas) => issuesOf(schema.safeParse(quotas)),
     parseQuotas: (quotas) => schema.parse(quotas),
+    buildAccountState: (quotas, configs) =>
+      accountLimits?.build({
+        quotas: schema.parse(quotas),
+        configs: configs.map((config) => configSchema.parse(config)),
+      }),
   };
 }
 

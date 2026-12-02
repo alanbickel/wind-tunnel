@@ -5,16 +5,26 @@ import { checkComponentContract } from "../check-component-contract";
 import { limitValues } from "../testing/limit-values";
 import { lambdaDefinition, type LambdaConfig } from "./lambda";
 
-const build = (config: Partial<LambdaConfig> = {}) =>
+const lambdaConfig: LambdaConfig = {
+  coldStart: { kind: "constant", valueMs: 300 },
+  idleTimeoutSec: 60,
+  computeTime: { kind: "constant", valueMs: 20 },
+};
+
+/** The state an account with this concurrency quota shares. */
+const accountWith = (concurrency: number) =>
+  lambdaDefinition.accountLimits?.build({
+    quotas: { concurrency },
+    configs: [lambdaConfig],
+  }).state;
+
+const build = (
+  config: Partial<LambdaConfig> = {},
+  accountState: unknown = accountWith(2),
+) =>
   lambdaDefinition.build<string>(
-    {
-      concurrency: 2,
-      coldStart: { kind: "constant", valueMs: 300 },
-      idleTimeoutSec: 60,
-      computeTime: { kind: "constant", valueMs: 20 },
-      ...config,
-    },
-    { random: new SeededRandom(1) },
+    { ...lambdaConfig, ...config },
+    { random: new SeededRandom(1), accountState },
   );
 
 /** The service time of a `started` outcome; 320 ms is cold, 20 ms is warm. */
@@ -28,7 +38,7 @@ describe("lambdaDefinition", () => {
 
   it("passes the component contract while throttling", () => {
     const report = checkComponentContract(lambdaDefinition, {
-      config: { ...lambdaDefinition.defaultConfig, concurrency: 5 },
+      accountQuotas: { concurrency: 5 },
     });
     expect(report.violations).toEqual([]);
     expect(report.stats.rejected).toBeGreaterThan(0);
@@ -198,7 +208,7 @@ describe("lambdaDefinition", () => {
   // checked first, so the bucket's one token is taken and the refusal
   // belongs to it rather than to concurrency.
   it("throttles everything with concurrency 0, at its concurrency", () => {
-    const fn = build({ concurrency: 0 });
+    const fn = build({}, accountWith(0));
     expect(
       fn.arrive({ request: "a", action: "invoke", settings: {}, nowMs: 0 })[0]
         ?.kind,

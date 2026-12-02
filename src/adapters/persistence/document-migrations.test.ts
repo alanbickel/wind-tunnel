@@ -86,10 +86,56 @@ describe("migrateDocument", () => {
 describe("DOCUMENT_MIGRATIONS", () => {
   // Fails if a migration from version 1 is added: version 1 was dropped
   // rather than migrated (ADR-0020).
-  it("reads only version 2, refusing version 1", () => {
+  it("reads versions 2 and 3, refusing version 1", () => {
     expect(issueForBuiltIn({ schemaVersion: 1 }).message).toBe(
-      "Unsupported schema version 1; this version of Wind Tunnel reads version 2.",
+      "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 3.",
     );
+  });
+
+  describe("2 → 3", () => {
+    const v2 = {
+      schemaVersion: 2,
+      architecture: {
+        components: [
+          {
+            id: "f",
+            type: "lambda",
+            name: "f",
+            config: { concurrency: 50, a: 1 },
+          },
+          { id: "d", type: "other", name: "d", config: { concurrency: 7 } },
+        ],
+        edges: [],
+      },
+    };
+
+    // Fails if the migration keeps a Lambda's `concurrency`, or drops it from
+    // another type's config too.
+    it("drops concurrency from every Lambda component's config", () => {
+      const result = migrateDocument(v2, DOCUMENT_MIGRATIONS);
+      expect(result).toEqual({
+        ok: true,
+        document: {
+          schemaVersion: 3,
+          architecture: {
+            components: [
+              { id: "f", type: "lambda", name: "f", config: { a: 1 } },
+              // Another type's concurrency isn't Lambda's to drop.
+              v2.architecture.components[1],
+            ],
+            edges: [],
+          },
+        },
+      });
+    });
+
+    // Fails if the migration throws or refuses a document with no
+    // `architecture` (the guard on its shape is removed).
+    it("leaves a document with no components alone", () => {
+      expect(
+        migrateDocument({ schemaVersion: 2 }, DOCUMENT_MIGRATIONS),
+      ).toEqual({ ok: true, document: { schemaVersion: 3 } });
+    });
   });
 });
 

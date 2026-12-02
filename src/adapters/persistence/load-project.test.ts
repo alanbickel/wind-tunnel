@@ -7,7 +7,7 @@ const registry = createAwsComponentRegistry();
 /** A small valid document: api -> fn -> queue, with async work on fn. */
 function document(): Record<string, unknown> {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: "p1",
     name: "Orders",
     description: "A test project",
@@ -31,7 +31,6 @@ function document(): Record<string, unknown> {
           type: "lambda",
           name: "Function",
           config: {
-            concurrency: 10,
             coldStart: { kind: "constant", valueMs: 300 },
             idleTimeoutSec: 600,
             computeTime: { kind: "constant", valueMs: 20 },
@@ -170,12 +169,12 @@ describe("loadProject", () => {
   // stops naming the version it reads.
   it("refuses an unknown schema version, or something that isn't a project", () => {
     const newer = document();
-    newer["schemaVersion"] = 3;
+    newer["schemaVersion"] = 4;
     expect(issuesFor(newer)).toEqual([
       {
         path: ["schemaVersion"],
         message:
-          "Unsupported schema version 3; this version of Wind Tunnel reads version 2.",
+          "Unsupported schema version 4; this version of Wind Tunnel reads versions 2 to 3.",
       },
     ]);
     expect(issuesFor("hello")[0]?.message).toMatch(/no schemaVersion/);
@@ -183,16 +182,28 @@ describe("loadProject", () => {
 
   // Fails if a migration from version 1 is added, or CURRENT_SCHEMA_VERSION
   // goes back to 1: version 1 was dropped, not migrated (ADR-0020).
-  it("refuses a version 1 document as unsupported, naming version 2", () => {
+  it("refuses a version 1 document as unsupported, naming versions 2 to 3", () => {
     const v1 = document();
     v1["schemaVersion"] = 1;
     expect(issuesFor(v1)).toEqual([
       {
         path: ["schemaVersion"],
         message:
-          "Unsupported schema version 1; this version of Wind Tunnel reads version 2.",
+          "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 3.",
       },
     ]);
+  });
+
+  // Fails if loadProject stops migrating, or the migration stops dropping
+  // Lambda's concurrency (ADR-0027 decision 7).
+  it("opens a version 2 document, dropping its Lambda's concurrency", () => {
+    const v2 = document();
+    v2["schemaVersion"] = 2;
+    set(v2, ["architecture", "components", 1, "config", "concurrency"], 50);
+    const loaded = loadProject(v2, registry);
+    if (!loaded.ok) throw new Error("expected the document to load");
+    const config = loaded.record.project.architecture.components[1]?.config;
+    expect(config).not.toHaveProperty("concurrency");
   });
 
   // Fails if the v2 step schema makes `id` optional.
@@ -372,9 +383,9 @@ describe("loadProject", () => {
 
   it("then checks each component's type and config", () => {
     const doc = document();
-    set(doc, ["architecture", "components", 1, "config", "concurrency"], -5);
+    set(doc, ["architecture", "components", 1, "config", "idleTimeoutSec"], -5);
     expect(issuesFor(doc).map((i) => i.path)).toEqual([
-      ["architecture", "components", 1, "config", "concurrency"],
+      ["architecture", "components", 1, "config", "idleTimeoutSec"],
     ]);
   });
 });

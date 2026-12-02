@@ -3,7 +3,7 @@ import {
   accountGroup,
   accountsProject,
 } from "../components/testing/accounts-project";
-import type { AccountGroup } from "./project";
+import { IMPLICIT_ACCOUNT_ID, type AccountGroup } from "./project";
 import { validateAccountGroups } from "./validate-account-groups";
 import { validateArchitecture } from "./validate-architecture";
 
@@ -18,6 +18,17 @@ describe("validateAccountGroups", () => {
     expect(
       issuesOf(accountGroup("g1", ["a", "q"]), accountGroup("g2", ["b"])),
     ).toEqual([]);
+  });
+
+  // Fails if a group can have the implicit account's ID, which the run's
+  // snapshots key the implicit account by (ADR-0027 decision 6.1).
+  it("refuses a group with the implicit account's ID", () => {
+    expect(issuesOf(accountGroup(IMPLICIT_ACCOUNT_ID, ["a"]))).toEqual([
+      {
+        path: ["architecture", "accountGroups", 0, "id"],
+        message: `Account group ID "${IMPLICIT_ACCOUNT_ID}" is the implicit account's.`,
+      },
+    ]);
   });
 
   // Fails if checkMembers stops checking a group has a component, which

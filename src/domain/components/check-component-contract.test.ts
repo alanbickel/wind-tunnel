@@ -23,9 +23,11 @@ import {
   refuserDefinition,
   itemStoreReadSettings,
   messageQueueDefinition,
+  workerPoolAccountLimits,
   workerPoolDefinition,
   workerPoolQuotas,
 } from "./testing/fake-definitions";
+import { workerPoolAccount } from "./testing/worker-pool-behavior";
 
 type Behavior = ComponentBehavior<number>;
 
@@ -148,12 +150,21 @@ const poolLimits = (
   }),
 ];
 
+/**
+ * Quotas the worker pool's sharing check can fill: its own limits hold at
+ * most 12 requests, fewer than the account's default.
+ */
+const SMALL_ACCOUNT = { accountWorkers: 2 };
+
 const firstViolation = <C>(definition: ComponentDefinition<C>) =>
-  checkComponentContract(definition).violations[0] ?? "(none)";
+  checkComponentContract(definition, { sharingQuotas: SMALL_ACCOUNT })
+    .violations[0] ?? "(none)";
 
 describe("checkComponentContract", () => {
   it("passes a correct worker pool, and the scenario reaches every outcome", () => {
-    const report = checkComponentContract(workerPoolDefinition);
+    const report = checkComponentContract(workerPoolDefinition, {
+      sharingQuotas: SMALL_ACCOUNT,
+    });
     expect(report.violations).toEqual([]);
     expect(report.stats.started).toBeGreaterThan(0);
     expect(report.stats.queued).toBeGreaterThan(0);
@@ -218,11 +229,14 @@ describe("checkComponentContract", () => {
       {
         rejectionReasons: {
           "queue-full": "throttling",
+          "account-full": "throttling",
           "line-full": "transient",
         },
       },
     );
-    const report = checkComponentContract(def);
+    const report = checkComponentContract(def, {
+      sharingQuotas: SMALL_ACCOUNT,
+    });
     expect(report.violations).toEqual([]);
     expect(report.stats.rejected).toBeGreaterThan(0);
   });
@@ -250,9 +264,11 @@ describe("checkComponentContract", () => {
           return [];
         },
       }));
-      expect(checkComponentContract(def).violations.join("\n")).toMatch(
-        /inProgress is|queued but never started/,
-      );
+      expect(
+        checkComponentContract(def, {
+          sharingQuotas: SMALL_ACCOUNT,
+        }).violations.join("\n"),
+      ).toMatch(/inProgress is|queued but never started/);
     });
 
     it("a gauge that disagrees with the effects", () => {
@@ -642,6 +658,7 @@ describe("checkComponentContract", () => {
       const def = {
         ...workerPoolDefinition,
         accountLimits: {
+          ...workerPoolAccountLimits,
           quotaSchema: workerPoolQuotas.extend({ region: z.string() }),
         },
       };
@@ -654,11 +671,72 @@ describe("checkComponentContract", () => {
     it("an account quota schema that accepts a key it doesn't know", () => {
       const def = {
         ...workerPoolDefinition,
-        accountLimits: { quotaSchema: workerPoolQuotas.loose() },
+        accountLimits: {
+          ...workerPoolAccountLimits,
+          quotaSchema: workerPoolQuotas.loose(),
+        },
       };
       expect(firstViolation(def)).toMatch(
         /accountLimits.quotaSchema accepts a key/,
       );
+    });
+
+    // Fails if the sharing check stops comparing two members: here a member
+    // built on a state another was built on takes its own account instead,
+    // so what the first takes leaves the second's arrival free.
+    it("account limits that aren't shared between members", () => {
+      const seen = new Set<unknown>();
+      const def = {
+        ...workerPoolDefinition,
+        build: <T>(config: never, context: BuildContext) => {
+          const shared = seen.has(context.accountState);
+          seen.add(context.accountState);
+          return workerPoolDefinition.build<T>(config, {
+            ...context,
+            accountState: shared
+              ? workerPoolAccount(SMALL_ACCOUNT.accountWorkers)
+              : context.accountState,
+          });
+        },
+      };
+      expect(firstViolation(def)).toMatch(
+        /account limit accountWorkers isn't shared/,
+      );
+    });
+
+    // Fails if the sharing check stops testing a member's rejections
+    // against the account's limits: here the account has room.
+    it("a reason used while the account's limit has room", () => {
+      const def = broken(workerPoolDefinition, () => ({
+        arrive: (input): Effect<number>[] => [
+          { kind: "rejected", request: input.request, reason: "account-full" },
+        ],
+      }));
+      const report = checkComponentContract(def, {
+        sharingQuotas: SMALL_ACCOUNT,
+      });
+      // The single-member run can't tell: no limit of the member declares
+      // the reason. Only the account's limit does, in the sharing check.
+      expect(report.violations[0]).toMatch(
+        /account limit accountWorkers: rejected as "account-full" while accountWorkers had room/,
+      );
+    });
+
+    // Fails if the sharing check gives up silently on a limit one member
+    // can't fill, as with quotas out of the pool's own reach.
+    it("account quotas that one member can't fill", () => {
+      expect(
+        checkComponentContract(workerPoolDefinition).violations[0],
+      ).toMatch(/account limit accountWorkers wasn't full after/);
+    });
+
+    // Fails if the contract stops checking the sharing of a type's limits.
+    it("passes the worker pool's shared account limit", () => {
+      expect(
+        checkComponentContract(workerPoolDefinition, {
+          sharingQuotas: SMALL_ACCOUNT,
+        }).violations,
+      ).toEqual([]);
     });
 
     // Fails if the contract sends the input's request settings without

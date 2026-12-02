@@ -2,7 +2,7 @@ import type { EdgeSettings } from "../model/edge-settings";
 import type { AccountQuotas, StepAction, StepSettings } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
-import type { BuildContext } from "./component-definition";
+import type { AccountState, BuildContext } from "./component-definition";
 import type { RejectionReasons } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 
@@ -60,6 +60,17 @@ export interface ComponentType {
    * `checkQuotas` first.
    */
   parseQuotas(quotas: AccountQuotas): AccountQuotas;
+  /**
+   * The state one account's components of this type share, built from the
+   * account's quotas (as the group stores them) and its components'
+   * configs (as they're stored): both are parsed first, with the defaults
+   * filled in. `undefined` for a type that declares no account limits.
+   * Throws if either is invalid, so check them first.
+   */
+  buildAccountState(
+    quotas: AccountQuotas,
+    configs: readonly unknown[],
+  ): AccountState | undefined;
   /**
    * Parses `config` (applying schema defaults) and builds the behavior.
    * Throws if the config is invalid, so check it when the project loads.

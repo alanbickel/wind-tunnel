@@ -3,18 +3,10 @@ import { ASSUMED_EDGE_EVIDENCE } from "./edge-fields";
 
 export const lambdaFields: TypeFields = {
   type: "lambda",
-  purpose: "runs your code; throttles invocations over its concurrency.",
+  purpose:
+    "runs your code; throttles invocations over its account's concurrency.",
   category: "compute",
   fields: [
-    {
-      key: "concurrency",
-      label: "Concurrency",
-      unit: "invocations",
-      kind: "whole-number",
-      range: { min: 0, minExclusive: false, max: undefined },
-      help: "Invocations running at once before Lambda throttles; 0 turns the function off. In AWS, the function's reserved concurrency, if it has one; otherwise the account's unreserved pool, shared by every function (LMB-1).",
-      evidence: { level: "documented", fidelityId: "LMB-1" },
-    },
     {
       key: "coldStart",
       label: "Cold start",

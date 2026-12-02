@@ -5,6 +5,7 @@ import type { EdgeSettings } from "../../model/edge-settings";
 import { distributionSchema } from "../../random/distribution";
 import type { ComponentBehavior } from "../component-behavior";
 import type {
+  AccountLimits,
   BuildContext,
   ComponentDefinition,
 } from "../component-definition";
@@ -12,7 +13,14 @@ import type { RejectionReasons } from "../error-kind";
 import { ItemStoreBehavior } from "./item-store-behavior";
 import { MessageQueueBehavior } from "./message-queue-behavior";
 import { RefuserBehavior } from "./refuser-behavior";
-import { QUEUE_FULL, WorkerPoolBehavior } from "./worker-pool-behavior";
+import {
+  ACCOUNT_FULL,
+  accountWorkersGauge,
+  isWorkerPoolAccount,
+  QUEUE_FULL,
+  workerPoolAccount,
+  WorkerPoolBehavior,
+} from "./worker-pool-behavior";
 
 // Small, correct definitions for tests of the registry, validation, and the
 // contract checker. They also serve as reference implementations of
@@ -36,13 +44,25 @@ type WorkerPoolConfig = z.infer<typeof workerPoolConfig>;
 
 /**
  * The worker pool's account quotas, for tests of account groups (ADR-0027
- * decision 2.1): strict, with a default for every field. Nothing in a run
- * reads them yet.
+ * decision 2.1): strict, with a default for every field. A run reads
+ * `accountWorkers`: the requests the account's pools hold at once.
+ * `accountRatePerSec` isn't read.
  */
 export const workerPoolQuotas = z.strictObject({
   accountWorkers: z.number().int().min(0).default(100),
   accountRatePerSec: z.number().positive().default(50),
 });
+
+/** The worker pool's account limits: its quotas, and the state its pools share. */
+export const workerPoolAccountLimits: AccountLimits<WorkerPoolConfig> = {
+  quotaSchema: workerPoolQuotas,
+  build: ({ quotas }) => {
+    const account = workerPoolAccount(
+      workerPoolQuotas.parse(quotas).accountWorkers,
+    );
+    return { state: account, limits: [accountWorkersGauge(account)] };
+  },
+};
 
 /**
  * N workers with a wait line in front: ConcurrencyLimit (queue) →
@@ -58,15 +78,22 @@ export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
     serviceTime: { kind: "exponential", meanMs: 10 },
   },
   actions: ["invoke", "read"],
-  accountLimits: { quotaSchema: workerPoolQuotas },
+  accountLimits: workerPoolAccountLimits,
   deliversAsync: false,
-  rejectionReasons: { [QUEUE_FULL.reason]: "throttling" },
+  rejectionReasons: {
+    [QUEUE_FULL.reason]: "throttling",
+    [ACCOUNT_FULL.reason]: "throttling",
+  },
   edgeDefaults: TEST_EDGE_DEFAULTS,
   build<T>(
     config: WorkerPoolConfig,
-    { random }: BuildContext,
+    { random, accountState }: BuildContext,
   ): ComponentBehavior<T> {
+    if (!isWorkerPoolAccount(accountState)) {
+      throw new Error("The worker pool needs its account's shared state");
+    }
     return new WorkerPoolBehavior<T>({
+      account: accountState,
       workers: new CountingSemaphore<T>({
         limit: config.workers,
         whenFull: "queue",

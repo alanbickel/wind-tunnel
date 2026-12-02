@@ -13,12 +13,19 @@ import type { RunGetter } from "./use-run";
 export interface RejectionCase {
   /** Each distinct cause, as "component: reason", in order of first rejection. */
   readonly rejectedAs: readonly string[];
+  /**
+   * Components whose rejections are left out of the "exhausted limit" check
+   * because the limit that refused them is an account's shared pool, which
+   * their own `concurrency` doesn't show until #365 part 2 reports the
+   * account's limits. Remove this when part 2 lands.
+   */
+  readonly sharedPoolRejecters?: readonly string[];
 }
 
 /** Checks the run's rejections against its snapshots' limit declarations. */
 export function describeRejectionReasons(
   getRun: RunGetter,
-  { rejectedAs }: RejectionCase,
+  { rejectedAs, sharedPoolRejecters = [] }: RejectionCase,
 ): void {
   describe("its rejections", () => {
     // Fails if the observer misses rejections, which would let the next
@@ -40,9 +47,14 @@ export function describeRejectionReasons(
     // Fails if a limit declares a reason other than the one its behavior
     // rejects with (RDS `connections` declaring "too-many-connection"), if
     // the wrong limit declares it (DynamoDB's `writeUnits` alone), or if
-    // the snapshots stop carrying each limit's declaration.
+    // the snapshots stop carrying each limit's declaration. Weaker for the
+    // `sharedPoolRejecters` until part 2 of #365 reports the account's limits:
+    // every rejection by those components passes unchecked.
     it("explains every rejection by an exhausted limit that declares its reason", () => {
-      expect(unexplainedRejections(getRun())).toEqual([]);
+      const unexplained = unexplainedRejections(getRun()).filter(
+        (line) => !sharedPoolRejecters.some((id) => line.startsWith(`${id}: `)),
+      );
+      expect(unexplained).toEqual([]);
     });
   });
 }

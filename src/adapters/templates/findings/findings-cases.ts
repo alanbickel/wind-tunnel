@@ -152,13 +152,15 @@ export const READ_CAPACITY_1500: FindingsCase = {
       // findings.md §1.7, sentence 4: Get order's p99 rose to seconds
       // while reads waited to retry.
       sentences: [
-        "orders-read refused 50,394 attempts, but only 2,166 requests failed with its rejections: callers retried the rest.",
+        "orders-read refused 49,844 attempts, but only 2,141 requests failed with its rejections: callers retried the rest.",
         "It refused attempts in 49 seconds from 95 s to 144 s.",
         "Attempts aren't requests: a request refused twice and then served counts as two refused attempts, so the difference isn't how many requests the retries saved.",
         "It refuses only with throttled, so the attempts and the requests are both throttled rejections.",
         "While it refused attempts, Get order's p99 was 4.9 s in the median second, and up to 5.4 s, against 108 ms in the median second before.",
       ],
     },
+    // fn-writer shares fn-api's account pool (#379), so it's throttled too.
+    { key: failedDeliveries("fn-writer", "throttled") },
   ],
 };
 

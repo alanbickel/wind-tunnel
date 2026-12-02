@@ -19,6 +19,7 @@ describe("ComponentRegistryMap", () => {
     expect(r.get("test-worker-pool")?.displayName).toBe("Test worker pool");
     expect(r.get("test-worker-pool")?.rejectionReasons).toEqual({
       "queue-full": "throttling",
+      "account-full": "throttling",
     });
     expect(r.get("nope")).toBeUndefined();
     expect(r.list().map((t) => t.type)).toEqual([
@@ -47,7 +48,10 @@ describe("ComponentRegistryMap", () => {
     const type = registry().get("test-worker-pool");
     const behavior = type?.build<string>(
       { workers: 1, serviceTime: { kind: "constant", valueMs: 5 } },
-      { random: new SeededRandom(1) },
+      {
+        random: new SeededRandom(1),
+        accountState: type.buildAccountState({}, [])?.state,
+      },
     );
     expect(
       behavior?.arrive({

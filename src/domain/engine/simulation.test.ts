@@ -34,7 +34,6 @@ const components: Record<string, Component> = {
     type: "lambda",
     name: "Function",
     config: {
-      concurrency: 100,
       coldStart: constant(0),
       idleTimeoutSec: 600,
       computeTime: constant(20),
@@ -57,7 +56,6 @@ const components: Record<string, Component> = {
     type: "lambda",
     name: "Writer",
     config: {
-      concurrency: 10,
       coldStart: constant(0),
       idleTimeoutSec: 600,
       computeTime: constant(20),
@@ -105,10 +103,18 @@ const lightLoad: Workload = {
   profile: [{ atMs: 0, requestsPerSec: 2 }],
 };
 
+/**
+ * The concurrency of each Lambda function's own account, by component ID:
+ * the function and the writer are each alone in one.
+ */
+const accountConcurrency: Record<string, number> = { fn: 100, writer: 10 };
+
 interface Setup {
   root: Step;
   edges: Edge[];
   overrides?: Record<string, Partial<Component["config"]>>;
+  /** Replaces a function's account's concurrency; see `accountConcurrency`. */
+  concurrency?: Record<string, number>;
   untilMs?: number;
   tickMs?: number;
   /** Replaces the refuser's definition, to break its contract. */
@@ -119,10 +125,12 @@ function run({
   root,
   edges,
   overrides = {},
+  concurrency = {},
   untilMs,
   tickMs,
   refuser,
 }: Setup): SimulationEvent[] {
+  const accounts = Object.entries({ ...accountConcurrency, ...concurrency });
   const project: Project = {
     id: "p",
     name: "Test",
@@ -132,7 +140,12 @@ function run({
         config: { ...c.config, ...overrides[c.id] },
       })),
       edges,
-      accountGroups: [],
+      accountGroups: accounts.map(([id, value]) => ({
+        id: `account-${id}`,
+        name: id,
+        componentIds: [id],
+        quotas: { lambda: { concurrency: value } },
+      })),
     },
     workflows: [{ id: "main", name: "Main", root }],
     workloads: [lightLoad],
@@ -248,7 +261,7 @@ describe("simulate", () => {
         }),
         edge("fn", "db"),
       ],
-      overrides: { fn: { concurrency: 0 } },
+      concurrency: { fn: 0 },
     });
     const failures = ofKind(events, "edge-attempt-failed").filter(
       (e) => e.requestId === 0,
@@ -478,7 +491,7 @@ describe("simulate", () => {
       run({
         root,
         edges: [edge("queue", "writer", { latencyMs: 0 })],
-        overrides: { writer: { concurrency: 0 } },
+        concurrency: { writer: 0 },
       }),
     ).toThrow(/stuck/);
   }, 30_000);

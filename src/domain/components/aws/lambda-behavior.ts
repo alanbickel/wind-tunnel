@@ -9,7 +9,8 @@ import type {
   LimitGauge,
   RefuseWhenFull,
 } from "../component-behavior";
-import { concurrencyGauge, rateGauge } from "../limit-gauges";
+import { concurrencyGauge, rateGauge, type RateSource } from "../limit-gauges";
+import type { LambdaAccountPool } from "./lambda-account-pool";
 
 /**
  * Rejects an invocation that finds every concurrency slot taken, or the
@@ -20,26 +21,54 @@ export const THROTTLED: RefuseWhenFull = {
   reason: "throttled",
 };
 
-export interface LambdaBehaviorDependencies<T> {
-  /** Concurrency slots; full means throttled, not queued. */
-  readonly slots: ConcurrencyLimit<T>;
-  /** Invocations a second, 10 × the concurrency; empty means throttled. */
-  readonly requestRate: RateLimit;
+export interface LambdaBehaviorDependencies {
+  /**
+   * The account's concurrency slots and request rate, shared with its other
+   * functions: full means throttled, not queued.
+   */
+  readonly pool: LambdaAccountPool;
   readonly coldStart: ServiceTime;
   readonly computeTime: ServiceTime;
   /** How long an idle environment stays warm. */
   readonly idleTimeoutMs: number;
 }
 
+/** What one function has used of its account's limits. */
+interface OwnUse {
+  readonly inFlight: number;
+  readonly taken: number;
+  readonly refused: number;
+}
+
+/** The account's bucket, with the function's own `taken` and `refused`. */
+function ownRateSource(bucket: RateLimit, own: () => OwnUse): RateSource {
+  return {
+    ratePerSec: bucket.ratePerSec,
+    burst: bucket.burst,
+    get taken() {
+      return own().taken;
+    },
+    get refused() {
+      return own().refused;
+    },
+    available: (nowMs) => bucket.available(nowMs),
+  };
+}
+
 /**
- * Lambda's run-time state: concurrency slots, the request rate, and warm
- * environments.
+ * One function's run-time state: the warm environments, and its share of
+ * the account's concurrency slots and request rate.
  */
 export class LambdaBehavior<T> implements ComponentBehavior<T> {
   readonly queueDepth = 0;
   readonly limits: readonly LimitGauge[];
-  private readonly slots: ConcurrencyLimit<T>;
+  private readonly slots: ConcurrencyLimit<unknown>;
   private readonly requestRate: RateLimit;
+  /** This function's invocations in progress: its share of the slots. */
+  private inFlight = 0;
+  /** Tokens this function took from the account's bucket, and its requests the bucket refused. */
+  private tokensTaken = 0;
+  private tokensRefused = 0;
   private readonly coldStart: ServiceTime;
   private readonly computeTime: ServiceTime;
   private readonly idleTimeoutMs: number;
@@ -50,28 +79,48 @@ export class LambdaBehavior<T> implements ComponentBehavior<T> {
   private readonly idleSince: number[] = [];
   private coldStarts = 0;
 
-  constructor(dependencies: LambdaBehaviorDependencies<T>) {
-    this.slots = dependencies.slots;
-    this.requestRate = dependencies.requestRate;
+  constructor(dependencies: LambdaBehaviorDependencies) {
+    const { slots, requestRate } = dependencies.pool;
+    this.slots = slots;
+    this.requestRate = requestRate;
     this.coldStart = dependencies.coldStart;
     this.computeTime = dependencies.computeTime;
     this.idleTimeoutMs = dependencies.idleTimeoutMs;
-    this.limits = [
+    this.limits = this.ownLimits();
+  }
+
+  /**
+   * Interim, until the account reports the shared limits itself (#365
+   * part 2): this function's own use of the account's limits, so no metric
+   * changes. The bucket's level is the account's.
+   */
+  private ownLimits(): LimitGauge[] {
+    const own = (): OwnUse => ({
+      inFlight: this.inFlight,
+      taken: this.tokensTaken,
+      refused: this.tokensRefused,
+    });
+    return [
       concurrencyGauge({
         name: "concurrency",
         whenFull: THROTTLED,
-        source: this.slots,
+        source: {
+          limit: this.slots.limit,
+          get inUse() {
+            return own().inFlight;
+          },
+        },
       }),
       rateGauge({
         name: "requestRate",
         whenFull: THROTTLED,
-        source: this.requestRate,
+        source: ownRateSource(this.requestRate, () => own()),
       }),
     ];
   }
 
   get inProgress(): number {
-    return this.slots.inUse;
+    return this.inFlight;
   }
 
   get counters(): Readonly<Record<string, number>> {
@@ -89,6 +138,7 @@ export class LambdaBehavior<T> implements ComponentBehavior<T> {
 
   finish({ nowMs }: FinishInput<T>): Effect<T>[] {
     this.slots.release();
+    this.inFlight--;
     this.idleSince.push(nowMs);
     return [];
   }
@@ -102,8 +152,14 @@ export class LambdaBehavior<T> implements ComponentBehavior<T> {
    */
   private admits(request: T, nowMs: number): boolean {
     if (this.slots.inUse >= this.slots.limit) return false;
-    if (!this.requestRate.tryTake({ nowMs, cost: 1 })) return false;
-    return this.slots.acquire(request) === "admitted";
+    if (!this.requestRate.tryTake({ nowMs, cost: 1 })) {
+      this.tokensRefused++;
+      return false;
+    }
+    this.tokensTaken++;
+    if (this.slots.acquire(request) !== "admitted") return false;
+    this.inFlight++;
+    return true;
   }
 
   /** 0 in a warm environment; otherwise a cold start, which is counted. */

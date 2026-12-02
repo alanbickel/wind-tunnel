@@ -1,6 +1,6 @@
 import type { EventQueue } from "../engine/event-queue";
 import { HeapEventQueue } from "../engine/heap-event-queue";
-import type { StepAction } from "../model/project";
+import type { AccountQuotas, StepAction } from "../model/project";
 import { sample } from "../random/distribution";
 import { type RandomSource } from "../random/random-source";
 import { SeededRandom } from "../random/seeded-random";
@@ -91,6 +91,8 @@ export interface ContractHarnessInput<Config> {
   readonly definition: ComponentDefinition<Config>;
   readonly config: Config;
   readonly scenario: ContractScenario;
+  /** The account's quotas for a type with account limits; `{}` gives the defaults. */
+  readonly accountQuotas?: AccountQuotas;
 }
 
 export interface ContractHarnessDependencies<Config> {
@@ -137,12 +139,20 @@ export function createContractHarness<Config>({
   definition,
   config,
   scenario,
+  accountQuotas = {},
 }: ContractHarnessInput<Config>): ContractHarness<Config> {
+  // The component under test is alone in its account.
+  const { accountLimits } = definition;
+  const accountState = accountLimits?.build({
+    quotas: accountLimits.quotaSchema.parse(accountQuotas),
+    configs: [config],
+  }).state;
   return new ContractHarness({
     definition,
     scenario,
     behavior: definition.build<number>(config, {
       random: new SeededRandom(scenario.seed + 1),
+      accountState,
     }),
     events: new HeapEventQueue<HarnessScheduledWork>(),
     random: new SeededRandom(scenario.seed),

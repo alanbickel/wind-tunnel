@@ -6,7 +6,9 @@ import type {
 } from "../components/component-behavior";
 import {
   messageQueueDefinition,
+  workerPoolAccountLimits,
   workerPoolDefinition,
+  workerPoolQuotas,
 } from "../components/testing/fake-definitions";
 import { SeededRandom } from "../random/seeded-random";
 import { handleKind, type KindHandlers } from "../shared/kind-handlers";
@@ -39,7 +41,13 @@ describe("traces", () => {
         queueCapacity: 1,
         serviceTime: { kind: "constant", valueMs: 10 },
       },
-      { random },
+      {
+        random,
+        accountState: workerPoolAccountLimits.build({
+          quotas: workerPoolQuotas.parse({}),
+          configs: [],
+        }).state,
+      },
     );
     const poolRows: string[][] = [];
     const onPool = (timeMs: number, call: string, effects: Effect<string>[]) =>
@@ -172,12 +180,18 @@ describe("traces", () => {
 
     const fn = lambdaDefinition.build<string>(
       {
-        concurrency: 2,
         coldStart: { kind: "constant", valueMs: 300 },
         idleTimeoutSec: 60,
         computeTime: { kind: "constant", valueMs: 20 },
       },
-      { random },
+      {
+        random,
+        // An account whose concurrency is 2.
+        accountState: lambdaDefinition.accountLimits?.build({
+          quotas: { concurrency: 2 },
+          configs: [],
+        }).state,
+      },
     );
     const lambda = recorder(fn);
     lambda.record(

@@ -1,17 +1,39 @@
-import type { RequestSettings } from "../components/component-behavior";
+import type {
+  LimitGauge,
+  RequestSettings,
+} from "../components/component-behavior";
 import type {
   ComponentRegistry,
   ComponentType,
 } from "../components/component-registry";
-import type { Project, Step, Workflow, Workload } from "../model/project";
+import {
+  IMPLICIT_ACCOUNT_ID,
+  type AccountQuotas,
+  type Architecture,
+  type Component,
+  type Project,
+  type Step,
+  type Workflow,
+  type Workload,
+} from "../model/project";
 import { stepsOfWorkflow } from "../model/step-tree";
 import { resolveRetry } from "./resolve-retry";
 import type { RuntimeComponent, RuntimeEdge, Visit } from "./runtime-records";
 import type { RandomStreams } from "./simulation-events";
 import type { Topology } from "./topology";
 
+/** The views of one account's shared limits for one type. */
+export interface AccountLimitViews {
+  readonly accountId: string;
+  /** The type whose components share them. */
+  readonly type: string;
+  readonly limits: readonly LimitGauge[];
+}
+
 export interface ProjectTopologyInput {
   readonly components: ReadonlyMap<string, RuntimeComponent>;
+  /** Every account's shared limits, in the order the engine built them. */
+  readonly accountLimits: readonly AccountLimitViews[];
   /** Each edge with its retries resolved against its target's type. */
   readonly edges: readonly RuntimeEdge[];
   readonly workflows: readonly Workflow[];
@@ -22,6 +44,8 @@ export interface ProjectTopologyInput {
 /** A `Topology` over maps built once, at the start of a run. */
 export class ProjectTopology implements Topology {
   private readonly components: ReadonlyMap<string, RuntimeComponent>;
+  /** The shared limits of every account, for the run to read (ADR-0027 decision 6.1). */
+  readonly accountLimits: readonly AccountLimitViews[];
   /** Keyed by `edgeKey(from, to)`. */
   private readonly edges: ReadonlyMap<string, RuntimeEdge>;
   private readonly workflows: ReadonlyMap<string, Workflow>;
@@ -29,6 +53,7 @@ export class ProjectTopology implements Topology {
 
   constructor(input: ProjectTopologyInput) {
     this.components = input.components;
+    this.accountLimits = input.accountLimits;
     this.edges = indexEdges(input.edges);
     this.workflows = new Map(input.workflows.map((w) => [w.id, w]));
     this.settings = input.settings;
@@ -84,9 +109,11 @@ export interface TopologyInput {
  */
 export function buildTopology(input: TopologyInput): ProjectTopology {
   const { workflows } = input.project;
-  const components = buildComponents(input);
+  const accounts = buildAccounts(input);
+  const components = buildComponents(input, accounts.stateOf);
   return new ProjectTopology({
     components,
+    accountLimits: accounts.limits,
     edges: resolveEdges(input),
     workflows,
     settings: parseStepSettings(input),
@@ -103,12 +130,91 @@ export function findWorkload(project: Project, workloadId: string): Workload {
   return workload;
 }
 
+/** One account's members, and the quotas its group stores for their types. */
+interface AccountMembers {
+  readonly accountId: string;
+  /** In the order they're listed (a group's) or in the project (the implicit account's). */
+  readonly components: readonly Component[];
+  readonly quotas: Readonly<Record<string, AccountQuotas>>;
+}
+
+/**
+ * The accounts that have members, in the order their shared state is built
+ * (ADR-0027 decision 3.1): account groups in the project's order, then the
+ * implicit account, which holds the components in no group, at the types'
+ * default quotas.
+ */
+function accountsWithMembers({
+  components,
+  accountGroups,
+}: Architecture): AccountMembers[] {
+  const byId = new Map(components.map((c) => [c.id, c]));
+  const grouped = new Set(accountGroups.flatMap((g) => g.componentIds));
+  const groups = accountGroups.map((group) => ({
+    accountId: group.id,
+    components: group.componentIds.flatMap((id) => byId.get(id) ?? []),
+    quotas: group.quotas,
+  }));
+  const implicit = {
+    accountId: IMPLICIT_ACCOUNT_ID,
+    components: components.filter((c) => !grouped.has(c.id)),
+    quotas: {},
+  };
+  return implicit.components.length === 0 ? groups : [...groups, implicit];
+}
+
+/** The state each account's members share, by type, and where to find it. */
+interface BuiltAccounts {
+  /** The state a component takes from its account, by component ID. */
+  readonly stateOf: ReadonlyMap<string, unknown>;
+  /** The views of every shared limit, in build order. */
+  readonly limits: readonly AccountLimitViews[];
+}
+
+/**
+ * Builds one shared state for each account and each type with members in it
+ * that declares account limits, before any member is built. The engine
+ * never looks inside a state; it hands it to the members' `build`.
+ */
+function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
+  const stateOf = new Map<string, unknown>();
+  const limits: AccountLimitViews[] = [];
+  const built = accountsWithMembers(project.architecture).flatMap((account) =>
+    [...membersByType(account.components)].flatMap(([type, members]) => {
+      const state = registry.get(type)?.buildAccountState(
+        account.quotas[type] ?? {},
+        members.map((m) => m.config),
+      );
+      return state === undefined
+        ? []
+        : [{ accountId: account.accountId, type, members, state }];
+    }),
+  );
+  for (const { accountId, type, members, state } of built) {
+    for (const member of members) stateOf.set(member.id, state.state);
+    limits.push({ accountId, type, limits: state.limits });
+  }
+  return { stateOf, limits };
+}
+
+/** Components by type, types in the order their first component appears. */
+function membersByType(
+  components: readonly Component[],
+): Map<string, Component[]> {
+  const byType = new Map<string, Component[]>();
+  for (const component of components) {
+    const members = byType.get(component.type) ?? [];
+    members.push(component);
+    byType.set(component.type, members);
+  }
+  return byType;
+}
+
 /** Builds each component's behavior from its type in the registry. */
-function buildComponents({
-  project,
-  registry,
-  random,
-}: TopologyInput): Map<string, RuntimeComponent> {
+function buildComponents(
+  { project, registry, random }: TopologyInput,
+  accountStates: ReadonlyMap<string, unknown>,
+): Map<string, RuntimeComponent> {
   const components = new Map<string, RuntimeComponent>();
   for (const component of project.architecture.components) {
     const type = registry.get(component.type);
@@ -117,6 +223,7 @@ function buildComponents({
     }
     const behavior = type.build<Visit>(component.config, {
       random: random(`component:${component.id}`),
+      accountState: accountStates.get(component.id),
     });
     components.set(component.id, {
       id: component.id,

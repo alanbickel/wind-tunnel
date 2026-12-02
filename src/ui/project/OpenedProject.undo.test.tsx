@@ -62,9 +62,9 @@ function pressCtrl(key: string, shiftKey = false): void {
   fireEvent.keyDown(target, { key, ctrlKey: true, shiftKey });
 }
 
-function concurrencyIn(record: ProjectRecord): unknown {
+function idleTimeoutIn(record: ProjectRecord): unknown {
   const fn = record.project.architecture.components.find((c) => c.id === "fn");
-  return fn?.config["concurrency"];
+  return fn?.config["idleTimeoutSec"];
 }
 
 /** Saves to memory, holding the first save until `release`, and logs each. */
@@ -129,10 +129,10 @@ describe("OpenedProject's undo and redo", () => {
     renderOpenedProject();
     select("Function (Lambda)");
 
-    typeAndLeave(field("Concurrency"), "50");
+    typeAndLeave(field("Idle timeout"), "50");
 
     expect(historyButton("Undo").getAttribute("title")).toBe(
-      "Undo change Function's concurrency",
+      "Undo change Function's idle timeout",
     );
     expect(historyButton("Redo").getAttribute("title")).toBe("Redo");
   });
@@ -149,22 +149,22 @@ describe("OpenedProject's undo and redo", () => {
     expect(historyButton("Redo").getAttribute("aria-disabled")).toBe("true");
     select("Function (Lambda)");
 
-    typeAndLeave(field("Concurrency"), "50");
+    typeAndLeave(field("Idle timeout"), "50");
     expect(historyButton("Undo").textContent).toBe(
-      "Undo change Function's concurrency",
+      "Undo change Function's idle timeout",
     );
     expect(historyButton("Undo").getAttribute("aria-disabled")).toBe("false");
     fireEvent.click(historyButton("Undo"));
 
     expect(undoneRegion()).toBe(region);
-    expect(region.textContent).toBe("Undid: change Function's concurrency.");
+    expect(region.textContent).toBe("Undid: change Function's idle timeout.");
     expect(historyButton("Undo").getAttribute("aria-disabled")).toBe("true");
     expect(historyButton("Redo").textContent).toBe(
-      "Redo change Function's concurrency",
+      "Redo change Function's idle timeout",
     );
     fireEvent.click(historyButton("Redo"));
-    expect(region.textContent).toBe("Redid: change Function's concurrency.");
-    expect(field("Concurrency").value).toBe("50");
+    expect(region.textContent).toBe("Redid: change Function's idle timeout.");
+    expect(field("Idle timeout").value).toBe("50");
   });
 
   // Fails if an undo or a redo doesn't save, saves more than once, or
@@ -194,23 +194,23 @@ describe("OpenedProject's undo and redo", () => {
   it("undoes with Ctrl+Z, except in a text field, and redoes with Ctrl+Y", async () => {
     const { projects } = renderOpenedProject();
     select("Function (Lambda)");
-    const before = field("Concurrency").value;
-    typeAndLeave(field("Concurrency"), "50");
-    await savedRecord(projects, (r) => concurrencyIn(r) === 50);
+    const before = field("Idle timeout").value;
+    typeAndLeave(field("Idle timeout"), "50");
+    await savedRecord(projects, (r) => idleTimeoutIn(r) === 50);
 
-    field("Concurrency").focus();
+    field("Idle timeout").focus();
     pressCtrl("z");
-    expect(field("Concurrency").value).toBe("50");
+    expect(field("Idle timeout").value).toBe("50");
     expect(undoneRegion().textContent).toBe("");
 
     historyButton("Undo").focus();
     pressCtrl("z");
-    expect(field("Concurrency").value).toBe(before);
+    expect(field("Idle timeout").value).toBe(before);
     pressCtrl("Z", true);
-    expect(field("Concurrency").value).toBe("50");
+    expect(field("Idle timeout").value).toBe("50");
     pressCtrl("z");
     pressCtrl("y");
-    expect(field("Concurrency").value).toBe("50");
+    expect(field("Idle timeout").value).toBe("50");
   });
 
   // Fails if undoing back to what ran doesn't make the run current again,
@@ -223,7 +223,7 @@ describe("OpenedProject's undo and redo", () => {
     // After a run the text version adds the component's status.
     select("Function (Lambda): ok");
 
-    typeAndLeave(field("Concurrency"), "50");
+    typeAndLeave(field("Idle timeout"), "50");
     expect(statusRegions()[1].textContent).toBe("Out of date");
     fireEvent.click(historyButton("Undo"));
 

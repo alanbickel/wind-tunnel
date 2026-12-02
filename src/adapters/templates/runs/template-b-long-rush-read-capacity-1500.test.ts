@@ -23,6 +23,13 @@ describe("Template B, long rush, read capacity 1,500", () => {
   });
   describeFindings(run, READ_CAPACITY_1500);
   describeRejectionReasons(run, {
-    rejectedAs: ["orders-read: throttled", "fn-api: throttled"],
+    // fn-writer shares fn-api's account, so it's throttled once fn-api's
+    // reads fill the account's pool (#379).
+    rejectedAs: [
+      "orders-read: throttled",
+      "fn-api: throttled",
+      "fn-writer: throttled",
+    ],
+    sharedPoolRejecters: ["fn-api", "fn-writer"],
   });
 });

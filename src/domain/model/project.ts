@@ -64,6 +64,14 @@ export interface Edge {
 export type AccountQuotas = Readonly<Record<string, unknown>>;
 
 /**
+ * The id of the implicit account, the one the components in no account
+ * group are in (ADR-0027 decisions 1.2 and 6.1). No account group's id can
+ * equal it: `validateAccountGroups` refuses one, and the commands never
+ * make one. The run's snapshots key the account by it.
+ */
+export const IMPLICIT_ACCOUNT_ID = "implicit-account";
+
+/**
  * An account and Region group: the scope of the account-level limits its
  * components share, by type (ADR-0026, ADR-0027). A component is in at
  * most one. Components in none are in the implicit account, which nothing

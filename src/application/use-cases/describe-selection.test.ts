@@ -155,13 +155,13 @@ describe("DescribeSelection", () => {
   it("shows the component's value beside the type's default", () => {
     const project = withConfig("fn", {
       ...sample.architecture.components[1]?.config,
-      concurrency: 50,
+      idleTimeoutSec: 50,
     });
 
-    const concurrency = componentIn(project, "fn").settings[0];
+    const idleTimeout = componentIn(project, "fn").settings[1];
 
-    expect(concurrency?.value).toBe("50 invocations");
-    expect(concurrency?.defaultNote).toBe("Default 1,000: documented (LMB-1).");
+    expect(idleTimeout?.value).toBe("50 s");
+    expect(idleTimeout?.defaultNote).toMatch(/^Default 600: /);
   });
 
   // Fails if a setting no descriptor covers is dropped, hiding part of the

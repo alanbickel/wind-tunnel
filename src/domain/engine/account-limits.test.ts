@@ -186,8 +186,7 @@ describe("account limits in the engine", () => {
     expect(kinds(invokeAndFinish("c"))).toEqual(["started"]);
   });
 
-  // Fails if the engine builds a state for a type that declares no account
-  // limits, or reports a shared limit once per member.
+  // Fails if the engine reports a shared limit once per member.
   it("reports each account's limits once, by type", () => {
     const { topology } = invoker(["a", "b"], [account("g", ["a", "b"])]);
 

@@ -118,7 +118,7 @@ Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createA
 | `type` | Built from | Rejects with (`rejectionReasons`, with each one's error kind) | Key config | Reports limits (when full) |
 |---|---|---|---|---|
 | `api-gateway` | `RateLimit` → overhead | `throttled` (HTTP 429): throttling | `ratePerSec`, `burst`, `overhead` | `requestRate` (refuses) |
-| `lambda` | `ConcurrencyLimit` (reject) + `RateLimit` of 10 × concurrency a second + warm environments → cold start + compute | `throttled`: throttling | `concurrency`, `coldStart`, `idleTimeoutSec`, `computeTime` | `concurrency`, `requestRate` (both refuse) |
+| `lambda` | `ConcurrencyLimit` (reject) + `RateLimit` of 10 × concurrency a second + warm environments → cold start + compute | `throttled`: throttling | `coldStart`, `idleTimeoutSec`, `computeTime` | `concurrency`, `requestRate` (both refuse; the account's, shared by its Lambda functions) |
 | `dynamodb` | one `RateLimit` for reads, one for writes → latency | `throttled`: throttling | `readUnitsPerSec`, `writeUnitsPerSec`, `burstSec`, `latency` | `readUnits`, `writeUnits` (both refuse) |
 | `rds` | `ConcurrencyLimit` on connections (reject) → `ConcurrencyLimit` on query workers (queue) → query time | `too-many-connections`: transient | `maxConnections`, `queryWorkers`, `queryTime` | `connections` (refuses), `queryWorkers` (waits, holding `connections`) |
 | `s3` | one `RateLimit` for reads, one for writes → a latency for each | `slow-down` (HTTP 503 Slow Down): throttling | `readsPerSec`, `writesPerSec`, `readLatency`, `writeLatency` | `readRate`, `writeRate` (both refuse) |

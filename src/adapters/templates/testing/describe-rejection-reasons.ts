@@ -47,7 +47,9 @@ export function describeRejectionReasons(
     // Fails if a limit declares a reason other than the one its behavior
     // rejects with (RDS `connections` declaring "too-many-connection"), if
     // the wrong limit declares it (DynamoDB's `writeUnits` alone), or if
-    // the snapshots stop carrying each limit's declaration.
+    // the snapshots stop carrying each limit's declaration. Weaker for the
+    // `sharedPoolRejecters` until part 2 of #365 reports the account's limits:
+    // every rejection by those components passes unchecked.
     it("explains every rejection by an exhausted limit that declares its reason", () => {
       const unexplained = unexplainedRejections(getRun()).filter(
         (line) => !sharedPoolRejecters.some((id) => line.startsWith(`${id}: `)),

@@ -109,6 +109,8 @@ describe("DOCUMENT_MIGRATIONS", () => {
       },
     };
 
+    // Fails if the migration keeps a Lambda's `concurrency`, or drops it from
+    // another type's config too.
     it("drops concurrency from every Lambda component's config", () => {
       const result = migrateDocument(v2, DOCUMENT_MIGRATIONS);
       expect(result).toEqual({
@@ -127,6 +129,8 @@ describe("DOCUMENT_MIGRATIONS", () => {
       });
     });
 
+    // Fails if the migration throws or refuses a document with no
+    // `architecture` (the guard on its shape is removed).
     it("leaves a document with no components alone", () => {
       expect(
         migrateDocument({ schemaVersion: 2 }, DOCUMENT_MIGRATIONS),

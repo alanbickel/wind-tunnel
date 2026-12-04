@@ -16,6 +16,7 @@ import {
   share,
   type Message,
 } from "./message";
+import { sharesOf } from "./member-shares";
 import { isAccountEntry, type NoHeadroomEntry } from "./no-headroom";
 import type { VerdictLevel } from "./verdict";
 import type { Phrase, Phrases, Statement } from "./phrase";
@@ -167,13 +168,21 @@ function refuserOf(limits: NoHeadroomEntry): Message {
   return say`its ${listOf(limits.members.map((m) => say`${component(m.componentId)}`))}`;
 }
 
+/** For an account's limits, each member's share, in parentheses. */
+function sharesClause(limits: NoHeadroomEntry): Message {
+  if (!isAccountEntry(limits)) return [];
+  return say` (${sharesOf(limits.members)})`;
+}
+
 /**
  * "orders-db connections ran out in 39 seconds from 14 s to 54 s, and
- * orders-db refused 90 attempts"
+ * orders-db refused 90 attempts"; for an account's limits, the members'
+ * shares follow: "(fn-api started 8,100 requests and peaked at 90 in
+ * progress, and fn-writer ...)".
  */
 function ranOutClause(limits: NoHeadroomEntry, v: Vocabulary): Message {
   const { secondsOut, window } = limits;
-  return say`${limitNamesOf(limits, v)} ran out in ${count(secondsOut)} ${plural(secondsOut, ["second", "seconds"])} from ${at(window.fromMs)} to ${at(window.toMs)}, and ${refuserOf(limits)} ${refused(limits)}`;
+  return say`${limitNamesOf(limits, v)} ran out in ${count(secondsOut)} ${plural(secondsOut, ["second", "seconds"])} from ${at(window.fromMs)} to ${at(window.toMs)}, and ${refuserOf(limits)} ${refused(limits)}${sharesClause(limits)}`;
 }
 
 /**

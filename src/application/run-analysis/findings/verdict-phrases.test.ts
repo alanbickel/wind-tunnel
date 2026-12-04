@@ -216,7 +216,7 @@ describe("the verdict's phrases", () => {
                 },
               ],
             },
-            long: "No headroom: Prod's lambda concurrency ran out in 2 seconds from 0ms to 2000ms, and its fn and fn-batch refused 3 attempts; no request failed with its rejections.",
+            long: "No headroom: Prod's lambda concurrency ran out in 2 seconds from 0ms to 2000ms, and its fn and fn-batch refused 3 attempts (fn started 8 requests and peaked at 5 in progress and fn-batch started 2 requests and peaked at 1 in progress); no request failed with its rejections.",
             short: "Prod's lambda concurrency ran out and refused 3 attempts",
           },
           {

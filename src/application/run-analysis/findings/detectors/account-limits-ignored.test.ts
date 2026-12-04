@@ -49,26 +49,36 @@ const consumers: AccountLimitUse = {
   whenFull: { kind: "wait", holds: undefined },
 };
 
+const limits = [workers, slots, bucket, consumers];
+const flow = { peakQueueDepth: 5, queueDepth: 5 };
+
 /** A run whose every second leaves the account's limits all used. */
-const run = accountRun(
-  [1, 2, 3].map(() => ({
-    fn: { peakQueueDepth: 5, queueDepth: 5 },
-    limits: [workers, slots, bucket, consumers],
-  })),
+const accountsRun = accountRun([1, 2, 3].map(() => ({ fn: flow, limits })));
+
+/** The same limits, and the same flow, as limits of fn itself. */
+const componentRun = accountRun(
+  [1, 2, 3].map(() => ({ fn: { ...flow, limits }, limits: [] })),
 );
 
 // These three detectors say what happened at one component: a held limit
 // of its own, its drained bucket, the messages waiting for it. An account's
 // limits are shared, so what they cause is told at the account's refusals
-// (limit-refused), and these leave them alone. Each fails if a detector
-// reads an account's limit as a component's, which would put a finding on a
-// component, with a limit it doesn't have.
+// (limit-refused), and these leave them alone.
 describe.each<[string, Detector]>([
   ["waiting-holds-limit", waitingHoldsLimitDetector(catalog)],
   ["bucket-drained", bucketDrainedDetector(catalog)],
   ["backlog", backlogDetector(catalog)],
 ])("%s with an account's limits", (_name, detector) => {
+  // Fails if the run can't make the detector fire: a finding on the same
+  // limits as fn's own proves the account case below isn't empty for want
+  // of another condition.
+  it("finds something at the same limits when fn has them", () => {
+    expect(detector.detect(componentRun)).not.toEqual([]);
+  });
+
+  // Fails if the detector reads `reportedLimits`, not `componentLimits`:
+  // it would put a finding on a component, with a limit it doesn't have.
   it("finds nothing at limits no component has", () => {
-    expect(detector.detect(run)).toEqual([]);
+    expect(detector.detect(accountsRun)).toEqual([]);
   });
 });

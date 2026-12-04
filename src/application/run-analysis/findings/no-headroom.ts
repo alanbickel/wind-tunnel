@@ -47,7 +47,11 @@ export interface RefusingAccountLimits extends Omit<
   readonly type: string;
   /** The account's name: "the default account", or the group's name. */
   readonly account: string;
-  /** `rejected` is the members' refusals, summed. */
+  /**
+   * `rejected` is every member's refusals in those seconds, summed. It
+   * doesn't split refusals by reason, so a member's own limit's refusals
+   * count too.
+   */
   readonly members: readonly AccountMember[];
 }
 

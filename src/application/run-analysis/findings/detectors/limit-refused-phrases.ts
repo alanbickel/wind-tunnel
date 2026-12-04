@@ -9,6 +9,7 @@ import {
   type PluralForms,
 } from "../message";
 import type { AccountMember } from "../account-members";
+import { sharesOf } from "../member-shares";
 import type { Phrases, Statement } from "../phrase";
 import type { Vocabulary } from "../vocabulary";
 
@@ -117,16 +118,6 @@ function where({ secondsOut, secondsFailing }: Coverage): Message {
     return say`in every second with these failures`;
   }
   return say`in ${count(secondsOut)} of the ${count(secondsFailing)} seconds with these failures`;
-}
-
-/** Each member's share: "fn-api started 8,100 requests and peaked at 90 in progress, and ...". */
-function sharesOf(members: readonly AccountMember[]): Message {
-  return listOf(
-    members.map(
-      (m) =>
-        say`${component(m.componentId)} started ${count(m.started)} ${plural(m.started, ["request", "requests"])} and peaked at ${count(m.peakInProgress)} in progress`,
-    ),
-  );
 }
 
 /** The limit's name, as its component's type words it. */

@@ -20,12 +20,18 @@ const fnConcurrency: LimitUse = {
 describe("noHeadroom", () => {
   // Fails if a component's own limit and its account's limit, both out in
   // the same second, are merged into one entry, or the account's refusals
-  // are counted from only one member (fn-batch refuses 2, fn refuses 3).
+  // are counted from only one member (fn-batch refuses 2, fn refuses 3), or
+  // the account's members are left out, with their shares.
   it("lists a component's limit and an account's separately, the account counting every member's refusals", () => {
     const run = accountRun([
       {
-        fn: { rejected: 3, limits: [fnConcurrency] },
-        fnBatch: { rejected: 2 },
+        fn: {
+          rejected: 3,
+          arrivals: 8,
+          peakInProgress: 5,
+          limits: [fnConcurrency],
+        },
+        fnBatch: { rejected: 2, arrivals: 2, peakInProgress: 1 },
         limits: [accountConcurrency(10, 5)],
       },
     ]);
@@ -41,6 +47,10 @@ describe("noHeadroom", () => {
       type: "lambda",
       account: "Prod",
       rejected: 5,
+      members: [
+        { componentId: "fn", started: 8, peakInProgress: 5 },
+        { componentId: "fn-batch", started: 2, peakInProgress: 1 },
+      ],
     });
   });
 

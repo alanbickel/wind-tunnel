@@ -84,6 +84,8 @@ flowchart LR
 
 A project is checked in two groups ([ADR-0019](../adr/0019-edit-projects-with-commands-and-save-each-change.md)). The **architecture checks** (components, their settings and names, edges, unique IDs) must pass for a project to be saved or opened. The **run checks** (each workflow's steps, each workload's mix and profile) find **run issues**, which save and open with the project and stop only a run of the workloads they affect: `RunSimulation` refuses such a workload, and the top bar says why.
 
+Some limits belong to an AWS account, not to a component: every Lambda function in an account takes from one concurrency pool. An **account group** lists the components that share an account, and a component in no group is in the **implicit account**, with AWS's default quotas. A type declares which of its limits are the account's (`accountLimits`), and the engine builds the state its members share. [ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decides this; the [engine guide](simulation-engine.md#how-accounts-share-limits) says how a run does it, and [Account limits](component-definitions.md#account-limits) how a type declares them.
+
 For how these fit together in code, including workflows as call trees and the validation rules, see [The domain model](domain-model.md).
 
 ## The guides in this folder
@@ -146,6 +148,7 @@ flowchart TB
 |---|---|---|
 | A new field or consistency rule on projects, workflows, or workloads | `src/domain/model/` | Decide its group: an architecture rule goes in `validateArchitecture` and stops a save; a workflow or workload rule is a run issue (a new kind in `run-issue.ts`, found by `findStepIssues` or `findWorkloadIssues`, and worded in `application/run-checks/run-issue-phrases.ts`) and stops only a run. Update the document schema and mapper in `src/adapters/persistence/`; an edge's settings are checked by `edgeSettingsSchema` in `src/domain/model/edge-settings.ts`, which the document schema builds on. A change old documents can't satisfy needs a new `schemaVersion` and a migration in `document-migrations.ts`, which `loadProject` runs before the schema. See [The domain model](domain-model.md). |
 | A new cloud service type (e.g. Kinesis) | `src/domain/components/aws/` | Register it in `createAwsComponentRegistry`; don't edit the engine. Must pass `checkComponentContract`. See [Component definitions](component-definitions.md). |
+| A limit that all of a type's components in an account share (e.g. Lambda's concurrency) | `accountLimits` on that type's definition in `src/domain/components/aws/` | The engine builds the shared state and passes it to each member; don't edit the engine. See [Account limits](component-definitions.md#account-limits). |
 | A new metric for one service type (e.g. Lambda warm instances) | That type's definition in `src/domain/components/aws/` | Expose it as a gauge or counter on the behavior; the engine and collector pass it through. See [How metrics work](metrics.md). |
 | A new capacity behavior (e.g. token bucket variant) | `src/domain/behaviors/` | Keep it small and composable. |
 | A new user action (e.g. "duplicate architecture") | `src/application/use-cases/` | Depend on ports, not concrete adapters. |

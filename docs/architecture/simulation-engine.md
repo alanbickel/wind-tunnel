@@ -136,6 +136,16 @@ flowchart LR
 
 Under load, queries wait for one of the 16 workers while still holding a connection. Waiting longer means more connections are held at once, until the 90th is taken and new requests fail.
 
+## How accounts share limits
+
+Some limits belong to an AWS account, so every component of the type in the account takes from one pool ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md)). The topology ([`project-topology.ts`](../../src/domain/engine/project-topology.ts)) builds the state before any component:
+
+1. It lists the accounts that have members: the account groups in the project's order, then the implicit account, which holds the components in no group.
+2. For each account, and each type with members in it that declares `accountLimits`, it calls the type's `buildAccountState` once, with the quotas the group stores for the type (none for the implicit account) and the members' configs.
+3. It builds each member with that state in `BuildContext.accountState`, as it hands over the run's randomness. The engine never looks inside the state, so it knows no type by name.
+
+The members' behaviors take from the state and still only return effects. The engine calls behaviors one at a time, so a shared pool needs no locking. The state also gives the account's limit views, and the tick sampler reads them after every call into any member, not only on ticks, so an account's peaks are exact ([ADR-0014](../adr/0014-components-report-their-limits.md)). The [metrics guide](metrics.md) says how they're reported.
+
 ## How a profile becomes arrivals
 
 A workload's profile is a list of points (time, requests per second). [`rateAt`](../../src/domain/engine/arrivals.ts) draws a straight line between neighboring points, and [`PoissonArrivalProcess`](../../src/domain/engine/poisson-arrival-process.ts) turns that line into arrival times by **thinning**: it draws candidate arrivals at the highest rate of any point, then keeps each candidate at time *t* with probability `rateAt(t) / highest rate`. Arrivals stop at the workload's `durationMs`.

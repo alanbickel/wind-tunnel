@@ -14,9 +14,10 @@ Verdict: 3,943 of 273,541 answered requests failed
 2. 1,802 requests failed with fn-api: throttled
    - that's 0.6% of the 273,541 answered
    - the most in one second was 176, ending at 116 s
-   - no limit of fn-api refuses with throttled
+   - the default account's lambda concurrency, which fn-api shares, held all 1,000 slots
    - every attempt fn-api refused failed a request
    - the last failure was at 140 s, with none in the 60 s after it
+   - after the last failure, the default account's lambda concurrency peaked at 978 of 1,000
 
 3. work queued in orders-queue finished past the 29 s API Gateway waits for fn-api
    - the p99 of deliveries was over 29 s in 38 seconds
@@ -37,7 +38,7 @@ Verdict: 3,943 of 273,541 answered requests failed
 5. fn-writer refused 257 deliveries from orders-queue with throttled
    - that's 257 of orders-queue's 54,359 delivery attempts (0.4%)
    - a failed delivery waits in orders-queue's backlog again
-   - no limit of fn-writer refuses with throttled
+   - the default account's lambda concurrency, which fn-writer shares, held all 1,000 slots
    - every attempt fn-writer refused failed a delivery
    - the last failed at 140 s, with none in the 60 s after it
    - orders-queue had no messages waiting at the end

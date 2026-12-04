@@ -15,7 +15,7 @@ import { findingKey } from "../finding-key";
 import {
   exhaustedIn,
   limitUseIn,
-  reportedLimits,
+  componentLimits,
   type LimitRef,
 } from "../limit-ref";
 import {
@@ -73,7 +73,9 @@ const HOLDS: KindHandlers<WhenFull, string | undefined> = {
 };
 
 function heldPairs(run: RunSoFar): HeldPair[] {
-  const limits = reportedLimits(run);
+  // Waiting work holds another limit of its own component; an account's
+  // shared limits make no work wait (Lambda's refuses), so they aren't pairs.
+  const limits = componentLimits(run);
   return limits.flatMap(({ componentId, use }) => {
     const heldName = handleKind(HOLDS, use.whenFull);
     const held = limits.find(

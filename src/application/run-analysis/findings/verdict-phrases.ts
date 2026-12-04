@@ -1,6 +1,6 @@
 import type { LimitUse } from "../../../domain/metrics/metrics-snapshot";
 import { lookup } from "../../../domain/shared/kind-handlers";
-import type { ComponentLimitPeak } from "../limit-peaks";
+import { ownerName, type LimitPeak } from "../limit-peaks";
 import type { WorkflowTotals } from "../run-totals";
 import { STATUS_WORDS } from "../status-words";
 import type { Headroom, WarmUp } from "./headroom";
@@ -16,7 +16,8 @@ import {
   share,
   type Message,
 } from "./message";
-import type { RefusingLimits } from "./no-headroom";
+import { sharesOf } from "./member-shares";
+import { isAccountEntry, type NoHeadroomEntry } from "./no-headroom";
 import type { VerdictLevel } from "./verdict";
 import type { Phrase, Phrases, Statement } from "./phrase";
 import { limitsOf, type Vocabulary } from "./vocabulary";
@@ -42,7 +43,7 @@ export interface VerdictSummaryStatement extends Statement {
 export interface NoHeadroomStatement extends Statement {
   readonly kind: "no-headroom";
   /** One per component, in project order. */
-  readonly refusing: readonly RefusingLimits[];
+  readonly refusing: readonly NoHeadroomEntry[];
 }
 
 /** The limit closest to refusing work, with its peak. */
@@ -141,8 +142,15 @@ const SUMMARY: Phrase<VerdictSummaryStatement> = {
   },
 };
 
-/** "orders-db connections", or "table readUnits and writeUnits" */
-function limitNamesOf(limits: RefusingLimits, v: Vocabulary): Message {
+/**
+ * "orders-db connections", or "table readUnits and writeUnits"; for an
+ * account's, "the default account's lambda concurrency".
+ */
+function limitNamesOf(limits: NoHeadroomEntry, v: Vocabulary): Message {
+  if (isAccountEntry(limits)) {
+    const names = listOf(limits.limitNames.map((name) => say`${name}`));
+    return say`${limits.account}'s ${limits.type} ${names}`;
+  }
   const { componentId, limitNames } = limits;
   const limit = limitsOf(v, componentId);
   const names = listOf(limitNames.map((name) => say`${limit(name)}`));
@@ -150,17 +158,31 @@ function limitNamesOf(limits: RefusingLimits, v: Vocabulary): Message {
 }
 
 /** "refused 90 attempts" */
-function refused({ rejected }: RefusingLimits): Message {
+function refused({ rejected }: NoHeadroomEntry): Message {
   return say`${STATUS_WORDS.refused} ${count(rejected)} ${plural(rejected, ["attempt", "attempts"])}`;
+}
+
+/** Who refused: the component, or the account's members. */
+function refuserOf(limits: NoHeadroomEntry): Message {
+  if (!isAccountEntry(limits)) return say`${component(limits.componentId)}`;
+  return say`its ${listOf(limits.members.map((m) => say`${component(m.componentId)}`))}`;
+}
+
+/** For an account's limits, each member's share, in parentheses. */
+function sharesClause(limits: NoHeadroomEntry): Message {
+  if (!isAccountEntry(limits)) return [];
+  return say` (${sharesOf(limits.members)})`;
 }
 
 /**
  * "orders-db connections ran out in 39 seconds from 14 s to 54 s, and
- * orders-db refused 90 attempts"
+ * orders-db refused 90 attempts"; for an account's limits, the members'
+ * shares follow: "(fn-api started 8,100 requests and peaked at 90 in
+ * progress, and fn-writer ...)".
  */
-function ranOutClause(limits: RefusingLimits, v: Vocabulary): Message {
-  const { componentId, secondsOut, window } = limits;
-  return say`${limitNamesOf(limits, v)} ran out in ${count(secondsOut)} ${plural(secondsOut, ["second", "seconds"])} from ${at(window.fromMs)} to ${at(window.toMs)}, and ${component(componentId)} ${refused(limits)}`;
+function ranOutClause(limits: NoHeadroomEntry, v: Vocabulary): Message {
+  const { secondsOut, window } = limits;
+  return say`${limitNamesOf(limits, v)} ran out in ${count(secondsOut)} ${plural(secondsOut, ["second", "seconds"])} from ${at(window.fromMs)} to ${at(window.toMs)}, and ${refuserOf(limits)} ${refused(limits)}${sharesClause(limits)}`;
 }
 
 /**
@@ -184,19 +206,22 @@ const NO_HEADROOM: Phrase<NoHeadroomStatement> = {
     ),
 };
 
-/** "fn-api concurrency" */
-function limitNameOf(limit: ComponentLimitPeak, v: Vocabulary): Message {
+/** "fn-api concurrency", or "the default account's lambda concurrency". */
+function limitNameOf(limit: LimitPeak, v: Vocabulary): Message {
+  if (limit.owner.kind === "account") {
+    return say`${ownerName(limit)} ${limit.name}`;
+  }
   const { componentId } = limit.owner;
   const name = limitsOf(v, componentId)(limit.name);
   return say`${component(componentId)} ${name}`;
 }
 
 /** "at most 13 of 90 (14.4%)", with the unit for a rate limit. */
-function atMost(limit: ComponentLimitPeak, peak: number): Message {
+function atMost(limit: LimitPeak, peak: number): Message {
   return say`at most ${amountOf(limit, peak)} (${share(peak / limit.limit)})`;
 }
 
-function warmUpClause(limit: ComponentLimitPeak, warmUp: WarmUp): Message {
+function warmUpClause(limit: LimitPeak, warmUp: WarmUp): Message {
   const cold = [...warmUp.coldStarts].map(
     ([id, n]) =>
       say`${component(id)} had ${count(n)} ${plural(n, ["cold start", "cold starts"])}`,
@@ -211,7 +236,7 @@ function warmUpClause(limit: ComponentLimitPeak, warmUp: WarmUp): Message {
  * its level is the number, since that's what refuses (ADR-0014).
  */
 const FLOW_CLAUSES: Readonly<
-  Record<LimitUse["kind"], (limit: ComponentLimitPeak) => Message>
+  Record<LimitUse["kind"], (limit: LimitPeak) => Message>
 > = {
   concurrency: () => [],
   rate: ({ flow }) =>

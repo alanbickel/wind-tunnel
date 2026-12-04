@@ -96,22 +96,20 @@ describe("Lambda's request rate in a run's findings", () => {
     expect(refused("concurrency")).toBe(0);
   });
 
-  // Findings read component limits only until they name an account's
-  // (#365 part 3), so a throttle at fn has no limit to cite here.
-  // Fails if a finding at fn names a limit, which a component no longer has.
-  it("cites no limit for a throttle by the account, until findings name accounts", () => {
-    const atFn = flatten(findRun(runOf(), createDetectors()).findings).filter(
-      (f) => f.key.componentId === "fn",
-    );
-    expect(atFn.length).toBeGreaterThan(0);
-    for (const finding of atFn) {
-      expect(finding.limitNames).toEqual([]);
+  // Fails if the findings at fn stop naming the account's requestRate (the
+  // limit that refused), name concurrency (which has room), or lose the fix
+  // and Learn more for a request rate that runs out before concurrency.
+  it("names requestRate, with a fix, while concurrency has room", () => {
+    const refused = flatten(
+      findRun(runOf(), createDetectors()).findings,
+    ).filter((f) => f.key.componentId === "fn" && f.limitNames.length > 0);
+    expect(refused.length).toBeGreaterThan(0);
+    for (const finding of refused) {
+      expect(finding.limitNames).toEqual(["requestRate"]);
+      expect(finding.fixes.length).toBeGreaterThan(0);
+      expect(finding.learnMore).toBe(
+        "fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
+      );
     }
   });
-
-  // #365 part 3 restores what this test checked: the findings name
-  // requestRate, with its fix and Learn more
-  // ("fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
-  // fidelity LMB-1 and LMB-10), not concurrency.
-  it.todo("names requestRate, with a fix, while concurrency has room");
 });

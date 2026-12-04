@@ -252,7 +252,7 @@ function limitsNamedByFailures({
   const refusals = rejectionsAt(causes, componentId).map((cause) =>
     limitRefused({ run, cause, endedAtComponent: ended }),
   );
-  return new Set(refusals.flatMap((r) => r.limits.map((l) => l.name)));
+  return new Set(refusals.flatMap((r) => r.limits.map((l) => l.use.name)));
 }
 
 /** The component's own rejections that failed requests or deliveries. */

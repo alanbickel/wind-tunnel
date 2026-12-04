@@ -64,7 +64,7 @@ function failureFinding(
   const { run } = context;
   const { componentId, reason } = cause;
   const refusal = refusalOf(cause, context);
-  const limitNames = (refusal?.limits ?? []).map((l) => l.name);
+  const limitNames = (refusal?.limits ?? []).map((l) => l.use.name);
   const window = windowOf(cause, run);
   return {
     key: findingKey({ kind: FAILED_REQUESTS, componentId, reason }),

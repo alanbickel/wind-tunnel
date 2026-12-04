@@ -12,7 +12,7 @@ import { adviceFor, type FindingsCatalog } from "../catalog/type-advice";
 import type { Detector } from "../detector";
 import type { DetectedFinding, Evidence, TimeWindow } from "../finding";
 import { findingKey } from "../finding-key";
-import { limitUseIn, reportedLimits, type LimitRef } from "../limit-ref";
+import { componentLimits, limitUseIn, type LimitRef } from "../limit-ref";
 import {
   addSecond,
   noSeconds,
@@ -65,7 +65,7 @@ const AS_BUCKET: KindHandlers<LimitUse, RateLimitUse | undefined> = {
 };
 
 function buckets(run: RunSoFar): Bucket[] {
-  return reportedLimits(run).flatMap(({ componentId, use }) => {
+  return componentLimits(run).flatMap(({ componentId, use }) => {
     const bucket = handleKind(AS_BUCKET, use);
     return bucket === undefined ? [] : [{ componentId, use: bucket }];
   });

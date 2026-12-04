@@ -3,6 +3,11 @@ import type { LimitUse } from "../../../domain/metrics/metrics-snapshot";
 import { said, sampleFinding, sampleRun } from "../../testing/sample-findings";
 import { count, say } from "./message";
 import { sampleSnapshot } from "../../testing/sample-snapshots";
+import {
+  accountConcurrency,
+  accountRun,
+  GROUP_ID,
+} from "./testing/account-run";
 import { verdictOf } from "./verdict";
 
 /** fn's concurrency of 10, which throttles when full, at `peak`. */
@@ -339,5 +344,53 @@ describe("the verdict's no-headroom line", () => {
     ]);
     expect(verdict.noHeadroom).toEqual([]);
     expect(verdict.noHeadroomLine).toBeUndefined();
+  });
+});
+
+describe("the verdict at an account's limit", () => {
+  // Fails if a limit the account shares is left out of the no-headroom line,
+  // its members' refusals or shares are miscounted, a refusal in a second it
+  // wasn't out is counted, or the limit stays in "closest to failing" too.
+  it("names an account's limit that ran out and refused, with each member's share", () => {
+    const run = accountRun([
+      {
+        fn: { arrivals: 30, peakInProgress: 6, rejected: 3 },
+        fnBatch: { arrivals: 10, peakInProgress: 4, rejected: 1 },
+        limits: [accountConcurrency(10)],
+      },
+      {
+        fn: { arrivals: 5, peakInProgress: 2, rejected: 5 },
+        limits: [accountConcurrency(2)],
+      },
+    ]);
+    const verdict = verdictOf(run, []);
+    expect(verdict.noHeadroom).toEqual([
+      {
+        accountId: GROUP_ID,
+        type: "lambda",
+        account: "Prod",
+        limitNames: ["concurrency"],
+        secondsOut: 1,
+        window: { fromMs: 0, toMs: 1_000 },
+        rejected: 4,
+        members: [
+          { componentId: "fn", started: 30, peakInProgress: 6 },
+          { componentId: "fn-batch", started: 10, peakInProgress: 4 },
+        ],
+      },
+    ]);
+    expect(verdict.headroom).toBeUndefined();
+  });
+
+  // Fails if an account's limit that reached its size but refused nothing
+  // isn't "closest to failing", named by its account.
+  it("makes an account's limit that refused nothing the closest to failing", () => {
+    const run = accountRun([{ limits: [accountConcurrency(10)] }]);
+    const verdict = verdictOf(run, []);
+    expect(verdict.noHeadroomLine).toBeUndefined();
+    expect(verdict.headroom?.limit).toMatchObject({
+      owner: { kind: "account", accountId: GROUP_ID, type: "lambda" },
+      peak: 10,
+    });
   });
 });

@@ -1,7 +1,14 @@
 import type { LimitSize } from "../limit-ref";
 import { amountOf } from "../limit-ref";
-import { at, component, duration, say } from "../message";
+import { at, component, duration, say, type Message } from "../message";
 import type { Phrases, Statement } from "../phrase";
+import type { Vocabulary } from "../vocabulary";
+
+/** What the peak belongs to: the account's limit, or the component's own. */
+function whose(s: LimitPeakedAfterStatement, v: Vocabulary): Message {
+  if (s.account !== undefined) return say`${s.account}`;
+  return say`${component(s.componentId)}'s ${v.limit({ componentId: s.componentId, id: s.limitName })}`;
+}
 
 // What the recovery part of failed-requests says: whether the failures
 // stopped before the run did, and how much of each limit was used after.
@@ -20,6 +27,11 @@ export interface LimitPeakedAfterStatement extends Statement {
   readonly kind: "limit-peaked-after";
   readonly componentId: string;
   readonly limitName: string;
+  /**
+   * The account's limit, e.g. "the default account's lambda concurrency",
+   * when the limit is the component's account's and not its own.
+   */
+  readonly account?: string | undefined;
   readonly limit: LimitSize;
   readonly peak: number;
 }
@@ -50,9 +62,9 @@ export const RECOVERY_PHRASES: Phrases<RecoveryStatement> = {
   },
   "limit-peaked-after": {
     long: (s, v) =>
-      say`After it, ${component(s.componentId)}'s ${v.limit({ componentId: s.componentId, id: s.limitName })} peaked at ${amountOf(s.limit, s.peak)}.`,
+      say`After it, ${whose(s, v)} peaked at ${amountOf(s.limit, s.peak)}.`,
     short: (s, v) =>
-      say`after the last failure, ${component(s.componentId)}'s ${v.limit({ componentId: s.componentId, id: s.limitName })} peaked at ${amountOf(s.limit, s.peak)}`,
+      say`after the last failure, ${whose(s, v)} peaked at ${amountOf(s.limit, s.peak)}`,
   },
   "requests-still-failing": {
     long: ({ finished }) =>

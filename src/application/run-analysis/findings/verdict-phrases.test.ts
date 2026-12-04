@@ -5,7 +5,7 @@ import {
   said,
   type SaidStatement,
 } from "../../testing/sample-findings";
-import type { ComponentLimitPeak } from "../limit-peaks";
+import type { ComponentLimitPeak, LimitPeak } from "../limit-peaks";
 import type { WorkflowTotals } from "../run-totals";
 import { say } from "./message";
 import type { RefusingLimits } from "./no-headroom";
@@ -47,6 +47,14 @@ const requestRate: ComponentLimitPeak = {
   limit: 100,
   peakShare: 0.9,
   flow: { ratePerSec: 50, busiestTakenPerSec: 70 },
+};
+
+/** The account Prod's lambda concurrency of 10, 4 of it held at most. */
+const accountPeak: LimitPeak = {
+  ...peakOf(4),
+  id: "prod lambda concurrency",
+  owner: { kind: "account", accountId: "prod", type: "lambda" },
+  ownerLabel: "Prod",
 };
 
 /** A component's refusing limits that ran out, in 2 seconds from 0 s. */
@@ -187,6 +195,38 @@ describe("the verdict's phrases", () => {
             long: "No headroom: fn concurrency ran out in 2 seconds from 0ms to 2000ms, and fn refused 3 attempts; table readUnits and writeUnits ran out in 2 seconds from 0ms to 2000ms, and table refused 3 attempts; no request failed with their rejections.",
             short:
               "fn concurrency ran out and refused 3 attempts; table readUnits and writeUnits ran out and refused 3 attempts",
+          },
+          {
+            name: "an account's limit that ran out and refused",
+            statement: {
+              kind: "no-headroom",
+              refusing: [
+                {
+                  limitNames: ["concurrency"],
+                  secondsOut: 2,
+                  window: { fromMs: 0, toMs: 2_000 },
+                  rejected: 3,
+                  accountId: "prod",
+                  type: "lambda",
+                  account: "Prod",
+                  members: [
+                    { componentId: "fn", started: 8, peakInProgress: 5 },
+                    { componentId: "fn-batch", started: 2, peakInProgress: 1 },
+                  ],
+                },
+              ],
+            },
+            long: "No headroom: Prod's lambda concurrency ran out in 2 seconds from 0ms to 2000ms, and its fn and fn-batch refused 3 attempts (fn started 8 requests and peaked at 5 in progress and fn-batch started 2 requests and peaked at 1 in progress); no request failed with its rejections.",
+            short: "Prod's lambda concurrency ran out and refused 3 attempts",
+          },
+          {
+            name: "an account's limit closest to failing",
+            statement: {
+              kind: "closest-to-failing",
+              headroom: { limit: accountPeak, warmUp: undefined },
+            },
+            long: "Closest to failing: Prod's lambda concurrency, at most 4 of 10 (0.4).",
+            short: "Prod's lambda concurrency peaked at 4 of 10 (0.4)",
           },
           {
             name: "the limit closest to failing",

@@ -71,7 +71,7 @@ function deliveryFinding(
   const { run } = context;
   const { componentId, reason } = cause;
   const refusal = refusalOf(cause, context);
-  const limitNames = (refusal?.limits ?? []).map((l) => l.name);
+  const limitNames = (refusal?.limits ?? []).map((l) => l.use.name);
   const window = windowOf(cause, run);
   const queues = queuesOf(cause, run);
   const end = endOf(cause, run);

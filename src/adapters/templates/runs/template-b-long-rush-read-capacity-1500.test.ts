@@ -13,7 +13,8 @@ import { useRun } from "../testing/use-run";
 // cut to 1,500 units a second, and its reads strongly consistent, a unit
 // each, so the read bucket drains and throttles. It's the only run whose
 // rejections come from a token bucket, and many of them are retried, as the
-// AWS SDK would: while reads wait to retry, fn-api's concurrency runs out.
+// AWS SDK would: while reads wait to retry, the Lambda concurrency
+// fn-api shares with its account runs out.
 
 describe("Template B, long rush, read capacity 1,500", () => {
   const run = useRun({

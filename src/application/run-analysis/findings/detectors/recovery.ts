@@ -1,7 +1,7 @@
-import type { LimitUse } from "../../../../domain/metrics/metrics-snapshot";
 import { runFinished, type RunSoFar } from "../../run-so-far";
-import { limitUseIn } from "../limit-ref";
+import { accountLimitLabel, isAccountRef, limitUseIn } from "../limit-ref";
 import type { FailureCause } from "./failure-causes";
+import type { RefusedLimit } from "./limit-refused";
 import type {
   LimitPeakedAfterStatement,
   RecoveryStatement,
@@ -15,7 +15,7 @@ import type {
 export interface RecoveryInput {
   readonly run: RunSoFar;
   readonly cause: FailureCause;
-  readonly limits: readonly LimitUse[];
+  readonly limits: readonly RefusedLimit[];
 }
 
 /** When the failures stopped, and how much of each limit was used after. */
@@ -36,7 +36,7 @@ export function recovery(input: RecoveryInput): RecoveryStatement[] {
 
 /** A limit to read after the last failure. */
 interface PeakAfterInput extends RecoveryInput {
-  readonly limit: LimitUse;
+  readonly limit: RefusedLimit;
   /** The index of the last snapshot with a failure. */
   readonly after: number;
 }
@@ -47,7 +47,7 @@ function peakAfter({
   limit,
   after,
 }: PeakAfterInput): LimitPeakedAfterStatement {
-  const ref = { componentId: cause.componentId, name: limit.name };
+  const { ref, use } = limit;
   const peaks = run.snapshots
     .slice(after + 1)
     .map((s) => limitUseIn(s, ref)?.peak ?? 0);
@@ -55,8 +55,11 @@ function peakAfter({
   return {
     kind: "limit-peaked-after",
     componentId: cause.componentId,
-    limitName: limit.name,
-    limit: { kind: limit.kind, limit: limit.limit },
+    limitName: use.name,
+    account: isAccountRef(ref)
+      ? accountLimitLabel(run.project, ref)
+      : undefined,
+    limit: { kind: use.kind, limit: use.limit },
     peak,
   };
 }

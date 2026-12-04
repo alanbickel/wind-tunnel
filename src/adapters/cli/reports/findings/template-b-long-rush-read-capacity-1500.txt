@@ -20,9 +20,10 @@ Failing. 3,943 of 273,541 answered requests failed (1.4%); 5 were still in progr
 2. Failure: 1,802 requests failed with fn-api: throttled, from 105 s to 140 s.
    - That's 1,453 Get order and 349 Create order requests, 0.6% of the 273,541 answered.
    - The most in one second was 176, in the second ending at 116 s.
-   - No limit of fn-api refuses with throttled, so the run can't say what ran out.
+   - fn-api was refused at the default account's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
    - fn-api refused 1,802 attempts, and each one failed a request.
    - The last failure was in the second ending at 140 s, and none followed in the 60 s after it.
+   - After it, the default account's lambda concurrency peaked at 978 of 1,000.
 
 3. Warning: Work queued in orders-queue finished up to 75.3 s after its request, past the 29 s that API Gateway waits for fn-api.
    - In 38 seconds from 128 s to 179 s, the p99 of the deliveries that ended in the second was over 29 s, and as high as 55.8 s.
@@ -50,7 +51,7 @@ Failing. 3,943 of 273,541 answered requests failed (1.4%); 5 were still in progr
 5. Note: fn-writer refused 257 deliveries from orders-queue with throttled in 33 seconds from 105 s to 140 s, and each went back to be tried again.
    - That's 257 of orders-queue's 54,359 delivery attempts (0.4%). Of those, 54,102 were delivered, 257 failed, and 0 were still being delivered.
    - A failed delivery waits in the backlog again: orders-queue had up to 9,723 messages waiting in a second with one of these failures.
-   - No limit of fn-writer refuses with throttled, so the run can't say what ran out.
+   - fn-writer was refused at the default account's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 65,755 requests and peaked at 990 in progress and fn-writer started 10,565 requests and peaked at 15 in progress.
    - fn-writer refused 257 attempts, and each one failed a delivery.
    - The last failed in the second ending at 140 s, and none failed in the 60 s after it.
    - At the end of the last second, orders-queue had no messages waiting.

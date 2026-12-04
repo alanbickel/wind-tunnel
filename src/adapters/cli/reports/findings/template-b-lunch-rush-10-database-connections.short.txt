@@ -1,6 +1,6 @@
 Verdict: all 65,966 answered requests succeeded
 No headroom: orders-db connections ran out and refused 90 attempts
-Closest to failing: API Gateway requestRate peaked at 5 of 5,000 tokens drawn (0.0%)
+Closest to failing: the default account's lambda concurrency peaked at 116 of 1,000 (11.6%)
 
 1. orders-db refused 90 deliveries from orders-queue with too-many-connections
    - that's 90 of orders-queue's 13,191 delivery attempts (0.6%)

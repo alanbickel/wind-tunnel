@@ -6,7 +6,7 @@ What Lambda exposes and enforces, and what the type starts with ([a service's pr
 
 | Component | Setting | Default | Evidence |
 |---|---|---|---|
-| Lambda | `concurrency` | 1,000 | Documented account default ([concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)); see LMB-1 for scope |
+| Lambda | `concurrency` | 1,000 | Documented account default ([concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)); the account's, shared by its Lambda functions, not per function; reserved concurrency isn't modeled (LMB-1) |
 | Lambda | `coldStart` | median 300 ms, p99 1 s | Assumption within the documented range (LMB-6) |
 | Lambda | `idleTimeoutSec` | 600 | Observed (LMB-5) |
 | Lambda | `computeTime` | median 20 ms, p99 80 ms | Assumption (workload-specific) |

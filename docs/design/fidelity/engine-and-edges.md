@@ -85,6 +85,18 @@ Where Wind Tunnel's model of the engine and its edges differs from AWS. How to r
 - **Skew:** Pessimistic on an edge into Lambda that follows the SDK: it retries a function error the SDK would return, adding load. None on a custom policy, which stands for the caller's own retry logic and may retry a function's errors, as a Step Functions Task's `Retry` can.
 - **To close:** let a type say what kind a failure from below becomes when it passes through it.
 
+#### ENG-9: The implicit account's quotas are fixed
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; no Roadmap item yet.
+- **Checked:** 2026-12-04
+- **Wind Tunnel:** components in no account group share one implicit account, whose quotas are AWS's defaults and can't be edited. To change a quota, you make an account group first and put the components in it ([ADR-0027](../../adr/0027-share-account-level-limits-across-an-account-group.md) decision 1.3).
+- **AWS:** an account's quotas can be raised, by request or, for some, by Service Quotas, and a real account's often are.
+- **Evidence:** Documented: [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html).
+- **Skew:** Optimistic or Pessimistic, depending on the quota. A project run on defaults that its real account has raised throttles in the model where AWS wouldn't, until you group its components and set the quota.
+- **To close:** editable quotas for the implicit account.
+
 ## Default values and their evidence
 
 | Component | Setting | Default | Evidence |

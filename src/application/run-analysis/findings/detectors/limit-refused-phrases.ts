@@ -8,6 +8,7 @@ import {
   type Message,
   type PluralForms,
 } from "../message";
+import type { AccountMember } from "../account-members";
 import type { Phrases, Statement } from "../phrase";
 import type { Vocabulary } from "../vocabulary";
 
@@ -49,6 +50,34 @@ export interface BucketRanOutStatement extends Statement {
   readonly coverage: Coverage;
 }
 
+/**
+ * A concurrency limit that the component's account shares across its
+ * components of one type held all its slots in seconds with the failures.
+ * The component refused with it; the members say who used the slots.
+ */
+export interface AccountLimitHeldAllStatement extends Statement {
+  readonly kind: "account-limit-held-all";
+  /** The component that refused. */
+  readonly componentId: string;
+  /** The limit and its account, e.g. "the default account's lambda concurrency". */
+  readonly account: string;
+  readonly limit: number;
+  readonly coverage: Coverage;
+  /** Each component sharing the limit, in the seconds with the failures. */
+  readonly members: readonly AccountMember[];
+}
+
+/** An account's shared bucket refused requests for want of tokens. */
+export interface AccountBucketRanOutStatement extends Statement {
+  readonly kind: "account-bucket-ran-out";
+  readonly componentId: string;
+  readonly account: string;
+  /** The burst: the most tokens it holds. */
+  readonly limit: number;
+  readonly coverage: Coverage;
+  readonly members: readonly AccountMember[];
+}
+
 /** How many of the seconds with the failures a limit was out in. */
 export interface Coverage {
   readonly secondsOut: number;
@@ -72,6 +101,8 @@ export type LimitRefusedStatement =
   | NoRefusingLimitRanOutStatement
   | LimitHeldAllStatement
   | BucketRanOutStatement
+  | AccountLimitHeldAllStatement
+  | AccountBucketRanOutStatement
   | RefusedAttemptsFailedStatement;
 
 const ENDED_WORK: Readonly<Record<EndedWork, string>> = {
@@ -86,6 +117,16 @@ function where({ secondsOut, secondsFailing }: Coverage): Message {
     return say`in every second with these failures`;
   }
   return say`in ${count(secondsOut)} of the ${count(secondsFailing)} seconds with these failures`;
+}
+
+/** Each member's share: "fn-api started 8,100 requests and peaked at 90 in progress, and ...". */
+function sharesOf(members: readonly AccountMember[]): Message {
+  return listOf(
+    members.map(
+      (m) =>
+        say`${component(m.componentId)} started ${count(m.started)} ${plural(m.started, ["request", "requests"])} and peaked at ${count(m.peakInProgress)} in progress`,
+    ),
+  );
 }
 
 /** The limit's name, as its component's type words it. */
@@ -141,6 +182,18 @@ export const LIMIT_REFUSED_PHRASES: Phrases<LimitRefusedStatement> = {
       say`${component(s.componentId)}'s ${limitOf(s, v)} bucket, which holds ${count(s.limit)} tokens, had less than one left ${where(s.coverage)}.`,
     short: (s, v) =>
       say`${component(s.componentId)}'s ${limitOf(s, v)} bucket ran out`,
+  },
+  "account-limit-held-all": {
+    long: (s) =>
+      say`${component(s.componentId)} was refused at ${s.account}: all ${count(s.limit)} slots were held ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
+    short: (s) =>
+      say`${s.account}, which ${component(s.componentId)} shares, held all ${count(s.limit)} slots`,
+  },
+  "account-bucket-ran-out": {
+    long: (s) =>
+      say`${component(s.componentId)} was refused at ${s.account}: its bucket, which holds ${count(s.limit)} tokens, had less than one left ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
+    short: (s) =>
+      say`${s.account}, which ${component(s.componentId)} shares, ran out of tokens`,
   },
   "refused-attempts-failed": {
     long: (s) =>

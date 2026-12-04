@@ -8,7 +8,11 @@ import { runFinished, type RunSoFar } from "../run-so-far";
 import type { Finding, Severity } from "./finding";
 import { headroom, type Headroom } from "./headroom";
 import type { LimitRef } from "./limit-ref";
-import { noHeadroom, type RefusingLimits } from "./no-headroom";
+import {
+  isAccountEntry,
+  noHeadroom,
+  type NoHeadroomEntry,
+} from "./no-headroom";
 import { compareFindings } from "./order-findings";
 import type {
   ClosestToFailingStatement,
@@ -35,7 +39,7 @@ export interface Verdict {
    * failed: retried by callers or tried again by queues. Empty for a
    * failing run, whose failure findings name its limits.
    */
-  readonly noHeadroom: readonly RefusingLimits[];
+  readonly noHeadroom: readonly NoHeadroomEntry[];
   /** `noHeadroom` as a statement, if it has any. */
   readonly noHeadroomLine: NoHeadroomStatement | undefined;
   /**
@@ -107,7 +111,7 @@ function levelOf(findings: readonly Finding[]): VerdictLevel {
 }
 
 function noHeadroomLine(
-  refusing: readonly RefusingLimits[],
+  refusing: readonly NoHeadroomEntry[],
 ): NoHeadroomStatement | undefined {
   if (refusing.length === 0) return undefined;
   return { kind: "no-headroom", refusing };
@@ -120,8 +124,12 @@ function headroomLine(
   return { kind: "closest-to-failing", headroom: room };
 }
 
-function refsOf(refusing: readonly RefusingLimits[]): LimitRef[] {
-  return refusing.flatMap(({ componentId, limitNames }) =>
-    limitNames.map((name) => ({ componentId, name })),
+function refsOf(refusing: readonly NoHeadroomEntry[]): LimitRef[] {
+  return refusing.flatMap((entry) =>
+    entry.limitNames.map((name) =>
+      isAccountEntry(entry)
+        ? { accountId: entry.accountId, type: entry.type, name }
+        : { componentId: entry.componentId, name },
+    ),
   );
 }

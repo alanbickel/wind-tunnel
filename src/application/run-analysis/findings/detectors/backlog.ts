@@ -14,10 +14,10 @@ import type {
 } from "../finding";
 import { findingKey } from "../finding-key";
 import {
+  componentLimits,
   exhaustedIn,
   holdsNothing,
   limitUseIn,
-  reportedLimits,
 } from "../limit-ref";
 import {
   addSecond,
@@ -73,7 +73,7 @@ interface WaitingLimit {
 }
 
 function waitingLimits(run: RunSoFar): WaitingLimit[] {
-  return reportedLimits(run).filter(({ use }) => holdsNothing(use));
+  return componentLimits(run).filter(({ use }) => holdsNothing(use));
 }
 
 /** Messages that arrived and were delivered, summed over some seconds. */

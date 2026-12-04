@@ -13,6 +13,13 @@ By default, all Lambda functions in an account share a pool of **1,000 concurren
 **At scale:** a traffic spike on one endpoint can throttle unrelated functions.
 **Source:** [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)
 
+### The throttled function may not be the one using the pool
+
+When the account's pool is full, CloudWatch shows `Throttles` on whichever functions were refused, which may be the quiet ones. To find who holds the pool, compare each function's `ConcurrentExecutions` against the account-wide `ConcurrentExecutions` (the metric with no function dimension), or `UnreservedConcurrentExecutions` for the functions without reserved concurrency.
+
+**At scale:** a function's throttle alarm says it was refused, not that it caused the refusal. Wind Tunnel's throttle findings name each function's share of the account's concurrency for the same reason.
+**Source:** [Lambda function metrics](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-metrics-types.html)
+
 ### RDS connection limits depend on instance size
 
 An RDS instance's `max_connections` defaults to a value based on its memory, often in the hundreds for small instances. Lambda can scale to 1,000 concurrent executions, each opening its own connection.

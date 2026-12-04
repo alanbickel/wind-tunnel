@@ -71,7 +71,7 @@ export interface RateFlow {
   readonly busiestTakenPerSec: number;
 }
 
-/** A component's own limit: what findings read, until they name accounts (#365 part 3). */
+/** A component's own limit, as `componentLimitPeaks` lists it. */
 export interface ComponentLimitPeak extends LimitPeak {
   readonly owner: Extract<LimitOwner, { kind: "component" }>;
 }
@@ -150,7 +150,7 @@ export function ownerName({ owner, ownerLabel }: LimitPeak): string {
 }
 
 /** The implicit account's label, or the group's name. */
-function accountLabel(
+export function accountLabel(
   { architecture }: RunSoFar["project"],
   accountId: string,
 ): string {

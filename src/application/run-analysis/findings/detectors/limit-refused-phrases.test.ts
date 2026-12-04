@@ -70,6 +70,39 @@ describe("limit-refused's phrases", () => {
             short: "table's readUnits bucket ran out",
           },
           {
+            name: "an account's concurrency held by two members",
+            statement: {
+              kind: "account-limit-held-all",
+              componentId: "fn-api",
+              account: "the default account's lambda concurrency",
+              limit: 100,
+              coverage: { secondsOut: 3, secondsFailing: 3 },
+              members: [
+                { componentId: "fn-api", started: 8100, peakInProgress: 90 },
+                { componentId: "fn-batch", started: 1, peakInProgress: 20 },
+              ],
+            },
+            long: "fn-api was refused at the default account's lambda concurrency: all 100 slots were held in every second with these failures. In those seconds fn-api started 8100 requests and peaked at 90 in progress and fn-batch started 1 request and peaked at 20 in progress.",
+            short:
+              "the default account's lambda concurrency, which fn-api shares, held all 100 slots",
+          },
+          {
+            name: "an account's bucket out in some failing seconds",
+            statement: {
+              kind: "account-bucket-ran-out",
+              componentId: "fn-api",
+              account: "Prod's lambda requestRate",
+              limit: 500,
+              coverage: { secondsOut: 1, secondsFailing: 4 },
+              members: [
+                { componentId: "fn-api", started: 700, peakInProgress: 3 },
+              ],
+            },
+            long: "fn-api was refused at Prod's lambda requestRate: its bucket, which holds 500 tokens, had less than one left in 1 of the 4 seconds with these failures. In those seconds fn-api started 700 requests and peaked at 3 in progress.",
+            short:
+              "Prod's lambda requestRate, which fn-api shares, ran out of tokens",
+          },
+          {
             name: "refused attempts that each failed a request",
             statement: {
               kind: "refused-attempts-failed",

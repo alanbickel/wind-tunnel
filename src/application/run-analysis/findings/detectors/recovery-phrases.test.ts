@@ -36,6 +36,20 @@ describe("recovery's phrases", () => {
               "after the last failure, table's readUnits peaked at 10 of 100 tokens drawn",
           },
           {
+            name: "an account's limit's peak after the failures",
+            statement: {
+              kind: "limit-peaked-after",
+              componentId: "fn",
+              limitName: "concurrency",
+              account: "the default account's lambda concurrency",
+              limit: { kind: "concurrency", limit: 100 },
+              peak: 10,
+            },
+            long: "After it, the default account's lambda concurrency peaked at 10 of 100.",
+            short:
+              "after the last failure, the default account's lambda concurrency peaked at 10 of 100",
+          },
+          {
             name: "failures still going in a finished run",
             statement: { kind: "requests-still-failing", finished: true },
             long: "Requests were still failing with it when the run ended.",

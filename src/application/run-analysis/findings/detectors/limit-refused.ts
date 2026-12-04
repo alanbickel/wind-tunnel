@@ -5,7 +5,17 @@ import {
 } from "../../../../domain/shared/kind-handlers";
 import type { RunSoFar } from "../../run-so-far";
 import type { Evidence } from "../finding";
-import { exhaustedIn, type LimitRef } from "../limit-ref";
+import {
+  accountLimitsOf,
+  membersOf,
+  type AccountMember,
+} from "../account-members";
+import {
+  accountLimitLabel,
+  exhaustedIn,
+  isAccountRef,
+  type LimitRef,
+} from "../limit-ref";
 import type { EndedByRejections, FailureCause } from "./failure-causes";
 import type {
   EndedWork,
@@ -31,13 +41,20 @@ export interface LimitRefusedInput {
   readonly endedAtComponent: EndedByRejections;
 }
 
+/** A limit, a component's or an account's, and what the snapshots report of it. */
+export interface RefusedLimit {
+  readonly ref: LimitRef;
+  readonly use: LimitUse;
+}
+
 /** Which limit refused, and what the run says about it. */
 export interface LimitRefusal {
   /**
    * The limits that refuse with the cause's reason and ran out in at least
-   * one second with these failures. Both, if two did (DynamoDB's buckets).
+   * one second with these failures. Both, if two did (DynamoDB's buckets). A
+   * limit its component shares with its account is one of them.
    */
-  readonly limits: readonly LimitUse[];
+  readonly limits: readonly RefusedLimit[];
   readonly reasons: readonly LimitRefusedStatement[];
   readonly evidence: readonly Evidence[];
   /**
@@ -48,8 +65,7 @@ export interface LimitRefusal {
 }
 
 /** A limit that refuses with the cause's reason, and how often it was out. */
-interface LimitExhaustion {
-  readonly limit: LimitUse;
+interface LimitExhaustion extends RefusedLimit {
   /** Seconds with these failures in which the limit ran out. */
   readonly secondsOut: number;
 }
@@ -71,7 +87,7 @@ export function limitRefused(input: LimitRefusedInput): LimitRefusal {
     };
   }
   return {
-    limits: named.map((e) => e.limit),
+    limits: named.map(({ ref, use }) => ({ ref, use })),
     reasons: [
       ...named.map((e) => exhaustedStatement(e, input)),
       ...attempts.reasons,
@@ -84,30 +100,39 @@ export function limitRefused(input: LimitRefusedInput): LimitRefusal {
   };
 }
 
-/** The component's limits that declare they refuse with the cause's reason. */
-function refusingLimits({ run, cause }: LimitRefusedInput): LimitUse[] {
-  const limits =
-    run.snapshots.at(-1)?.components[cause.componentId]?.limits ?? [];
-  return limits.filter(
-    (l) => l.whenFull.kind === "refuse" && l.whenFull.reason === cause.reason,
+/**
+ * The limits that declare they refuse with the cause's reason: the
+ * component's own, then those it shares with its account.
+ */
+function refusingLimits({ run, cause }: LimitRefusedInput): RefusedLimit[] {
+  const { componentId } = cause;
+  const own = (run.snapshots.at(-1)?.components[componentId]?.limits ?? []).map(
+    (use) => ({ ref: { componentId, name: use.name }, use }),
+  );
+  const shared = accountLimitsOf(run, componentId).map(({ owner, use }) => ({
+    ref: { ...owner, name: use.name },
+    use,
+  }));
+  return [...own, ...shared].filter(
+    ({ use }) =>
+      use.whenFull.kind === "refuse" && use.whenFull.reason === cause.reason,
   );
 }
 
 function exhaustion(
-  limit: LimitUse,
+  { ref, use }: RefusedLimit,
   { run, cause }: LimitRefusedInput,
 ): LimitExhaustion {
-  const ref = { componentId: cause.componentId, name: limit.name };
   const secondsOut = cause.seconds.filter((i) =>
     exhaustedIn(run.snapshots[i], ref),
   ).length;
-  return { limit, secondsOut };
+  return { ref, use, secondsOut };
 }
 
 /** The statement for a cause that no exhausted limit explains. */
 interface UnexplainedInput {
   readonly input: LimitRefusedInput;
-  readonly declared: readonly LimitUse[];
+  readonly declared: readonly RefusedLimit[];
 }
 
 function unexplained({
@@ -122,7 +147,7 @@ function unexplained({
     kind: "no-refusing-limit-ran-out",
     componentId,
     reason,
-    limitNames: declared.map((l) => l.name),
+    limitNames: declared.map((l) => l.use.name),
   };
 }
 
@@ -135,35 +160,79 @@ const EXHAUSTED_KINDS: KindHandlers<
   rate: () => "bucket-ran-out",
 };
 
+/** The statement for an exhausted account limit, by its kind. */
+const ACCOUNT_EXHAUSTED_KINDS: KindHandlers<
+  LimitUse,
+  "account-limit-held-all" | "account-bucket-ran-out"
+> = {
+  concurrency: () => "account-limit-held-all",
+  rate: () => "account-bucket-ran-out",
+};
+
 function exhaustedStatement(
   e: LimitExhaustion,
-  { cause }: LimitRefusedInput,
+  input: LimitRefusedInput,
 ): LimitRefusedStatement {
+  const { cause, run } = input;
+  const coverage = {
+    secondsOut: e.secondsOut,
+    secondsFailing: cause.seconds.length,
+  };
+  if (isAccountRef(e.ref)) {
+    return {
+      kind: handleKind(ACCOUNT_EXHAUSTED_KINDS, e.use),
+      componentId: cause.componentId,
+      account: accountLimitLabel(run.project, e.ref),
+      limit: e.use.limit,
+      coverage,
+      members: membersOf({ run, owner: e.ref, seconds: cause.seconds }),
+    };
+  }
   return {
-    kind: handleKind(EXHAUSTED_KINDS, e.limit),
+    kind: handleKind(EXHAUSTED_KINDS, e.use),
     componentId: cause.componentId,
-    limitName: e.limit.name,
-    limit: e.limit.limit,
-    coverage: {
-      secondsOut: e.secondsOut,
-      secondsFailing: cause.seconds.length,
-    },
+    limitName: e.use.name,
+    limit: e.use.limit,
+    coverage,
   };
 }
 
 function exhaustionEvidence(
   e: LimitExhaustion,
-  { cause }: LimitRefusedInput,
+  input: LimitRefusedInput,
 ): Evidence[] {
-  const name = `${cause.componentId} ${e.limit.name}`;
+  const { cause, run } = input;
+  const name = isAccountRef(e.ref)
+    ? accountLimitLabel(run.project, e.ref)
+    : `${cause.componentId} ${e.use.name}`;
+  const members = isAccountRef(e.ref)
+    ? membersEvidence(membersOf({ run, owner: e.ref, seconds: cause.seconds }))
+    : [];
   return [
-    { what: `${name}: the limit`, value: e.limit.limit, source: "config" },
+    { what: `${name}: the limit`, value: e.use.limit, source: "config" },
     {
       what: `${name}: seconds with these failures in which it ran out (limitExhausted: every slot held at the peak, or a request refused for want of tokens)`,
       value: e.secondsOut,
       source: "snapshots",
     },
+    ...members,
   ];
+}
+
+/** Each member's requests started and peak in progress, over the seconds with the failures. */
+function membersEvidence(members: readonly AccountMember[]): Evidence[] {
+  return members.flatMap(({ componentId, started, peakInProgress }) => [
+    {
+      what: `${componentId}: requests started in seconds with these failures`,
+      value: started,
+      source: "snapshots" as const,
+    },
+    {
+      what: `${componentId}: the highest peakInProgress of those seconds`,
+      value: peakInProgress,
+      source: "snapshots" as const,
+    },
+  ]);
 }
 
 /** The attempts statement and its numbers. */
@@ -243,13 +312,7 @@ function earlierStart(
   { run, cause }: LimitRefusedInput,
 ): number | undefined {
   const first = cause.seconds[0] ?? 0;
-  const starts = named.map(({ limit }) =>
-    firstOfRun({
-      run,
-      ref: { componentId: cause.componentId, name: limit.name },
-      from: first,
-    }),
-  );
+  const starts = named.map(({ ref }) => firstOfRun({ run, ref, from: first }));
   const start = Math.min(...starts);
   return start < first ? start : undefined;
 }

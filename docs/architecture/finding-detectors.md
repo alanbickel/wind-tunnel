@@ -173,6 +173,16 @@ retries-absorbed and failed-deliveries explain nothing, so they show at the top 
 
 A failure and its cause often share a fix: a larger RDS instance is advice for both `connections` and `queryWorkers`. The catalog uses one `Fix` object for both, and a note beneath a finding leaves out the fixes, and the Learn more, that a finding above it already shows. The run's explanation lists every fix once under **Try** by the same identity (`suggestedFixes`), in the findings' order, beside each finding's own list in its explanation. Advice that holds only for one cause belongs to that cause's entry: "raise `queryWorkers`" is `queryWorkers`' alone, so it shows beneath refused connections when waiting queries held them (§1.1), and not when the connections ran out on their own (§1.8).
 
+## A limit is a component's or an account's
+
+A detector that reads a limit holds a `LimitRef` ([`limit-ref.ts`](../../src/application/run-analysis/findings/limit-ref.ts)): `{ componentId, name }` for a limit of a component, or `{ accountId, type, name }` for one an account's components of a type share, such as Lambda's `concurrency` ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decision 6.3). `limitUseIn`, `exhaustedIn`, and `sameLimit` take either; `reportedLimits` lists the components' limits and then each account's.
+
+The reason still belongs to the component that refused. limit-refused looks for the cause's reason among the component's own limits and the limits its account shares for its type, so one refusal can name an account's limit. For that limit the finding names the account and each member's share of the seconds with the failures, and recovery, no-headroom, and the verdict's closest-to-failing line say the account too:
+
+> fn-api was refused at the default account's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
+
+The account is "the default account" for the components in no group, or the group's name; the type is the component type's ID, as the findings layer has no registry to look up a display name in. A limit of a component reads exactly as before. The detectors about one component's own state (waiting-holds-limit, bucket-drained, backlog) read `componentLimits`, the components' limits alone: an account's limit isn't a component's, and the refusals it causes are told at the account's limit by limit-refused.
+
 ## Adding a detector
 
 1. Write the reading first: what an expert would say about a run where it fires, with each number's source, as [findings.md §1](../design/findings.md#1-hand-written-readings) does.

@@ -18,7 +18,7 @@ This is a reading review. CI runs `npm run check`, and the author proves their t
    ```
    The `--jq` filter keeps what the review uses and drops the diff hunks and URLs each comment carries. Read each issue it closes (`gh issue view <n>`).
    Don't read the whole diff at once: a large one doesn't fit in a tool result and has to be read again from a file. Once step 3 has fetched the head, read it one file at a time, with `git diff origin/main...<headRefOid> -- <path>`. Generated files, such as snapshots and the lockfile, need reading only when a doc quotes them or the change to them is the point.
-2. Read `CONTRIBUTING.md` and `docs/contributing/documentation.md`, then the other pages in `docs/contributing/` that the PR's changes need: `coding-standards.md` if it changes code, and `testing.md` if it changes tests. Their standards are the review criteria, and `.claude/review-protocol.md` sets the tags, answers, and verdict this command uses. Read it too. If the PR finishes a milestone or files new work, read the Roadmap (`gh issue view 32`) to check that it's updated (see "What to check").
+2. In a follow-up round (see "Follow-up mode"), read only `.claude/review-protocol.md`, and read `CONTRIBUTING.md` and `docs/contributing/*` only for what the new commits need. Otherwise read `CONTRIBUTING.md` and `docs/contributing/documentation.md`, then the other pages in `docs/contributing/` that the PR's changes need: `coding-standards.md` if it changes code, and `testing.md` if it changes tests. Their standards are the review criteria, and `.claude/review-protocol.md` sets the tags, answers, and verdict this command uses. Read it too. If the PR finishes a milestone or files new work, read the Roadmap (`gh issue view 32`) to check that it's updated (see "What to check").
 3. Another session may be working in this checkout, so don't switch branches here. Review in a separate worktree (the first two lines clear one left by an earlier run; the `remove` fails harmlessly if there's none):
    ```
    git worktree prune
@@ -52,7 +52,7 @@ If the PR already has a review whose body starts with `🤖 Claude review:`, thi
   - **[won't fix]:** check that the protocol allows it for the finding's tag. If you accept the reason, resolve the thread. If you don't, raise it as **[decision]**. Don't argue it for a second round.
   - **[deferred] #N:** check that issue #N exists and covers the finding, then resolve the thread.
   - **[decision]:** leave the thread open until the maintainer has answered in it or in the linked question.
-  - **No answer tag, or no reply:** the finding is unanswered. Say so in the summary.
+  - **No answer tag, or no reply:** a non-nit finding is unanswered; say so in the summary. A [nit] needs no answer: resolve its thread.
   - **Newest comment is a `🤖 Claude question:`:** it's waiting for the maintainer. Leave the thread open and don't reply.
   - A reply from the maintainer (no `🤖` prefix) outranks your finding. Accept it and resolve the thread, or push back if you disagree or aren't sure what it means, as the protocol's "The maintainer's comments" describes. Remove `needs-decision` only as the protocol's "Removing `needs-decision`" says.
 
@@ -94,7 +94,7 @@ If the PR already has a review whose body starts with `🤖 Claude review:`, thi
 Say in the summary whether the PR meets each of these:
 
 - CI is green (`gh pr checks $ARGUMENTS`).
-- Every finding from earlier rounds has an answer you accepted, and its thread is resolved.
+- Every non-nit finding from earlier rounds has an answer you accepted, and its thread is resolved. Nits may remain unanswered; resolve their threads.
 - Where a test applies, tests assert the success case and the invariants that must hold, and each new or changed test has a `// Fails if` comment naming a change that provably turns it red, traced to the assertion that breaks.
 
 The maintainer's approval is the last step, and you can't give it.
@@ -127,7 +127,7 @@ gh api repos/{owner}/{repo}/pulls/$ARGUMENTS/reviews --method POST --input .revi
 - Report at most 8 findings, the most important first.
 - Write the review JSON to `.review-tmp/review-$ARGUMENTS.json` (see Setup).
 - **The summary's first line is exactly** `🤖 Claude review: Verdict: <verdict> at <short headRefOid>`, where the verdict is one of `ready to merge`, `merge after fixes`, or `needs rework`. Scripts read it. The protocol's "Verdict" says when it can be "ready to merge".
-- After the verdict line: the definition-of-done status, and anything you couldn't verify by reading.
+- After the verdict line: the findings and the definition-of-done lines only. Don't narrate what you checked. Add anything you couldn't verify by reading.
 
 ### A finding only the maintainer can settle
 

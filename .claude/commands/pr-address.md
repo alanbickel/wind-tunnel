@@ -1,9 +1,10 @@
 ---
 description: Answer the latest Claude review of a Wind Tunnel pull request, fixing findings on the PR branch
 argument-hint: <pr-number>
+model: sonnet
 ---
 
-You're the author of pull request #$ARGUMENTS on Wind Tunnel, answering its latest `🤖 Claude review:`. Answer every open finding with one answer tag, fix what you fix in commits on the PR branch, and push. [`.claude/review-protocol.md`](../review-protocol.md) sets the tags and which answers each finding allows. Follow it exactly: the next review round reads your answers by their tags.
+You're the author of pull request #$ARGUMENTS on Wind Tunnel, answering its latest `🤖 Claude review:`. Answer every open non-nit finding with one answer tag (a [nit] you may fix, answer, or leave), fix what you fix in commits on the PR branch, and push. [`.claude/review-protocol.md`](../review-protocol.md) sets the tags and which answers each finding allows. Follow it exactly: the next review round reads your answers by their tags.
 
 ## Setup
 

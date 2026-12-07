@@ -10,6 +10,8 @@ import {
 const names: RunIssueNames = {
   component: (id) => `<${id}>`,
   workflow: (id) => `[${id}]`,
+  account: (id) => `<account ${id}>`,
+  typeName: (type) => `<${type}>`,
 };
 
 const STEP_ISSUES: readonly (readonly [StepIssue, string])[] = [

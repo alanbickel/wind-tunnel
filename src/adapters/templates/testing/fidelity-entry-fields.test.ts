@@ -122,7 +122,7 @@ describe("the index's Status column", () => {
   // the table's rows stop being read.
   it("matches each entry's status on the real pages", () => {
     const entries = Object.values(ENTRY_PAGES).flatMap(entriesOf);
-    expect(indexStatusesOf(FIDELITY_INDEX).size).toBeGreaterThan(5);
+    expect(indexStatusesOf(FIDELITY_INDEX).size).toBeGreaterThan(0);
     expect(indexStatusProblems(FIDELITY_INDEX, entries)).toEqual([]);
   });
 

@@ -5,6 +5,7 @@ import { issuesFromZod } from "../model/zod-issues";
 import type { RequestSettings } from "./component-behavior";
 import type {
   AccountLimits,
+  AccountStateInput,
   ComponentDefinition,
   RequestSettingsSchemas,
 } from "./component-definition";
@@ -74,7 +75,11 @@ function settingsSchemaFor(
 /** The quota members of a type's `ComponentType`. */
 type QuotaMembers = Pick<
   ComponentType,
-  "declaresAccountLimits" | "checkQuotas" | "parseQuotas" | "buildAccountState"
+  | "declaresAccountLimits"
+  | "checkQuotas"
+  | "parseQuotas"
+  | "buildAccountState"
+  | "findOverReservation"
 >;
 
 /**
@@ -87,15 +92,24 @@ function quotaMembers<Config>(
   configSchema: z.ZodType<Config>,
 ): QuotaMembers {
   const schema = accountLimits?.quotaSchema ?? NO_QUOTAS;
+  const parsedInput = (
+    quotas: AccountQuotas,
+    configs: readonly unknown[],
+  ): AccountStateInput<Config> => ({
+    quotas: schema.parse(quotas),
+    configs: configs.map((config) => configSchema.parse(config)),
+  });
   return {
     declaresAccountLimits: accountLimits !== undefined,
     checkQuotas: (quotas) => issuesOf(schema.safeParse(quotas)),
     parseQuotas: (quotas) => schema.parse(quotas),
     buildAccountState: (quotas, configs) =>
-      accountLimits?.build({
-        quotas: schema.parse(quotas),
-        configs: configs.map((config) => configSchema.parse(config)),
-      }),
+      accountLimits?.build(parsedInput(quotas, configs)),
+    findOverReservation: (quotas, configs) =>
+      accountLimits?.findOverReservation &&
+      configs.every((c) => configSchema.safeParse(c).success)
+        ? accountLimits.findOverReservation(parsedInput(quotas, configs))
+        : undefined,
   };
 }
 

@@ -13,10 +13,13 @@ const lambdaConfig: LambdaConfig = {
 };
 
 /** The state an account with this concurrency quota shares, and its limits. */
-function accountWith(concurrency: number): AccountState {
+function accountWith(
+  concurrency: number,
+  configs: readonly LambdaConfig[] = [lambdaConfig],
+): AccountState {
   const built = lambdaDefinition.accountLimits?.build({
     quotas: { concurrency },
-    configs: [lambdaConfig],
+    configs,
   });
   if (built === undefined) throw new Error("Lambda declares account limits");
   return built;
@@ -265,5 +268,117 @@ describe("lambdaDefinition", () => {
   // decision 6.1), so the account's are reported twice.
   it("reports no limits of its own", () => {
     expect(build().limits ?? []).toEqual([]);
+  });
+});
+
+/** A config that reserves `n`, as the account's functions carry it. */
+const reserving = (n: number): LambdaConfig => ({
+  ...lambdaConfig,
+  reservedConcurrency: n,
+});
+
+const invoke = (fn: ReturnType<typeof build>, request: string, nowMs = 0) =>
+  fn.arrive({ request, action: "invoke", settings: {}, nowMs })[0]?.kind;
+
+describe("reserved concurrency", () => {
+  /** An account of 5, with 2 reserved for one function and 3 left for the rest. */
+  const shared = () => {
+    const configs = [reserving(2), lambdaConfig];
+    const account = accountWith(5, configs);
+    return {
+      account,
+      reserved: build(reserving(2), account),
+      other: build({}, account),
+    };
+  };
+
+  // Fails if a reserved function takes from the account's slots, or the
+  // account's slots still count the function's reservation: the busy rest
+  // of the account would then throttle it, or it would crowd them.
+  it("gives a reserved function its share while the rest of the account is busy, and no more", () => {
+    const { reserved, other } = shared();
+    // The unreserved functions use all 5 - 2 = 3 of what's left.
+    expect(["a", "b", "c"].map((r) => invoke(other, r))).toEqual([
+      "started",
+      "started",
+      "started",
+    ]);
+    expect(invoke(other, "d")).toBe("rejected");
+
+    // The reserved function still gets its 2, and never a third.
+    expect(invoke(reserved, "r1")).toBe("started");
+    expect(invoke(reserved, "r2")).toBe("started");
+    expect(invoke(reserved, "r3")).toBe("rejected");
+  });
+
+  // Fails if an idle reservation lets the unreserved functions take its slots.
+  it("limits the unreserved functions to what's left, while the reserved one is idle", () => {
+    const { other } = shared();
+    const kinds = ["a", "b", "c", "d"].map((r) => invoke(other, r));
+    expect(kinds).toEqual(["started", "started", "started", "rejected"]);
+  });
+
+  // Fails if either level's request rate isn't 10 × that level's concurrency:
+  // the reserved function's 2 slots allow 20 invocations a second, and the
+  // unreserved 3 allow 30.
+  it("follows concurrency with the request rate at both levels", () => {
+    const { reserved, other } = shared();
+    const second = (fn: typeof reserved, count: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const kind = invoke(fn, `r${String(i)}`);
+        if (kind === "started")
+          fn.finish({ request: `r${String(i)}`, nowMs: 0 });
+        return kind;
+      });
+
+    expect(second(reserved, 21).filter((k) => k === "started")).toHaveLength(
+      20,
+    );
+    expect(second(other, 31).filter((k) => k === "started")).toHaveLength(30);
+  });
+
+  // Fails if 0 isn't treated as a reservation (a falsy check would take it
+  // for none), so the function would share the account's slots.
+  it("throttles every invocation of a function that reserves 0", () => {
+    const account = accountWith(5, [reserving(0), lambdaConfig]);
+    const fn = build(reserving(0), account);
+    expect(invoke(fn, "a")).toBe("rejected");
+    expect(limitValues(fn)).toMatchObject([
+      { name: "concurrency", limit: 0, refused: 1 },
+      { name: "requestRate", ratePerSec: 0 },
+    ]);
+  });
+
+  // Fails if a reserved function reports another level's limits, or the
+  // account reports the whole concurrency instead of what's unreserved.
+  it("reports its own limits, and the account reports the unreserved level", () => {
+    const { account, reserved, other } = shared();
+    invoke(reserved, "r1");
+    expect(limitValues(reserved)).toMatchObject([
+      { name: "concurrency", limit: 2, inUse: 1 },
+      { name: "requestRate", ratePerSec: 20, burst: 20, taken: 1 },
+    ]);
+    expect(limitValues(other)).toEqual([]);
+    expect(limitValues(account)).toMatchObject([
+      { name: "concurrency", limit: 3, inUse: 0 },
+      { name: "requestRate", ratePerSec: 30, taken: 0 },
+    ]);
+  });
+
+  // Fails if the reservations' total isn't compared with the concurrency
+  // less the 100 AWS keeps unreserved, or the check ignores the quota.
+  it("finds an over-reservation only when fewer than 100 stay unreserved", () => {
+    const find = (concurrency: number, ...reservations: number[]) =>
+      lambdaDefinition.accountLimits?.findOverReservation?.({
+        quotas: { concurrency },
+        configs: [lambdaConfig, ...reservations.map(reserving)],
+      });
+
+    expect(find(1_000, 400, 500)).toBeUndefined();
+    expect(find(1_000, 400, 501)).toEqual({ reserved: 901, allowed: 900 });
+    expect(find(1_000)).toBeUndefined();
+    // Below 100 an account can have no reservations at all.
+    expect(find(99, 1)).toEqual({ reserved: 1, allowed: 0 });
+    expect(find(99, 0)).toBeUndefined();
   });
 });

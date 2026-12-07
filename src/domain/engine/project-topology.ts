@@ -4,10 +4,10 @@ import type {
   ComponentType,
 } from "../components/component-registry";
 import {
-  IMPLICIT_ACCOUNT_ID,
-  type AccountQuotas,
-  type Architecture,
-  type Component,
+  accountsWithMembers,
+  membersByType,
+} from "../model/accounts-with-members";
+import {
   type Project,
   type Step,
   type Workflow,
@@ -128,39 +128,6 @@ export function findWorkload(project: Project, workloadId: string): Workload {
   return workload;
 }
 
-/** One account's members, and the quotas its group stores for their types. */
-interface AccountMembers {
-  readonly accountId: string;
-  /** In the order they're listed (a group's) or in the project (the implicit account's). */
-  readonly components: readonly Component[];
-  readonly quotas: Readonly<Record<string, AccountQuotas>>;
-}
-
-/**
- * The accounts that have members, in the order their shared state is built
- * (ADR-0027 decision 3.1): account groups in the project's order, then the
- * implicit account, which holds the components in no group, at the types'
- * default quotas.
- */
-function accountsWithMembers({
-  components,
-  accountGroups,
-}: Architecture): AccountMembers[] {
-  const byId = new Map(components.map((c) => [c.id, c]));
-  const grouped = new Set(accountGroups.flatMap((g) => g.componentIds));
-  const groups = accountGroups.map((group) => ({
-    accountId: group.id,
-    components: group.componentIds.flatMap((id) => byId.get(id) ?? []),
-    quotas: group.quotas,
-  }));
-  const implicit = {
-    accountId: IMPLICIT_ACCOUNT_ID,
-    components: components.filter((c) => !grouped.has(c.id)),
-    quotas: {},
-  };
-  return implicit.components.length === 0 ? groups : [...groups, implicit];
-}
-
 /** The state each account's members share, by type, and where to find it. */
 interface BuiltAccounts {
   /** The state a component takes from its account, by component ID. */
@@ -205,19 +172,6 @@ function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
     limits.push(account);
   }
   return { stateOf, accountOf, limits };
-}
-
-/** Components by type, types in the order their first component appears. */
-function membersByType(
-  components: readonly Component[],
-): Map<string, Component[]> {
-  const byType = new Map<string, Component[]>();
-  for (const component of components) {
-    const members = byType.get(component.type) ?? [];
-    members.push(component);
-    byType.set(component.type, members);
-  }
-  return byType;
 }
 
 /** Builds each component's behavior from its type in the registry. */

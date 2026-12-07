@@ -6,8 +6,10 @@ import {
 import type { Project, Workload } from "../../domain/model/project";
 import type { StepIssue, WorkloadIssue } from "../../domain/model/run-issue";
 import type { ValidationIssue } from "../../domain/model/validation-issue";
+import type { AccountIssue } from "../../domain/model/run-issue";
 import { problemCount } from "./problem-count";
 import {
+  accountIssueText,
   runIssueNames,
   stepIssueKey,
   stepIssueText,
@@ -109,10 +111,12 @@ function checkOf(at: CheckInput, names: RunIssueNames): WorkloadRunCheck {
   const issues = [
     ...ownIssues,
     ...steps.map((owned) => stepIssue(owned, names)),
+    ...accountIssues(runIssues).map((issue) => accountIssue(issue, names)),
   ];
   const reasons = [
     ...own.map((issue) => workloadIssueText(issue, names)),
     ...groupByIssue(steps, names).map((group) => stepIssueText(group, names)),
+    ...accountIssues(runIssues).map((i) => accountIssueText(i, names)),
   ];
   const canRun = issues.length === 0;
   const summary = canRun
@@ -143,6 +147,19 @@ function mixStepIssues({ workload, runIssues }: CheckInput): OwnedStepIssue[] {
 
 function ownIssue(issue: WorkloadIssue, names: RunIssueNames): ValidationIssue {
   return { path: issue.path, message: workloadIssueText(issue, names) };
+}
+
+/** Every account's issues: they stop every workload. */
+function accountIssues({ accounts }: RunIssues): AccountIssue[] {
+  return [...accounts.values()].flat();
+}
+
+/** An account's issue, which stops every workload: its limits are shared. */
+function accountIssue(
+  issue: AccountIssue,
+  names: RunIssueNames,
+): ValidationIssue {
+  return { path: issue.path, message: accountIssueText(issue, names) };
 }
 
 function stepIssue(

@@ -2,18 +2,6 @@
 
 Where Wind Tunnel's model of Lambda differs from AWS. How to read an entry, and the differences that matter most, are on the [fidelity index](../../fidelity.md). Its settings and defaults are in its [profile](lambda-profile.md).
 
-#### LMB-1: Reserved concurrency isn't modeled
-
-- **Status:** Open
-- **Kind:** Behavior
-- **Depends on:** Nothing; it's [#370](https://github.com/alanbickel/wind-tunnel/issues/370).
-- **Checked:** 2026-12-04
-- **Wind Tunnel:** the account's functions share its `concurrency` (default 1,000) and its request rate, 10 × `concurrency` (LMB-10). The account is the component's account group, or the implicit account if it's in none (ENG-9). No function can set part of the pool aside for itself.
-- **AWS:** by default an account has 1,000 concurrent executions per Region, shared by all functions. Reserved concurrency sets aside part of the pool for one function, and caps it. Up to 900 can be reserved, because 100 always stay unreserved.
-- **Evidence:** Documented: [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html).
-- **Skew:** Optimistic for a project that relies on reservations: a function can't be guaranteed capacity, or capped so it can't starve the others, so a noisy function can throttle a critical one in the model, and the model has no way to prevent it.
-- **To close:** an optional reserved concurrency per function. The request rate follows concurrency to whichever level holds it: AWS enforces it for the account and for each function with reserved concurrency. [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decision 5 decides how.
-
 #### LMB-2: Lambda scales out instantly
 
 - **Status:** Open
@@ -101,8 +89,8 @@ Where Wind Tunnel's model of Lambda differs from AWS. How to read an entry, and 
 - **Kind:** Behavior
 - **Depends on:** Nothing; no Roadmap item yet.
 - **Checked:** 2026-11-20
-- **Wind Tunnel:** a function's request rate, 10 × `concurrency` invocations a second (10,000 at the default 1,000), is a token bucket that holds one second of invocations and starts full. There's no burst setting. An invocation is refused at `concurrency` if every slot is taken, and otherwise at `requestRate` if the bucket is empty; neither limit is spent on an invocation the other refuses. So `concurrency: 0` refuses every invocation at `concurrency`.
+- **Wind Tunnel:** a function's request rate, 10 × its concurrency invocations a second (10,000 at the default 1,000), is a token bucket that holds one second of invocations and starts full. Each level of concurrency has its own bucket (ADR-0027 decision 5.2): the account's unreserved functions share one of 10 × `concurrency` less the reservations, and a function with `reservedConcurrency` has its own of 10 × that. A reserved function's invocations don't also take from the account's bucket. There's no burst setting. An invocation is refused at `concurrency` if every slot is taken, and otherwise at `requestRate` if the bucket is empty; neither limit is spent on an invocation the other refuses. So `concurrency: 0` refuses every invocation at `concurrency`.
 - **AWS:** limits requests per second to 10 × the concurrency, for the account and for a function's reserved concurrency, and throttles with `429 TooManyRequestsException` over either limit. It doesn't say how requests are counted within the second, whether a quiet function can take a burst over the rate, or which limit it checks first.
-- **Evidence:** Documented for the rate: [Lambda concurrency, concurrency vs. requests per second](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html#concurrency-vs-requests-per-second). Assumption for the burst, the starting level, and the order.
-- **Skew:** Mixed. A bucket smaller than Lambda's lets fewer invocations through a sudden spike; a larger one, more. The order changes only which limit a refusal is put down to when both are full.
+- **Evidence:** Documented for the rate: [Lambda concurrency, concurrency vs. requests per second](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html#concurrency-vs-requests-per-second). Assumption for the burst, the starting level, the order, and that a reserved function's invocations don't also count against the account's rate: AWS says the rate applies to the account and to a function's reserved concurrency, not whether both count a reserved function's requests.
+- **Skew:** Mixed. A bucket smaller than Lambda's lets fewer invocations through a sudden spike; a larger one, more. The order changes only which limit a refusal is put down to when both are full. If AWS counts every function's requests against the account's whole rate as well, the model is Optimistic for a reserved function, which a busy account could throttle by rate without the model showing it; and Pessimistic for the unreserved functions, which share only 10 × what's left unreserved, so the model throttles them by rate sooner than AWS would while the reserved functions are quiet.
 - **To close:** evidence of how Lambda counts a second's requests.

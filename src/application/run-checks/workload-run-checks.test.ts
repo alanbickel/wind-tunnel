@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../../domain/components/aws";
-import type { Project, Workflow } from "../../domain/model/project";
+import type {
+  AccountGroup,
+  Project,
+  Workflow,
+} from "../../domain/model/project";
+import { validateArchitecture } from "../../domain/model/validate-architecture";
 import { projectWithRunIssue } from "../testing/project-with-run-issue";
 import { sampleRecord } from "../testing/sample-record";
 import { workloadRunChecks } from "./workload-run-checks";
@@ -183,5 +188,67 @@ describe("workloadRunChecks", () => {
     expect(checksOf(project).get("steady")?.reasons).toEqual([
       "Read item calls Table from API, which has no edge to it.",
     ]);
+  });
+
+  describe("over-reserved concurrency", () => {
+    /** The sample project, its function `fn` reserving `n`, in the given groups. */
+    const reserving = (
+      n: number,
+      accountGroups: AccountGroup[] = [],
+    ): Project => {
+      const { architecture } = sampleRecord.project;
+      return {
+        ...sampleRecord.project,
+        architecture: {
+          ...architecture,
+          accountGroups,
+          components: architecture.components.map((c) =>
+            c.id === "fn"
+              ? {
+                  ...c,
+                  config: { ...(c.config as object), reservedConcurrency: n },
+                }
+              : c,
+          ),
+        },
+      };
+    };
+
+    // Fails if reservations leaving under 100 unreserved don't stop a run in
+    // the implicit account, or if they stop a save.
+    it("stops every run in the implicit account, but not a save", () => {
+      const project = reserving(950);
+
+      expect(validateArchitecture(project)).toEqual([]);
+      const check = checksOf(project).get("steady");
+      expect(check?.canRun).toBe(false);
+      expect(check?.reasons).toEqual([
+        "In the default account, the Lambda functions reserve 950 in all, but at most 900 can be reserved: AWS keeps 100 unreserved.",
+      ]);
+      expect(check?.issues[0]?.path).toEqual(["architecture", "components"]);
+    });
+
+    // Fails if the check uses the default quota for a group, or names the
+    // account by anything but its group's name.
+    it("uses an account group's quota and name", () => {
+      const group: AccountGroup = {
+        id: "g",
+        name: "Prod",
+        componentIds: ["fn"],
+        quotas: { lambda: { concurrency: 500 } },
+      };
+
+      expect(checksOf(reserving(400, [group])).get("steady")?.canRun).toBe(
+        true,
+      );
+      expect(checksOf(reserving(401, [group])).get("steady")?.reasons).toEqual([
+        "In Prod, the Lambda functions reserve 401 in all, but at most 400 can be reserved: AWS keeps 100 unreserved.",
+      ]);
+    });
+
+    // Fails if a reservation that fits stops a run.
+    it("lets a run go when the reservations leave 100 unreserved", () => {
+      expect(checksOf(reserving(900)).get("steady")?.canRun).toBe(true);
+    });
   });
 });

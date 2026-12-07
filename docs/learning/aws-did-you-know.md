@@ -13,6 +13,13 @@ By default, all Lambda functions in an account share a pool of **1,000 concurren
 **At scale:** a traffic spike on one endpoint can throttle unrelated functions.
 **Source:** [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)
 
+### Reserved concurrency is a guarantee and a cap, and 0 turns the function off
+
+Reserved concurrency sets part of the account's pool aside for one function. That function always has it, and can never use more. The rest of the account shares what's left, so the reservation is gone from every other function's pool whether the reserved function is busy or idle. AWS keeps at least **100 concurrent executions unreserved**, so with the default 1,000 you can reserve at most 900. A reservation of **0** isn't "none": it throttles every invocation of the function, which is how you switch one off.
+
+**At scale:** reserving capacity for a critical function protects it from a noisy neighbor, but it also shrinks the shared pool the other functions throttle on. Wind Tunnel treats the request rate as following concurrency to each level, 10 × the reserved slots for the function and 10 × what's left for the rest; AWS doesn't say whether a reserved function's requests also count against the account's rate.
+**Source:** [Configuring reserved concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
+
 ### The throttled function may not be the one using the pool
 
 When the account's pool is full, CloudWatch shows `Throttles` on whichever functions were refused, which may be the quiet ones. To find who holds the pool, compare each function's `ConcurrentExecutions` against the account-wide `ConcurrentExecutions` (the metric with no function dimension), or `UnreservedConcurrentExecutions` for the functions without reserved concurrency.

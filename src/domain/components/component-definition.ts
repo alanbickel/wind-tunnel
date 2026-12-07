@@ -70,6 +70,21 @@ export interface AccountLimits<Config> {
    * still only return effects (ADR-0006).
    */
   build(input: AccountStateInput<Config>): AccountState;
+  /**
+   * Whether the account's components have set aside more of a limit than
+   * the account may (ADR-0027 decision 5.3); left out by a type whose
+   * components can't reserve any. Shown as a run issue, so it stops a run
+   * but not a save.
+   */
+  findOverReservation?(
+    input: AccountStateInput<Config>,
+  ): OverReservation | undefined;
+}
+
+/** What an account's components have reserved, and the most they may. */
+export interface OverReservation {
+  readonly reserved: number;
+  readonly allowed: number;
 }
 
 /**

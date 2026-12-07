@@ -2,7 +2,11 @@ import type { EdgeSettings } from "../model/edge-settings";
 import type { AccountQuotas, StepAction, StepSettings } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
-import type { AccountState, BuildContext } from "./component-definition";
+import type {
+  AccountState,
+  BuildContext,
+  OverReservation,
+} from "./component-definition";
 import type { RejectionReasons } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 
@@ -71,6 +75,17 @@ export interface ComponentType {
     quotas: AccountQuotas,
     configs: readonly unknown[],
   ): AccountState | undefined;
+  /**
+   * What an account's components of this type have reserved of its limits,
+   * if that's more than they may (same inputs as `buildAccountState`).
+   * `undefined` when it's within the limit, for a type whose components
+   * can't reserve, or when a config is invalid: that's reported where
+   * configs are checked, and a run issue mustn't throw on it.
+   */
+  findOverReservation(
+    quotas: AccountQuotas,
+    configs: readonly unknown[],
+  ): OverReservation | undefined;
   /**
    * Parses `config` (applying schema defaults) and builds the behavior.
    * Throws if the config is invalid, so check it when the project loads.

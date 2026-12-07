@@ -85,6 +85,8 @@ export interface AccountLimits<Config> {
 export interface OverReservation {
   readonly reserved: number;
   readonly allowed: number;
+  /** What the type keeps unreserved, which is why `allowed` is what it is. */
+  readonly minUnreserved: number;
 }
 
 /**

@@ -246,6 +246,22 @@ describe("workloadRunChecks", () => {
       ]);
     });
 
+    // Fails if a quota that doesn't parse makes the check throw, as it would
+    // from a loaded project whose quotas weren't checked on edit.
+    it("finds no over-reservation, and doesn't throw, for invalid quotas", () => {
+      const group: AccountGroup = {
+        id: "g",
+        name: "Prod",
+        componentIds: ["fn"],
+        quotas: { lambda: { concurrency: -1 } },
+      };
+
+      expect(() => checksOf(reserving(950, [group]))).not.toThrow();
+      expect(
+        checksOf(reserving(950, [group])).get("steady")?.reasons,
+      ).not.toContainEqual(expect.stringContaining("reserve"));
+    });
+
     // Fails if a reservation that fits stops a run.
     it("lets a run go when the reservations leave 100 unreserved", () => {
       expect(checksOf(reserving(900)).get("steady")?.canRun).toBe(true);

@@ -112,10 +112,10 @@ export function accountIssueText(
   issue: AccountIssue,
   names: RunIssueNames,
 ): string {
-  const { accountId, componentType, reserved, allowed } = issue;
+  const { accountId, componentType, reserved, allowed, minUnreserved } = issue;
   const where = names.account(accountId);
   const what = names.typeName(componentType);
-  return `In ${where}, the ${what} functions reserve ${String(reserved)} in all, but at most ${String(allowed)} can be reserved: AWS keeps 100 unreserved.`;
+  return `In ${where}, the ${what} functions reserve ${String(reserved)} in all, but at most ${String(allowed)} can be reserved: AWS keeps ${String(minUnreserved)} unreserved.`;
 }
 
 /** What a step issue's sentence starts with: its workflows, or the step. */

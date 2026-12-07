@@ -4,9 +4,12 @@ import {
   type RunIssues,
 } from "../../domain/components/find-run-issues";
 import type { Project, Workload } from "../../domain/model/project";
-import type { StepIssue, WorkloadIssue } from "../../domain/model/run-issue";
+import type {
+  AccountIssue,
+  StepIssue,
+  WorkloadIssue,
+} from "../../domain/model/run-issue";
 import type { ValidationIssue } from "../../domain/model/validation-issue";
-import type { AccountIssue } from "../../domain/model/run-issue";
 import { problemCount } from "./problem-count";
 import {
   accountIssueText,

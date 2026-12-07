@@ -232,13 +232,24 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
     // Fails if an account's slots stop being exactly the work its members
     // have in progress, or its peak is something its members couldn't have
     // held: at least the busiest member's own peak, and at most all of their
-    // peaks added up, since their peaks needn't coincide.
+    // peaks added up, since their peaks needn't coincide. A function that
+    // reserves concurrency takes from its own slots, not the account's, so
+    // it's left out here; the per-component test above checks its own
+    // `concurrency` against its work in progress. No template reserves, so
+    // the exclusion isn't exercised by these runs.
     it("matches an account's concurrency to its members' work in progress", () => {
       const slots = everyAccountLimit(project, snapshots).filter(
         ({ limit }) => limit.kind === "concurrency",
       );
+      const reserving = new Set(
+        project.architecture.components
+          .filter((c) => c.config.reservedConcurrency !== undefined)
+          .map((c) => c.id),
+      );
       for (const { snapshot, members, limit, where } of slots) {
-        const work = members.map((id) => componentIn(snapshot, id));
+        const work = members
+          .filter((id) => !reserving.has(id))
+          .map((id) => componentIn(snapshot, id));
         expect(limit.current, where).toBe(sum(work.map((m) => m.inProgress)));
         expect(limit.peak, where).toBeGreaterThanOrEqual(
           Math.max(...work.map((m) => m.peakInProgress)),

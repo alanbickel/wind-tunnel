@@ -107,6 +107,7 @@ function quotaMembers<Config>(
       accountLimits?.build(parsedInput(quotas, configs)),
     findOverReservation: (quotas, configs) =>
       accountLimits?.findOverReservation &&
+      schema.safeParse(quotas).success &&
       configs.every((c) => configSchema.safeParse(c).success)
         ? accountLimits.findOverReservation(parsedInput(quotas, configs))
         : undefined,

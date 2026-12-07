@@ -153,6 +153,8 @@ export interface OverReservedIssue {
   readonly reserved: number;
   /** The most they may reserve. */
   readonly allowed: number;
+  /** What the account keeps unreserved (100 concurrency for Lambda). */
+  readonly minUnreserved: number;
 }
 
 /** A problem with an account, shared by every component in it. */

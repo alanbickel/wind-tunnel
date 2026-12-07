@@ -294,7 +294,9 @@ describe("reserved concurrency", () => {
 
   // Fails if a reserved function takes from the account's slots, or the
   // account's slots still count the function's reservation: the busy rest
-  // of the account would then throttle it, or it would crowd them.
+  // of the account would then throttle it, or it would crowd them. The
+  // unreserved functions' fourth call is refused while the reserved one is
+  // still idle, so an idle reservation lent out would turn that red.
   it("gives a reserved function its share while the rest of the account is busy, and no more", () => {
     const { reserved, other } = shared();
     // The unreserved functions use all 5 - 2 = 3 of what's left.
@@ -309,13 +311,6 @@ describe("reserved concurrency", () => {
     expect(invoke(reserved, "r1")).toBe("started");
     expect(invoke(reserved, "r2")).toBe("started");
     expect(invoke(reserved, "r3")).toBe("rejected");
-  });
-
-  // Fails if an idle reservation lets the unreserved functions take its slots.
-  it("limits the unreserved functions to what's left, while the reserved one is idle", () => {
-    const { other } = shared();
-    const kinds = ["a", "b", "c", "d"].map((r) => invoke(other, r));
-    expect(kinds).toEqual(["started", "started", "started", "rejected"]);
   });
 
   // Fails if either level's request rate isn't 10 × that level's concurrency:
@@ -375,10 +370,18 @@ describe("reserved concurrency", () => {
       });
 
     expect(find(1_000, 400, 500)).toBeUndefined();
-    expect(find(1_000, 400, 501)).toEqual({ reserved: 901, allowed: 900 });
+    expect(find(1_000, 400, 501)).toEqual({
+      reserved: 901,
+      allowed: 900,
+      minUnreserved: 100,
+    });
     expect(find(1_000)).toBeUndefined();
     // Below 100 an account can have no reservations at all.
-    expect(find(99, 1)).toEqual({ reserved: 1, allowed: 0 });
+    expect(find(99, 1)).toEqual({
+      reserved: 1,
+      allowed: 0,
+      minUnreserved: 100,
+    });
     expect(find(99, 0)).toBeUndefined();
   });
 });

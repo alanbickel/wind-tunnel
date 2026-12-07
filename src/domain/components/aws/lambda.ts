@@ -102,7 +102,9 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
       const concurrency = lambdaQuotas.parse(quotas).concurrency;
       const allowed = Math.max(0, concurrency - MIN_UNRESERVED_CONCURRENCY);
       const reserved = reservedIn(configs);
-      return reserved > allowed ? { reserved, allowed } : undefined;
+      return reserved > allowed
+        ? { reserved, allowed, minUnreserved: MIN_UNRESERVED_CONCURRENCY }
+        : undefined;
     },
   },
   build<T>(

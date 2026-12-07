@@ -62,7 +62,7 @@ A test fails for a registered type missing any piece a test can find; the guide'
 ## Tests and documentation
 
 - [Tests](docs/contributing/testing.md): where tests go, what makes a good one, and the docs that quote test output.
-- [Documentation](docs/contributing/documentation.md): what to document and where it goes, and how to write and amend ADRs.
+- [Documentation](docs/contributing/documentation.md): what to document (concepts and seams, not per-feature detail) and where it goes, and how to write and amend ADRs.
 
 ## Gotchas
 

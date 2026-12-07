@@ -1,6 +1,10 @@
 import type { ComponentRegistry } from "../../domain/components/component-registry";
-import type { Project } from "../../domain/model/project";
-import type { StepIssue, WorkloadIssue } from "../../domain/model/run-issue";
+import { IMPLICIT_ACCOUNT_ID, type Project } from "../../domain/model/project";
+import type {
+  AccountIssue,
+  StepIssue,
+  WorkloadIssue,
+} from "../../domain/model/run-issue";
 import type { IssuePath } from "../../domain/model/validation-issue";
 import {
   handleKind,
@@ -17,6 +21,10 @@ export interface RunIssueNames {
   readonly component: ComponentNames;
   /** A workflow's name, by ID; an ID the project doesn't have reads as itself. */
   readonly workflow: (workflowId: string) => string;
+  /** An account's name: its group's, or "the default account" for the implicit one. */
+  readonly account: (accountId: string) => string;
+  /** A component type's display name; a type the registry lacks reads as itself. */
+  readonly typeName: (type: string) => string;
 }
 
 /** How a project's components and workflows are named in messages. */
@@ -25,9 +33,17 @@ export function runIssueNames(
   registry: ComponentRegistry,
 ): RunIssueNames {
   const byId = new Map(project.workflows.map((w) => [w.id, w.name]));
+  const groups = new Map(
+    project.architecture.accountGroups.map((g) => [g.id, g.name]),
+  );
   return {
     component: componentNames(project, registry),
     workflow: (workflowId) => byId.get(workflowId) ?? workflowId,
+    account: (accountId) =>
+      accountId === IMPLICIT_ACCOUNT_ID
+        ? "the default account"
+        : (groups.get(accountId) ?? accountId),
+    typeName: (type) => registry.get(type)?.displayName ?? type,
   };
 }
 
@@ -85,6 +101,21 @@ export function workloadIssueText(
   names: RunIssueNames,
 ): string {
   return handleKind(workloadPhrases(names), issue);
+}
+
+/**
+ * An account's issue as a sentence, e.g. "In the default account, the
+ * Lambda functions reserve 950 in all, but at most 900 can be reserved: AWS
+ * keeps 100 unreserved."
+ */
+export function accountIssueText(
+  issue: AccountIssue,
+  names: RunIssueNames,
+): string {
+  const { accountId, componentType, reserved, allowed, minUnreserved } = issue;
+  const where = names.account(accountId);
+  const what = names.typeName(componentType);
+  return `In ${where}, the ${what} functions reserve ${String(reserved)} in all, but at most ${String(allowed)} can be reserved: AWS keeps ${String(minUnreserved)} unreserved.`;
 }
 
 /** What a step issue's sentence starts with: its workflows, or the step. */

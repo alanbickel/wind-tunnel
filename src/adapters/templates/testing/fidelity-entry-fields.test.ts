@@ -119,10 +119,13 @@ function indexWith(status: string): string {
 describe("the index's Status column", () => {
   // Fails if a row of "Differences that matter most" stops matching its
   // entry's Status (say, RDS-4 accepted on rds.md and still Open here), or
-  // the table's rows stop being read.
+  // the table's rows stop being read. The index has 5 rows today; the floor
+  // of 4 rows is one below that, so closing an entry doesn't turn it red, but
+  // a parser that reads only the first row or two does. Lower it only if the table
+  // really shrinks that far.
   it("matches each entry's status on the real pages", () => {
     const entries = Object.values(ENTRY_PAGES).flatMap(entriesOf);
-    expect(indexStatusesOf(FIDELITY_INDEX).size).toBeGreaterThan(5);
+    expect(indexStatusesOf(FIDELITY_INDEX).size).toBeGreaterThan(3);
     expect(indexStatusProblems(FIDELITY_INDEX, entries)).toEqual([]);
   });
 

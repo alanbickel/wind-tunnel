@@ -9,7 +9,11 @@ import type {
 } from "../component-definition";
 import {
   buildLambdaAccountState,
+  buildLambdaLevel,
   isLambdaAccountPool,
+  lambdaLevelGauges,
+  reservedIn,
+  type LambdaLevel,
 } from "./lambda-account-pool";
 import { LambdaBehavior, THROTTLED } from "./lambda-behavior";
 
@@ -23,6 +27,12 @@ const lambdaConfig = z.object({
   idleTimeoutSec: z.number().nonnegative(),
   /** The handler's own work, not counting its nested calls. */
   computeTime: distributionSchema,
+  /**
+   * Concurrency set aside for this function alone, which also caps it
+   * (ADR-0027 decision 5). Left out, the function shares what the account's
+   * reservations leave. 0 throttles every invocation.
+   */
+  reservedConcurrency: z.number().int().min(0).optional(),
 });
 export type LambdaConfig = z.infer<typeof lambdaConfig>;
 
@@ -33,6 +43,20 @@ export type LambdaConfig = z.infer<typeof lambdaConfig>;
 const lambdaQuotas = z.strictObject({
   concurrency: z.number().int().min(0).default(1_000),
 });
+
+/**
+ * AWS keeps at least this much of an account's concurrency unreserved, so a
+ * function with none still has some.
+ */
+export const MIN_UNRESERVED_CONCURRENCY = 100;
+
+/** A reserving function's own level; `undefined` for one that takes from the account's. */
+function ownLevel(config: LambdaConfig): LambdaLevel | undefined {
+  const { reservedConcurrency } = config;
+  return reservedConcurrency === undefined
+    ? undefined
+    : buildLambdaLevel(reservedConcurrency);
+}
 
 /**
  * AWS Lambda (MVP design §3.2): a concurrency limit that throttles instead of
@@ -69,8 +93,19 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
   rejectionReasons: { [THROTTLED.reason]: "throttling" },
   accountLimits: {
     quotaSchema: lambdaQuotas,
-    build: ({ quotas }) =>
-      buildLambdaAccountState(lambdaQuotas.parse(quotas).concurrency),
+    build: ({ quotas, configs }) =>
+      buildLambdaAccountState({
+        concurrency: lambdaQuotas.parse(quotas).concurrency,
+        configs,
+      }),
+    findOverReservation: ({ quotas, configs }) => {
+      const concurrency = lambdaQuotas.parse(quotas).concurrency;
+      const allowed = Math.max(0, concurrency - MIN_UNRESERVED_CONCURRENCY);
+      const reserved = reservedIn(configs);
+      return reserved > allowed
+        ? { reserved, allowed, minUnreserved: MIN_UNRESERVED_CONCURRENCY }
+        : undefined;
+    },
   },
   build<T>(
     config: LambdaConfig,
@@ -79,8 +114,10 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
     if (!isLambdaAccountPool(accountState)) {
       throw new Error("Lambda needs its account's shared state to build");
     }
+    const own = ownLevel(config);
     return new LambdaBehavior<T>({
-      pool: accountState,
+      level: own ?? accountState,
+      limits: own === undefined ? [] : lambdaLevelGauges(own),
       coldStart: new SampledServiceTime(config.coldStart, random),
       computeTime: new SampledServiceTime(config.computeTime, random),
       idleTimeoutMs: config.idleTimeoutSec * 1000,

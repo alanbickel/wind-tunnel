@@ -18,7 +18,7 @@ export const lambdaAdvice: TypeAdvice = {
             title: "Lambda concurrency and requests per second",
             url: "https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html#concurrency-vs-requests-per-second",
           },
-          fidelityIds: ["LMB-1", "LMB-10"],
+          fidelityIds: ["LMB-10"],
         },
       ],
       learnMore:

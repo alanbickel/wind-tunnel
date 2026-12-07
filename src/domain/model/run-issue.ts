@@ -136,5 +136,29 @@ export type WorkloadIssue =
   | ProfileTimeNotIncreasingIssue
   | NegativeRateIssue;
 
+/**
+ * An account's components of a type have reserved more of a limit than the
+ * account may let them (ADR-0027 decision 5.3): Lambda reservations that
+ * leave fewer than 100 concurrency unreserved. It stops a run, but not a
+ * save, so the quota and the reservations can be edited in either order.
+ */
+export interface OverReservedIssue {
+  readonly kind: "over-reserved";
+  /** To the account group, or to the components for the implicit account. */
+  readonly path: IssuePath;
+  /** The account group's ID, or `IMPLICIT_ACCOUNT_ID`. */
+  readonly accountId: string;
+  readonly componentType: string;
+  /** What its components reserve in all. */
+  readonly reserved: number;
+  /** The most they may reserve. */
+  readonly allowed: number;
+  /** What the account keeps unreserved (100 concurrency for Lambda). */
+  readonly minUnreserved: number;
+}
+
+/** A problem with an account, shared by every component in it. */
+export type AccountIssue = OverReservedIssue;
+
 /** Any problem that stops a run but not a save. */
-export type RunIssue = StepIssue | WorkloadIssue;
+export type RunIssue = StepIssue | WorkloadIssue | AccountIssue;

@@ -2,17 +2,17 @@
 
 Where Wind Tunnel's model of Lambda differs from AWS. How to read an entry, and the differences that matter most, are on the [fidelity index](../../fidelity.md). Its settings and defaults are in its [profile](lambda-profile.md).
 
-#### LMB-1: Concurrency is per function, not shared by the account
+#### LMB-1: Reserved concurrency isn't modeled
 
 - **Status:** Open
 - **Kind:** Behavior
-- **Depends on:** Account groups (M8 items 13 and 14); it's M8 item 15.
-- **Checked:** 2026-10-14
-- **Wind Tunnel:** each Lambda component has its own `concurrency` limit (default 1,000).
+- **Depends on:** Nothing; it's [#370](https://github.com/alanbickel/wind-tunnel/issues/370).
+- **Checked:** 2026-12-04
+- **Wind Tunnel:** the account's functions share its `concurrency` (default 1,000) and its request rate, 10 × `concurrency` (LMB-10). The account is the component's account group, or the implicit account if it's in none (ENG-9). No function can set part of the pool aside for itself.
 - **AWS:** by default an account has 1,000 concurrent executions per Region, shared by all functions. Reserved concurrency sets aside part of the pool for one function, and caps it. Up to 900 can be reserved, because 100 always stay unreserved.
 - **Evidence:** Documented: [Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html).
-- **Skew:** Optimistic for projects with several functions: Template B's two functions get 1,000 each in the model, but would share 1,000 in AWS.
-- **To close:** an account-level pool, with an optional reserved concurrency per function. The request rate (10 × concurrency, LMB-10) follows concurrency to whichever level holds it: AWS enforces it for the account and for each function with reserved concurrency. [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decides how: account groups, the implicit account, and reserved concurrency.
+- **Skew:** Optimistic for a project that relies on reservations: a function can't be guaranteed capacity, or capped so it can't starve the others, so a noisy function can throttle a critical one in the model, and the model has no way to prevent it.
+- **To close:** an optional reserved concurrency per function. The request rate follows concurrency to whichever level holds it: AWS enforces it for the account and for each function with reserved concurrency. [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decision 5 decides how.
 
 #### LMB-2: Lambda scales out instantly
 

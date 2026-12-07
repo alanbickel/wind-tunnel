@@ -5,7 +5,7 @@
 
 ## Context
 
-Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity [LMB-1](../design/fidelity/lambda/lambda-fidelity.md#lmb-1-concurrency-is-per-function-not-shared-by-the-account), [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-the-throttle-limit-belongs-to-one-component-not-the-account), [COG-1](../design/fidelity/cognito/cognito-fidelity.md#cog-1-the-sign-in-quota-is-per-user-pool-not-shared-by-the-account)). Template B's two functions are an example.
+Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity [LMB-1](../design/fidelity/lambda/lambda-fidelity.md#lmb-1-reserved-concurrency-isnt-modeled), [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-the-throttle-limit-belongs-to-one-component-not-the-account), [COG-1](../design/fidelity/cognito/cognito-fidelity.md#cog-1-the-sign-in-quota-is-per-user-pool-not-shared-by-the-account)). Template B's two functions are an example.
 
 The limits in question:
 
@@ -87,3 +87,7 @@ VPC and Availability Zone groups ("Later in M8") are further kinds under the arc
 - **The partitioned request rate is an assumption, and it skews both ways.** If AWS counts every function's requests against the account's whole rate (10 × `concurrency`) as well, the model is Optimistic for reserved functions: a busy account could throttle one by rate, and the model wouldn't show it. It's also Pessimistic for unreserved functions: they share only 10 × the unreserved concurrency, so the model throttles them by rate sooner than AWS would while the reserved functions are quiet. #370 records this in LMB-10.
 - **Saved projects lose changed values** of the moved settings (decision 7). This is allowed in M8, and there are no outside users.
 - **The work splits as #362 has it,** except for part 3, which this ADR makes large: the shared state, the metrics' account owner, and the findings, as well as reserved concurrency and its run issue. Part 3 is split in two. The first part is Lambda's shared account concurrency, with the engine, metrics, and findings it needs. The second is reserved concurrency and its run issue.
+
+## Addendum 2026-12-04
+
+Fidelity entry LMB-1, which the Context links, has been retitled "Reserved concurrency isn't modeled", now that the account's concurrency is shared and only reserved concurrency is left. The link's anchor was updated to follow it. The Context's first paragraph describes the model before this ADR's work, as it did when written.

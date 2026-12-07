@@ -2,8 +2,8 @@ import { FAILED_DELIVERIES } from "../detectors/failed-deliveries";
 import { say } from "../message";
 import type { TypeAdvice } from "./type-advice";
 
-// Readings: findings.md §1.4 and §1.5, sentences 5 to 8, and §1.8,
-// sentences 9 to 12. AWS links checked 2026-10-21.
+// Readings: findings.md §1.4, sentences 5 to 7, §1.5, sentences 5 and 6,
+// and §1.8, sentences 9 and 10. AWS links checked 2026-10-21.
 
 const SQS_SCALING = {
   kind: "documented",

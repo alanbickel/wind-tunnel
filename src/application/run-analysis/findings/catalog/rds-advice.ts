@@ -2,7 +2,7 @@ import type { Fix } from "../finding";
 import { say } from "../message";
 import type { TypeAdvice } from "./type-advice";
 
-// Readings: findings.md §1.1, sentences 7 to 12. AWS links checked
+// Readings: findings.md §1.1, sentences 7 and 8. AWS links checked
 // 2026-10-21. Advice that holds only when waiting queries hold the
 // connections (§1.1.3) is queryWorkers', so it shows under waiting-holds-
 // limit's note and not where the connections ran out on their own (§1.8.8).

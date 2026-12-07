@@ -41,7 +41,7 @@ All runs are seed 42, from `npm run simulate -- --template <id> --workload <id>`
 1. Same mechanism as §1.1, held for longer: connections ran out from 14 s to 146 s, and requests failed in every one of those 132 seconds, all `orders-db: too-many-connections`. [totals; snapshots: failing seconds = `connections` exhausted seconds = 15–146]
 2. Query workers were full from 11 s to 149 s, with up to 74 queries waiting. [snapshots]
 3. orders-db completed 893 queries a second through the peak (20–140 s) against 1,995 arriving. The throughput didn't grow with time: the shortfall is a rate, not a backlog that would clear. [snapshots: means over the seconds ending 21–140 s]
-4. Recovery and fixes as in §1.1 (sentences 6–12).
+4. Recovery and fixes as in §1.1 (sentences 6–8).
 
 The long rush adds nothing new for Template A. Its reading confirms that a detector's window follows the run, not the workload's name.
 

@@ -2,6 +2,27 @@
 
 How a workflow gets from the call tree in a project to what the screen shows, for maintainers new to the code. A workflow is the path one kind of request takes through the architecture ([UX design §7](../design/user-experience.md#7-workflows)). The dock's Workflows tab lists a project's workflows and shows the open one's steps as an outline, each step with its run issues under it; the canvas draws a selected workflow's path; the inspector edits the one thing selected. Steps take the same edits in the main tree and in async work ([the commands](#the-commands), [async work](#async-work)). [Changing it](#changing-it) says how to add a command. Read [the domain model](domain-model.md) and [the user interface](user-interface.md) first.
 
+## Sections
+
+Read this index, then only the section you need.
+
+- [A workflow, three ways](#a-workflow-three-ways): the stored call tree, the outline, and the path on the diagram, for one example
+- [How a step is addressed](#how-a-step-is-addressed): why a step is selected by its id, not its path
+- [The parts](#the-parts): the components from UI to domain, in a diagram
+- [Selecting a workflow or a step](#selecting-a-workflow-or-a-step): the Workflows tab, Details, focus, and undo
+- [The path on the diagram](#the-path-on-the-diagram): what a workflow or step marks, and the call numbers
+- [How an issue finds its step](#how-an-issue-finds-its-step): turning a run issue's path into a step
+- [The commands](#the-commands): each workflow and step command, and what it changes
+- [Adding a call](#adding-a-call): the outline's draft call
+- [Adding a call from the canvas](#adding-a-call-from-the-canvas): the "+" on an arrow
+- [Changing a step](#changing-a-step): the pickers, and what a change drops
+- [A step's request settings](#a-steps-request-settings): per-request settings on a step
+- [Async work](#async-work): an `enqueue` step's async slot, with a worked sequence
+- [Removing a workflow](#removing-a-workflow): the confirmation, undo, and the workloads' mixes
+- [When a new workflow exists](#when-a-new-workflow-exists): the draft that is never stored
+- [Worked example](#worked-example): the tests that lay the editor's output out as text
+- [Changing it](#changing-it): how to add a step command
+
 ## A workflow, three ways
 
 The same workflow appears three ways on the screen, and this section answers "how does the tree on disk become what I see?" The example is Template B's "Create order", because it has both kinds of child: `calls`, made in order while the step holds its component, and `async` work, done later, when a queue's consumer takes the message.
@@ -177,9 +198,8 @@ On save, `useStepEdits` runs `addCall` through `edit` (one undo step, described 
 With a workflow, or one of its steps, selected, each arrow leaving a box in the workflow's path has a "+" button. It's the canvas's way to do what "Add a call from …" does in the outline, and it calls the same `addCall`, so it's the same undo step and announcement, and it never adds an edge. The outline stays the keyboard's full way to do it.
 
 - **Which arrows offer.** [`callOffersOf`](../../src/application/details/call-offers.ts) lists each arrow whose source is a box some step of the selected workflow can take a call under, as the outline's "Add a call from …" says: not an `enqueue`, not a step whose component is gone. Arrows the path already uses offer too, since a step can call the same component twice. An `enqueue` with an empty async slot offers the async work, which runs `addAsyncWork`.
-- **The button** is drawn by React Flow's label layer ([`OfferEdge`](../../src/ui/diagram/OfferEdge.tsx)). A click on it doesn't reach the canvas, which would clear the selection.
+- **The button** is drawn by React Flow's label layer ([`OfferEdge`](../../src/ui/diagram/OfferEdge.tsx)); a click on it must not reach the canvas, which would clear the selection.
 - **Which step gets the call.** The selected step, if it's on the arrow's source box; otherwise the only step there. If the box is in the path more than once and none of its steps is selected, a popover ([`OfferQuestionForm`](../../src/ui/project/OfferQuestionForm.tsx)) asks "Under step". It also asks for the action, but only when the target accepts several (RDS takes `read` and `write`). A change to the selection or the project while it's open closes it, since its answer would save under the old offer.
-- **The announcement** comes from the dock's polite region, since the Workflows tab may not be showing.
 
 ## Changing a step
 
@@ -196,9 +216,8 @@ Selecting a step puts two pickers under its line, Component and Action, showing 
 A step can tell the component it calls about this request, for its action: an item's size, say ([request settings](component-definitions.md#request-settings), [ADR-0024](../adr/0024-carry-request-settings-on-the-step.md)). When a step is selected, its Details lists them under "Request settings", if its action takes any, through the same `Setting` fields as a component's. The words come from the type's descriptors, its `requestFields` for the action, beside its config's in [`application/details/fields/`](../../src/application/details/fields/) (`requestSettingDetails`).
 
 - **A step stores only what it sets.** A setting it doesn't set shows the type's default, from its schema. Reset to default saves the default, which `setStepSetting` stores as no value, so the step follows the default again; typing the default does the same.
-- **A choice** (a read's consistency) is a picker of its options by label, and a pick saves the option's stored value at once, since every option passes the schema.
 - **What drops them.** Changing the step's component or action drops its settings ([changing a step](#changing-a-step)). Removing its component leaves them, unchecked, until the step changes or goes.
-- **Which types take them.** DynamoDB does ([#311](https://github.com/alanbickel/wind-tunnel/issues/311)). The UI tests use the test item store, through `itemStoreUseCases` in `application/testing/`, so they don't depend on an AWS type's settings.
+- **Which types take them** is whichever declare `requestFields` (see [`application/details/fields/`](../../src/application/details/fields/)). The UI tests use the test item store, through `itemStoreUseCases` in `application/testing/`, so they don't depend on an AWS type's settings.
 
 ## Async work
 
@@ -279,7 +298,7 @@ Two tests lay out the editor's output as text, so a change to an outline, a path
 
 ### Editing it
 
-[`workflow-edit-sequence.test.ts`](../../src/adapters/templates/details/workflow-edit-sequence.test.ts) runs the step commands on Template A's "Create order", with a `read` added before its `write`, through the same edit history the screen keeps, and writes each stage's outline and path line to [`workflow-edit-sequence.txt`](../../src/adapters/templates/details/workflow-edit-sequence.txt). It moves the write up, removes it (nothing under it, so it goes at once), undoes that, removes fn-orders (which asks first), and undoes that, then connects API Gateway to orders-db, adds a call along that new edge, changes the call to a write, and undoes all three in turn. Each stage says how many edges the architecture has. The test also checks that no move or remove touches an edge, that the call and the change, along the new edge, add none, and that each undo gives back the very record from before.
+[`workflow-edit-sequence.test.ts`](../../src/adapters/templates/details/workflow-edit-sequence.test.ts) runs the step commands on Template A's "Create order", with a `read` added before its `write`, through the same edit history the screen keeps, and writes each stage's outline and path line to [`workflow-edit-sequence.txt`](../../src/adapters/templates/details/workflow-edit-sequence.txt). The test also checks that no move or remove touches an edge, that adding a call, or changing it, along an edge adds none, and that each undo gives back the very record from before.
 
 ## Changing it
 

@@ -4,6 +4,16 @@ A run's tables and charts show what happened. A **finding** says what it means: 
 
 The method: write what an expert would say about real runs ([§1](#1-hand-written-readings)), work back to the detector that would write each sentence ([§2](#2-detectors)), then fix the shape that those detectors share ([§3](#3-the-shape)).
 
+## Sections
+
+Read this index, then only the section you need.
+
+- [How to read this page](#how-to-read-this-page): time conventions and the evidence tags every sentence carries
+- [1. Hand-written readings](#1-hand-written-readings): what an expert would say about each template run; the verdicts are quoted by tests
+- [2. Detectors](#2-detectors): the detector behind each sentence, the declarations they need, the sentences none can write, how a failure reaches a finding
+- [3. The shape](#3-the-shape): a finding's fields, severity, ordering, the verdict, and where detectors live
+- [4. Not yet](#4-not-yet): what is left out
+
 ## How to read this page
 
 **Times** are seconds from the run's start. A snapshot covers one second, `[startMs, endMs)`, and the CLI labels it by its end: the row "t = 15" covers 14 s to 15 s. "From 14 s to 47 s" means the snapshots from the one ending at 15 s through the one ending at 47 s.
@@ -148,18 +158,20 @@ Each detector reads a `RunSoFar` (the project and the snapshots so far) and retu
 
 ### 2.1 The detectors
 
-| Detector | Fires when | Reads | Quotes | Severity | Sentences |
-|---|---|---|---|---|---|
-| **failed-requests** | Any workflow failure, one finding per cause (`"<component>: <reason>"`) | Workflow `failures` per snapshot; totals | Failed count, by workflow; share of answered; window (first to last second with that cause); worst second | failure | 1.1.1, 1.2.1, 1.7.1 |
-| *limit-refused* (part of failed-requests and failed-deliveries) | The cause's component has a limit that refuses with that reason, exhausted in the failing seconds | That limit's `peak` per snapshot, or a bucket's `refused`; the component's `rejected` | Limit, peak, seconds exhausted; refusals = failures when nothing retried them (retries-absorbed compares them when callers retried) | (part of failed-requests and failed-deliveries) | 1.1.2, 1.2.1, 1.7.1 |
-| **waiting-holds-limit** | A limit that makes work wait is exhausted, and declares that its waiting work holds another limit (whether or not that one ran out) | Both limits' `peak`; the component's `peakQueueDepth`, `completed`, and `arrivals` | When waiting began (cause window start), running + waiting = limit, throughput while saturated vs arrivals | note, explaining the held limit | 1.1.3, 1.1.4, 1.2.2, 1.2.3 |
-| **bucket-drained** | A rate limit is exhausted: it refused a request | That limit's `refused`, `current`, `peak`, `takenPerSec`, `ratePerSec` per snapshot | Last second the bucket was full; when the drain began (cause window start); mean flow vs rate over the drain, burst size, time to drain | note, explaining its own limit | 1.7.2 |
-| **retries-absorbed** | A component refused more attempts than requests and deliveries failed with its rejections, none failing included | The component's `rejected` and limit declarations; workflow `failures`; the queues' `asyncFailures`; latency per snapshot | Attempts refused vs requests and deliveries failed, and whether they're of one reason; the median second's p99 before vs during, and the highest during | note | 1.7.3 |
-| **backlog** | A limit that makes work wait and holds no other limit is exhausted, and its component had messages waiting at the end of a second | That component's `queueDepth`, `peakQueueDepth`, `arrivals`, `completed`, `asyncSucceeded`, `asyncLatency`; the limit's `peak` and `current` | Window, when the limit ran out, peak backlog and when, arrival vs delivery rate and growth up to the peak, when it emptied, slowest delivery and highest p99; if messages are still waiting, accepted = delivered + waiting + being delivered | note; warning if messages are still waiting at the end of a finished run | 1.4.1–1.4.4, 1.5.1, 1.8.4 |
-| **late-async-work** | A queue's async p99 is over the timeout of its workflow's entry edge | Per-second `asyncLatency` (p99 and max); workflow latency; the entry edge's `timeoutMs` | The slowest delivery; the seconds whose p99 is over, and how many are within the error; the highest answered p99 of those seconds; the reference timeout | warning | 1.5.2, 1.5.3 |
-| **failed-deliveries** | Any failed async delivery, one finding per cause (`"<component>: <reason>"`) | Each component's `asyncFailures` per snapshot ([ADR-0017](../adr/0017-count-failed-async-deliveries-by-cause.md)); the cause's limits through limit-refused; the queue's `peakQueueDepth` and `queueDepth`; for the share and the reconciliation, the queue's `completed`, `asyncSucceeded`, and `asyncFailed`, and its consumer limit's `current` (being delivered) | Failed attempts, by queue, and their share of its attempts (`asyncSucceeded` + `asyncFailed` + being delivered); window; the refusing limit; the most messages waiting in a second with a failure; whether the backlog emptied, or that deliveries were still failing at the end | note; warning if a delivery failed in the last second of a finished run | 1.8.1, 1.8.2, 1.8.5 (its first half), 1.8.6, 1.8.7 |
-| *recovery* (part of failed-requests) | The failure ends before the run does | The finding's window; the limit's peak after it | Last bad second, when the waiting cleared | (part of failed-requests) | 1.1.6, 1.7.4 |
-| **verdict** | Always | All findings; workflow totals; every limit's peaks; `coldStarts`; for a run that isn't failing, the seconds each refusing limit was exhausted and its component's `rejected` in them | Level, request counts, closest to failing, warm-up context | (the verdict) | every summary line |
+What each detector reads is in its file in `src/application/run-analysis/findings/detectors/`; [finding-detectors.md](../architecture/finding-detectors.md) says how they work.
+
+| Detector | Fires when | Quotes | Severity | Sentences |
+|---|---|---|---|---|
+| **failed-requests** | Any workflow failure, one finding per cause (`"<component>: <reason>"`) | Failed count, by workflow; share of answered; window; worst second | failure | 1.1.1, 1.2.1, 1.7.1 |
+| *limit-refused* (part of failed-requests and failed-deliveries) | The cause's component has a limit that refuses with that reason, exhausted in the failing seconds | Limit, peak, seconds exhausted; refusals = failures when nothing retried them | (part of the finding it helps) | 1.1.2, 1.2.1, 1.7.1 |
+| **waiting-holds-limit** | A limit that makes work wait is exhausted, and declares that its waiting work holds another limit (whether or not that one ran out) | When waiting began (cause window start), running + waiting = limit, throughput while saturated vs arrivals | note, explaining the held limit | 1.1.3, 1.1.4, 1.2.2, 1.2.3 |
+| **bucket-drained** | A rate limit is exhausted: it refused a request | Last second the bucket was full; when the drain began (cause window start); mean flow vs rate over the drain, burst size, time to drain | note, explaining its own limit | 1.7.2 |
+| **retries-absorbed** | A component refused more attempts than requests and deliveries failed with its rejections, none failing included | Attempts refused vs requests and deliveries failed, and whether they're of one reason; the median second's p99 before vs during, and the highest during | note | 1.7.3 |
+| **backlog** | A limit that makes work wait and holds no other limit is exhausted, and its component had messages waiting at the end of a second | Window, peak backlog and when, arrival vs delivery rate, when it emptied, slowest delivery and highest p99; if messages are still waiting, accepted = delivered + waiting + being delivered | note; warning if messages are still waiting at the end of a finished run | 1.4.1–1.4.4, 1.5.1, 1.8.4 |
+| **late-async-work** | A queue's async p99 is over the timeout of its workflow's entry edge | The slowest delivery; the seconds whose p99 is over, and how many are within the error; the reference timeout | warning | 1.5.2, 1.5.3 |
+| **failed-deliveries** | Any failed async delivery, one finding per cause (`"<component>: <reason>"`; [ADR-0017](../adr/0017-count-failed-async-deliveries-by-cause.md)) | Failed attempts, by queue, and their share of its attempts (`asyncSucceeded` + `asyncFailed` + being delivered); window; the refusing limit; the most messages waiting; whether the backlog emptied | note; warning if a delivery failed in the last second of a finished run | 1.8.1, 1.8.2, 1.8.5 (its first half), 1.8.6, 1.8.7 |
+| *recovery* (part of failed-requests) | The failure ends before the run does | Last bad second, when the waiting cleared | (part of failed-requests) | 1.1.6, 1.7.4 |
+| **verdict** | Always | Level, request counts, closest to failing, warm-up context | (the verdict) | every summary line |
 
 **Parts aren't detectors.** A detector returns whole findings, and `findRun` nests them only by `causedBy` (§3.5), so no detector can add a reason to another's finding. *limit-refused* writes reasons in failed-requests' and failed-deliveries' findings, and *recovery* in failed-requests', so they're helpers that those detectors call, not registered detectors. The backlog finding quotes its own end.
 

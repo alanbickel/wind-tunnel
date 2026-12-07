@@ -50,7 +50,7 @@ Which answers a finding allows:
 
 ## Verdict
 
-"Ready to merge" only when every non-nit finding has an answer the reviewer accepted and no [blocking] or [decision] is open. [nit] findings may remain: the author can fix them in the same PR or leave them, and the reviewer resolves a nit's thread without requiring an answer, so it doesn't hold up the merge. A script treats a PR as ready only when all of these hold:
+"Ready to merge" only when every non-nit finding has an answer the reviewer accepted and no [blocking] or [decision] is open. [nit] findings may remain: the reviewer posts them in the summary only, with no inline thread, and the author can fix them in the same PR or leave them. With no thread to resolve, they don't hold up the merge. A script treats a PR as ready only when all of these hold:
 
 - the latest `🤖 Claude review:` says "ready to merge"
 - that review's `commit_id` is the PR's head commit (the SHA in the verdict line is for people)

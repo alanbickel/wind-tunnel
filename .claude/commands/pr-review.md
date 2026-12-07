@@ -52,7 +52,7 @@ If the PR already has a review whose body starts with `🤖 Claude review:`, thi
   - **[won't fix]:** check that the protocol allows it for the finding's tag. If you accept the reason, resolve the thread. If you don't, raise it as **[decision]**. Don't argue it for a second round.
   - **[deferred] #N:** check that issue #N exists and covers the finding, then resolve the thread.
   - **[decision]:** leave the thread open until the maintainer has answered in it or in the linked question.
-  - **No answer tag, or no reply:** a non-nit finding is unanswered; say so in the summary. A [nit] needs no answer: resolve its thread.
+  - **No answer tag, or no reply:** the finding is unanswered; say so in the summary. (A [nit] has no thread, so this doesn't apply to one.)
   - **Newest comment is a `🤖 Claude question:`:** it's waiting for the maintainer. Leave the thread open and don't reply.
   - A reply from the maintainer (no `🤖` prefix) outranks your finding. Accept it and resolve the thread, or push back if you disagree or aren't sure what it means, as the protocol's "The maintainer's comments" describes. Remove `needs-decision` only as the protocol's "Removing `needs-decision`" says.
 
@@ -94,7 +94,7 @@ If the PR already has a review whose body starts with `🤖 Claude review:`, thi
 Say in the summary whether the PR meets each of these:
 
 - CI is green (`gh pr checks $ARGUMENTS`).
-- Every non-nit finding from earlier rounds has an answer you accepted, and its thread is resolved. Nits may remain unanswered; resolve their threads.
+- Every finding from earlier rounds that has a thread has an answer you accepted, and its thread is resolved. Nits are in the summary only and need no answer.
 - Where a test applies, tests assert the success case and the invariants that must hold, and each new or changed test has a `// Fails if` comment naming a change that provably turns it red, traced to the assertion that breaks.
 
 The maintainer's approval is the last step, and you can't give it.
@@ -121,7 +121,7 @@ gh api repos/{owner}/{repo}/pulls/$ARGUMENTS/reviews --method POST --input .revi
 - Set `commit_id` to the commit you reviewed. Without it, GitHub records whatever the head is when the review posts, and the next follow-up round would skip any commits pushed in between.
 - `event` must be `COMMENT`. The PR author is the same GitHub account, so APPROVE and REQUEST_CHANGES fail.
 - Start the summary body and every inline comment body with `🤖 Claude review:`. The comments post under the maintainer's account, and follow-up mode finds earlier rounds by that prefix.
-- Anchor inline comments on lines inside the diff. GitHub rejects the whole review if any comment points outside it. Put findings about other lines in the summary, with `path:line`.
+- Anchor inline comments on lines inside the diff. GitHub rejects the whole review if any comment points outside it. Put findings about other lines in the summary, with `path:line`. Put every [nit] in the summary too, never in an inline comment: a nit's thread would stay unresolved and block the merge script.
 - Tag each finding as the review protocol says: **[blocking]**, **[should fix]** or **[nit]**, confirmed or suspected, and **[defect]** when the code is wrong rather than open to improvement. For example: `🤖 Claude review: **[should fix] [defect] confirmed.**`
 - For each finding, say what's wrong, give a way to reproduce it (steps, a command, or a test that fails), and suggest a fix. A [defect]'s reproduction is what the author copies into a `fix` issue if it defers the finding, so make it stand on its own.
 - Report at most 8 findings, the most important first.

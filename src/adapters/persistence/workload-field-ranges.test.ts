@@ -8,7 +8,7 @@ import {
 } from "../../application/details/workload-fields";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { toProjectDocument } from "./project-document-mapper";
-import { projectDocumentV4Schema } from "./project-document-v4";
+import { projectDocumentV5Schema } from "./project-document-v5";
 
 // The stored schema is the authority for a workload's duration and seed;
 // the descriptors only word the messages. This checks the two agree.
@@ -19,7 +19,7 @@ function stored(field: "durationSec" | "seed", value: number): boolean {
   const [workload] = document.workloads;
   if (workload === undefined) throw new Error("The sample has a workload");
   const changed = { ...document, workloads: [{ ...workload, [field]: value }] };
-  return projectDocumentV4Schema.safeParse(changed).success;
+  return projectDocumentV5Schema.safeParse(changed).success;
 }
 
 describe("the workload fields' ranges", () => {
@@ -60,7 +60,7 @@ describe("the workload fields' ranges", () => {
     }
     const mix = [{ ...entry, weight }];
     const changed = { ...document, workloads: [{ ...workload, mix }] };
-    return projectDocumentV4Schema.safeParse(changed).success;
+    return projectDocumentV5Schema.safeParse(changed).success;
   }
 
   // Fails if the weight descriptor's range disagrees with the stored schema:
@@ -89,7 +89,7 @@ describe("the workload fields' ranges", () => {
       ...document,
       workloads: [{ ...workload, profile: [point] }],
     };
-    return projectDocumentV4Schema.safeParse(changed).success;
+    return projectDocumentV5Schema.safeParse(changed).success;
   }
 
   // Fails if the time or rate descriptor's range disagrees with the stored

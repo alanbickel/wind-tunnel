@@ -7,7 +7,7 @@ const registry = createAwsComponentRegistry();
 /** A small valid document: api -> fn -> queue, with async work on fn. */
 function document(): Record<string, unknown> {
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id: "p1",
     name: "Orders",
     description: "A test project",
@@ -165,12 +165,12 @@ describe("loadProject", () => {
   // stops naming the version it reads.
   it("refuses an unknown schema version, or something that isn't a project", () => {
     const newer = document();
-    newer["schemaVersion"] = 5;
+    newer["schemaVersion"] = 6;
     expect(issuesFor(newer)).toEqual([
       {
         path: ["schemaVersion"],
         message:
-          "Unsupported schema version 5; this version of Wind Tunnel reads versions 2 to 4.",
+          "Unsupported schema version 6; this version of Wind Tunnel reads versions 2 to 5.",
       },
     ]);
     expect(issuesFor("hello")[0]?.message).toMatch(/no schemaVersion/);
@@ -178,14 +178,14 @@ describe("loadProject", () => {
 
   // Fails if a migration from version 1 is added, or CURRENT_SCHEMA_VERSION
   // goes back to 1: version 1 was dropped, not migrated (ADR-0020).
-  it("refuses a version 1 document as unsupported, naming versions 2 to 4", () => {
+  it("refuses a version 1 document as unsupported, naming versions 2 to 5", () => {
     const v1 = document();
     v1["schemaVersion"] = 1;
     expect(issuesFor(v1)).toEqual([
       {
         path: ["schemaVersion"],
         message:
-          "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 4.",
+          "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 5.",
       },
     ]);
   });
@@ -214,6 +214,30 @@ describe("loadProject", () => {
     expect(loaded.record.project.architecture.components[0]?.config).toEqual({
       overhead: { kind: "constant", valueMs: 10 },
     });
+  });
+
+  // Fails if loadProject stops migrating, or the migration stops dropping
+  // Cognito's rate, which the schema would then refuse.
+  it("opens a version 4 document, dropping its Cognito pool's rate", () => {
+    const v4 = document();
+    v4["schemaVersion"] = 4;
+    const architecture = v4["architecture"] as { components: unknown[] };
+    architecture.components.push({
+      id: "pool",
+      type: "cognito",
+      name: "Users",
+      config: {
+        userAuthenticationPerSec: 50,
+        signInLatency: { kind: "constant", valueMs: 200 },
+        refreshLatency: { kind: "constant", valueMs: 100 },
+      },
+    });
+    const loaded = loadProject(v4, registry);
+    if (!loaded.ok) throw new Error(JSON.stringify(loaded.issues));
+    const pool = loaded.record.project.architecture.components.find(
+      (c) => c.id === "pool",
+    );
+    expect(pool?.config).not.toHaveProperty("userAuthenticationPerSec");
   });
 
   // Fails if the v2 step schema makes `id` optional.
@@ -294,7 +318,6 @@ describe("loadProject", () => {
       type: "cognito",
       name: "Users",
       config: {
-        userAuthenticationPerSec: 120,
         signInLatency: { kind: "constant", valueMs: 200 },
         refreshLatency: { kind: "constant", valueMs: 100 },
       },

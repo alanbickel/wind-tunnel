@@ -3,7 +3,7 @@ import type { ValidationIssue } from "../../domain/model/validation-issue";
 // Brings a stored or imported document up to the schema version this build
 // parses (ADR-0004). Each migration is a pure function that upgrades a
 // document by exactly one version, so a document from any older version
-// reaches the current one by running them in order: v2 → v3 → v4.
+// reaches the current one by running them in order: v2 → v3 → v4 → v5.
 //
 // Migrations run before any schema check, because this build keeps only the
 // current schema. A migration should reshape what it knows about and leave
@@ -40,7 +40,7 @@ export interface MigrationRefused {
 }
 
 /** The schema version this build writes, and the one migrations end at. */
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 /** Config fields a migration drops from every component of one type. */
 interface DroppedConfigKeys {
@@ -98,6 +98,16 @@ const dropApiGatewayRate = dropConfigKeys({
 });
 
 /**
+ * Version 5 moved Cognito's `userAuthenticationPerSec` into its account's
+ * quotas (ADR-0027 decision 7), as version 4 did API Gateway's rate: a
+ * pool's own value is dropped, and it takes its account's.
+ */
+const dropCognitoRate = dropConfigKeys({
+  type: "cognito",
+  keys: ["userAuthenticationPerSec"],
+});
+
+/**
  * This build's migrations. To change the document format, add the next
  * version's schema, add a migration here from the previous version, and
  * raise `CURRENT_SCHEMA_VERSION`.
@@ -110,6 +120,7 @@ export const DOCUMENT_MIGRATIONS: DocumentMigrations = {
   fromVersion: new Map([
     [2, dropLambdaConcurrency],
     [3, dropApiGatewayRate],
+    [4, dropCognitoRate],
   ]),
 };
 

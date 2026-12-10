@@ -7,15 +7,6 @@ export const cognitoFields: TypeFields = {
   category: "security-and-identity",
   fields: [
     {
-      key: "userAuthenticationPerSec",
-      label: "Sign-in and refresh rate",
-      unit: "requests/s",
-      kind: "number",
-      range: { min: 0, minExclusive: true, max: undefined },
-      help: "Sign-ins and token refreshes a second, together, before Cognito answers TooManyRequestsException: the UserAuthentication quota, 120 by default. You can raise it, and pay for the rate above 120. In AWS every user pool in the account and Region shares it; here each component has its own (COG-1).",
-      evidence: { level: "documented", fidelityId: "COG-1" },
-    },
-    {
       key: "signInLatency",
       label: "Sign-in latency",
       unit: "ms",

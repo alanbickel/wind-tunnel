@@ -5,7 +5,7 @@
 
 ## Context
 
-Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity LMB-1, since closed, [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-stage-method-and-usage-plan-throttles-arent-modeled), [COG-1](../design/fidelity/cognito/cognito-fidelity.md#cog-1-the-sign-in-quota-is-per-user-pool-not-shared-by-the-account)). Template B's two functions are an example.
+Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity LMB-1, since closed, [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-stage-method-and-usage-plan-throttles-arent-modeled), and COG-1, since closed). Template B's two functions are an example.
 
 The limits in question:
 
@@ -98,4 +98,4 @@ Fidelity entry LMB-1, which the Context links, has been retitled "Reserved concu
 
 ## Addendum 2026-12-10
 
-[#407](https://github.com/alanbickel/wind-tunnel/issues/407) made API Gateway's request rate and burst the account's, so fidelity entry APIGW-1, which the Context links, has been retitled "Stage, method, and usage-plan throttles aren't modeled": the gap that's left. The link's anchor was updated to follow it. The shared rate-limited-service helper now declares account limits, which Cognito's quota (COG-1) will use too.
+[#407](https://github.com/alanbickel/wind-tunnel/issues/407) made API Gateway's request rate and burst the account's, so fidelity entry APIGW-1, which the Context links, has been retitled "Stage, method, and usage-plan throttles aren't modeled": the gap that's left. The link's anchor was updated to follow it. The shared rate-limited-service helper now declares account limits, which Cognito's quota (COG-1, since closed) uses too.

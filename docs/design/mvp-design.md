@@ -257,7 +257,7 @@ This is the stored and exported shape described in ADR-0004. It is separate from
 
 ```ts
 interface ProjectDocumentV4 {
-  schemaVersion: 3;            // version 1 had no step IDs and was dropped (ADR-0020); 2 → 3 dropped Lambda's `concurrency`
+  schemaVersion: 4;            // version 1 had no step IDs and was dropped (ADR-0020); 2 → 3 dropped Lambda's `concurrency`, 3 → 4 API Gateway's `ratePerSec` and `burst`
   id: string;
   name: string;
   description?: string;

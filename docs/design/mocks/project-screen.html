@@ -237,11 +237,19 @@
       }
       .grp {
         position: absolute;
-        border: 1.5px dashed var(--border-strong);
+        border: 1.5px dashed var(--border-stronger);
         border-radius: 10px;
       }
-      .grp.selected {
+      /* A selected group: its whole boundary in the accent, and the bar
+         down its left side that marks every selection. */
+      .grp.selected,
+      .acct.selected {
+        border-color: var(--fill-accent);
         border-left: 4px solid var(--fill-accent);
+      }
+      .grp:hover:not(.selected),
+      .acct:hover:not(.selected) {
+        border-color: var(--text-secondary);
       }
       .grp-name {
         padding: 3px 8px;
@@ -253,9 +261,6 @@
         border: 1.5px solid var(--border-stronger);
         border-radius: 12px;
         background: light-dark(rgb(24 95 165 / 5%), rgb(133 183 235 / 7%));
-      }
-      .acct.selected {
-        border-left: 4px solid var(--fill-accent);
       }
       .acct-name {
         display: flex;

@@ -36,7 +36,7 @@ import {
   openProjectDatabase,
   type ProjectDatabase,
 } from "../persistence/project-database";
-import { projectDocumentV3Schema } from "../persistence/project-document-v3";
+import { projectDocumentV4Schema } from "../persistence/project-document-v4";
 import { InProcessSimulationRunner } from "../simulation/in-process-simulation-runner";
 import { createBundledTemplateCatalog } from "../templates/bundled-template-catalog";
 
@@ -245,7 +245,7 @@ function wireUseCases(trace: Trace) {
 /** What the `projects` store holds for a project: the document, not the record. */
 async function traceStoredDocument(trace: Trace, record: ProjectRecord) {
   const stored = await database.get("projects", record.project.id);
-  const document = projectDocumentV3Schema.parse(stored);
+  const document = projectDocumentV4Schema.parse(stored);
   const workload = document.workloads[0];
   const recordWorkload = record.project.workloads[0];
   trace.note(`IndexedDB "projects" store, key "${document.id}":`);
@@ -340,10 +340,10 @@ async function openAndRun({ app, trace }: Scenario, id: string) {
 /** Rewrites the stored document as a newer build would, then tries to open it. */
 async function openFromNewerBuild({ app, trace }: Scenario, id: string) {
   trace.useCase(
-    "(a newer build stored the document as schemaVersion 4; this build reads 2 to 3)",
+    "(a newer build stored the document as schemaVersion 5; this build reads 2 to 4)",
   );
   const stored = await database.get("projects", id);
-  await database.put("projects", { ...stored, schemaVersion: 4 });
+  await database.put("projects", { ...stored, schemaVersion: 5 });
 
   trace.useCase("ListProjects.execute()");
   await app.listProjects.execute();

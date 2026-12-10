@@ -3,7 +3,7 @@ import type { ValidationIssue } from "../../domain/model/validation-issue";
 // Brings a stored or imported document up to the schema version this build
 // parses (ADR-0004). Each migration is a pure function that upgrades a
 // document by exactly one version, so a document from any older version
-// reaches the current one by running them in order: v1 → v2 → v3.
+// reaches the current one by running them in order: v2 → v3 → v4.
 //
 // Migrations run before any schema check, because this build keeps only the
 // current schema. A migration should reshape what it knows about and leave
@@ -40,37 +40,62 @@ export interface MigrationRefused {
 }
 
 /** The schema version this build writes, and the one migrations end at. */
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
+
+/** Config fields a migration drops from every component of one type. */
+interface DroppedConfigKeys {
+  readonly type: string;
+  readonly keys: readonly string[];
+}
+
+/** A migration that drops `keys` from the config of every component of `type`. */
+function dropConfigKeys(dropped: DroppedConfigKeys): DocumentMigration {
+  return (document) => {
+    const { architecture } = document;
+    if (!isDocument(architecture)) return document;
+    const { components } = architecture;
+    if (!Array.isArray(components)) return document;
+    return {
+      ...document,
+      architecture: {
+        ...architecture,
+        components: components.map((c) => withoutConfigKeys(c, dropped)),
+      },
+    };
+  };
+}
+
+/** A component of the dropped type without those config keys; anything else as it is. */
+function withoutConfigKeys(
+  component: unknown,
+  { type, keys }: DroppedConfigKeys,
+): unknown {
+  if (!isDocument(component) || component["type"] !== type) return component;
+  const { config } = component;
+  if (!isDocument(config)) return component;
+  const kept = Object.entries(config).filter(([key]) => !keys.includes(key));
+  return { ...component, config: Object.fromEntries(kept) };
+}
 
 /**
  * Version 3 moved Lambda's `concurrency` into its account's quotas
  * (ADR-0027 decision 7). A function's own value has no exact equivalent, so
  * it's dropped: the function takes its account's quota.
  */
-const dropLambdaConcurrency: DocumentMigration = (document) => {
-  const { architecture } = document;
-  if (!isDocument(architecture)) return document;
-  const { components } = architecture;
-  if (!Array.isArray(components)) return document;
-  return {
-    ...document,
-    architecture: {
-      ...architecture,
-      components: components.map(withoutLambdaConcurrency),
-    },
-  };
-};
+const dropLambdaConcurrency = dropConfigKeys({
+  type: "lambda",
+  keys: ["concurrency"],
+});
 
-/** A Lambda component without `config.concurrency`; anything else as it is. */
-function withoutLambdaConcurrency(component: unknown): unknown {
-  if (!isDocument(component) || component["type"] !== "lambda") {
-    return component;
-  }
-  const { config } = component;
-  if (!isDocument(config)) return component;
-  const kept = Object.entries(config).filter(([key]) => key !== "concurrency");
-  return { ...component, config: Object.fromEntries(kept) };
-}
+/**
+ * Version 4 moved API Gateway's `ratePerSec` and `burst` into its
+ * account's quotas (ADR-0027 decision 7), as version 3 did Lambda's
+ * concurrency: an API's own values are dropped, and it takes its account's.
+ */
+const dropApiGatewayRate = dropConfigKeys({
+  type: "api-gateway",
+  keys: ["ratePerSec", "burst"],
+});
 
 /**
  * This build's migrations. To change the document format, add the next
@@ -82,7 +107,10 @@ function withoutLambdaConcurrency(component: unknown): unknown {
  */
 export const DOCUMENT_MIGRATIONS: DocumentMigrations = {
   currentVersion: CURRENT_SCHEMA_VERSION,
-  fromVersion: new Map([[2, dropLambdaConcurrency]]),
+  fromVersion: new Map([
+    [2, dropLambdaConcurrency],
+    [3, dropApiGatewayRate],
+  ]),
 };
 
 /**

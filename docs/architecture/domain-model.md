@@ -62,7 +62,7 @@ Projects are stored as JSON documents ([ADR-0004](../adr/0004-persist-projects-i
 
 | Stage | Where | Checks |
 |---|---|---|
-| 1. Shape | [`projectDocumentV3Schema`](../../src/adapters/persistence/project-document-v3.ts) in `adapters/` | The schema version is one this build reads (2 and 3, migrating 2 to 3: version 1, whose steps had no IDs, was dropped; [ADR-0020](../adr/0020-give-workflow-steps-stable-ids.md)); fields exist and have the right types; numbers are in range (e.g. timeouts are positive); no unknown keys. An edge's settings use [`edgeSettingsSchema`](../../src/domain/model/edge-settings.ts) from `domain/model/` |
+| 1. Shape | [`projectDocumentV4Schema`](../../src/adapters/persistence/project-document-v4.ts) in `adapters/` | The schema version is one this build reads (2 to 4, migrating each to the next: version 1, whose steps had no IDs, was dropped; [ADR-0020](../adr/0020-give-workflow-steps-stable-ids.md)); fields exist and have the right types; numbers are in range (e.g. timeouts are positive); no unknown keys. An edge's settings use [`edgeSettingsSchema`](../../src/domain/model/edge-settings.ts) from `domain/model/` |
 | 2. Architecture | [`validateArchitecture`](../../src/domain/model/validate-architecture.ts) in `domain/` | Unique IDs, step IDs included, and edges, and each edge's settings in range, and account groups' members ([`validateAccountGroups`](../../src/domain/model/validate-account-groups.ts)), listed below |
 | 3. Component types | [`validateComponents`](../../src/domain/components/validate-components.ts) in `domain/` | Known types, valid configs, names unique among a type's components; account groups' quotas ([`validateAccountQuotas`](../../src/domain/components/validate-account-quotas.ts)) |
 

@@ -2,12 +2,13 @@ import { z } from "zod";
 import { edgeSettingsSchema } from "../../domain/model/edge-settings";
 import { STEP_ACTIONS } from "../../domain/model/project";
 
-// The stored and exported project format, version 3 (MVP design §6,
+// The stored and exported project format, version 4 (MVP design §6,
 // ADR-0004). Version 2 gave each step an `id` (ADR-0020); version 1, which
-// had none, was dropped rather than migrated. Version 3 moved Lambda's
-// `concurrency` out of the function's config, into its account's quotas
-// (ADR-0027 decision 7); the 2 → 3 migration drops it. This schema checks shapes and
-// number ranges only. Rules that span the architecture (unique IDs, step IDs
+// had none, was dropped rather than migrated. Versions 3 and 4 moved
+// Lambda's `concurrency`, then API Gateway's `ratePerSec` and `burst`, out
+// of the component's config, into its account's quotas (ADR-0027 decision
+// 7); the 2 → 3 and 3 → 4 migrations drop them. This schema checks shapes
+// and number ranges only. Rules that span the architecture (unique IDs, step IDs
 // included; edges' ends) belong to `validateArchitecture`, and each
 // component's `config` to its definition (`validateComponents`);
 // `loadProject` runs all three. Rules for workflows and workloads (steps
@@ -107,8 +108,8 @@ const groupSchema = z.strictObject({
   componentIds: z.array(id).min(1),
 });
 
-export const projectDocumentV3Schema = z.strictObject({
-  schemaVersion: z.literal(3),
+export const projectDocumentV4Schema = z.strictObject({
+  schemaVersion: z.literal(4),
   id,
   name,
   description: z.string().optional(),
@@ -144,10 +145,10 @@ export const projectDocumentV3Schema = z.strictObject({
   }),
 });
 
-export type ProjectDocumentV3 = z.infer<typeof projectDocumentV3Schema>;
+export type ProjectDocumentV4 = z.infer<typeof projectDocumentV4Schema>;
 export type StepDocument = z.infer<typeof stepSchema>;
-export type ArchitectureDocument = ProjectDocumentV3["architecture"];
-export type LayoutDocument = ProjectDocumentV3["layout"];
+export type ArchitectureDocument = ProjectDocumentV4["architecture"];
+export type LayoutDocument = ProjectDocumentV4["layout"];
 export type GroupDocument = z.infer<typeof groupSchema>;
 export type AccountGroupDocument = z.infer<typeof accountGroupSchema>;
 export type WorkflowDocument = z.infer<typeof workflowSchema>;

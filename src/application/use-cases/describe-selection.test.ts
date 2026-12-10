@@ -174,13 +174,8 @@ describe("DescribeSelection", () => {
 
     const settings = componentIn(project, "api").settings;
 
-    expect(settings.map((s) => s.label)).toEqual([
-      "Rate",
-      "Burst",
-      "Overhead",
-      "stageName",
-    ]);
-    expect(settings[3]?.value).toBe('"prod"');
+    expect(settings.map((s) => s.label)).toEqual(["Overhead", "stageName"]);
+    expect(settings[1]?.value).toBe('"prod"');
   });
 
   // Fails if "Called by" lists a workflow that doesn't call the component,

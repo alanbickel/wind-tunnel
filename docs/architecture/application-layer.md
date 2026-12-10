@@ -172,7 +172,7 @@ CreateProjectFromTemplate.execute("template-a")
   port     projects.save(record project-1 "Serverless API with RDS" (updatedAt 2026-10-15T12:00:00.000Z))
   result   created, record project-1 "Serverless API with RDS" (updatedAt 2026-10-15T12:00:00.000Z)
   IndexedDB "projects" store, key "project-1":
-    schemaVersion 3
+    schemaVersion 4
     createdAt 2026-10-15T12:00:00.000Z, updatedAt 2026-10-15T12:00:00.000Z
     source {"templateId":"template-a","templateVersion":1}
     workflows[0].root.id project-4   (a new ID: the template's step IDs aren't copied)
@@ -197,7 +197,7 @@ RunSimulation.execute({ project (cut to 3 s), seed: 7, onSnapshot })
   totals: started 619 = succeeded 613 + failed 0 + unfinished 6
 ```
 
-Then the test rewrites the stored document as a newer build might (`schemaVersion: 4`). The project is still listed, but opening it explains why it can't be read:
+Then the test rewrites the stored document as a newer build might (`schemaVersion: 5`). The project is still listed, but opening it explains why it can't be read:
 
 ```text
 ListProjects.execute()
@@ -207,7 +207,7 @@ ListProjects.execute()
 OpenProject.execute("project-1")
   port     projects.get("project-1") → invalid
   result   invalid: "This project was saved in a form this version of Wind Tunnel can't open."
-  issue    schemaVersion: Unsupported schema version 4; this version of Wind Tunnel reads versions 2 to 3.
+  issue    schemaVersion: Unsupported schema version 5; this version of Wind Tunnel reads versions 2 to 4.
 ```
 
 If the flow changes, that test fails and the diff shows the new timeline. If the change is intended, run `npx vitest run src/adapters/traces --update`, then update the excerpts on this page.

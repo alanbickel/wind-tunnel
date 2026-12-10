@@ -112,8 +112,10 @@ export function describeRunAnalysisReconciles(getRun: RunGetter): void {
       );
       const rows = limitPeaks(finished).map((r) => [r.id, r.limit, r.peak]);
       expect(rows).toEqual([...ofComponents, ...ofAccounts]);
-      expect(ofComponents.length).toBeGreaterThanOrEqual(3);
-      expect(ofAccounts.length).toBeGreaterThanOrEqual(2);
+      // Template A has two of its own (orders-db), and its account three:
+      // API Gateway's request rate and Lambda's concurrency and request rate.
+      expect(ofComponents.length).toBeGreaterThanOrEqual(2);
+      expect(ofAccounts.length).toBeGreaterThanOrEqual(3);
     });
 
     // Fails if the totals' account limits come from anything but the

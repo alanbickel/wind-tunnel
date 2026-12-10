@@ -8,11 +8,11 @@ import {
   simulateWithMetrics,
   type MetricsSnapshot,
 } from "./metrics-collector";
+import type { RateLimitUse } from "./metrics-snapshot";
 import {
   accountLimitIn,
   componentIn,
   limitIn,
-  rateLimitIn,
   workflowIn,
 } from "./testing/snapshot-lookups";
 
@@ -30,11 +30,19 @@ const edge = (from: string, to: string, timeoutMs = 1_000): Edge => ({
   retry: { maxAttempts: 2, backoff: "none", baseDelayMs: 0 },
 });
 
+/** An API Gateway account's quotas, which the "edge" group holds. */
+interface ApiQuotas {
+  readonly ratePerSec: number;
+  readonly burst: number;
+}
+
+/** The account the API is in: "edge" when it's given quotas, else the implicit one. */
+const EDGE = "edge";
+
 function project({
   queryMs = 15,
   dbTimeoutMs = 1_000,
-  apiRatePerSec = 10_000,
-  apiBurst = 5_000,
+  apiQuotas = undefined as ApiQuotas | undefined,
 } = {}): Project {
   return {
     id: "p",
@@ -45,11 +53,7 @@ function project({
           id: "api",
           type: "api-gateway",
           name: "API",
-          config: {
-            ratePerSec: apiRatePerSec,
-            burst: apiBurst,
-            overhead: constant(10),
-          },
+          config: { overhead: constant(10) },
         },
         {
           id: "fn",
@@ -74,7 +78,17 @@ function project({
         },
       ],
       edges: [edge("api", "fn"), edge("fn", "db", dbTimeoutMs)],
-      accountGroups: [],
+      accountGroups:
+        apiQuotas === undefined
+          ? []
+          : [
+              {
+                id: EDGE,
+                name: "Edge",
+                componentIds: ["api"],
+                quotas: { "api-gateway": { ...apiQuotas } },
+              },
+            ],
     },
     workflows: [
       {
@@ -107,6 +121,23 @@ function project({
     ],
   };
 }
+
+/** API Gateway's request rate, which the API's account reports, not the API. */
+function apiRateIn(
+  snapshot: MetricsSnapshot,
+  accountId: string = IMPLICIT_ACCOUNT_ID,
+): RateLimitUse {
+  const limit = snapshot.accounts[accountId]?.limits.find(
+    (l) => l.type === "api-gateway" && l.name === "requestRate",
+  );
+  if (limit?.kind !== "rate") {
+    throw new Error(`No API Gateway request rate in ${accountId}`);
+  }
+  return limit;
+}
+
+/** Throttles: a one-token bucket refills in 50 ms. */
+const SMALL_API = { ratePerSec: 20, burst: 1 };
 
 const run = (p: Project) =>
   simulateWithMetrics({
@@ -160,18 +191,17 @@ describe("simulateWithMetrics", () => {
   });
 
   // Fails if a window's rate flow stops counting the tokens taken in it
-  // (API Gateway takes one per request it admits), or if the totals stop
-  // taking each limit's highest peak, latest use, and busiest flow.
+  // (API Gateway takes one per request it admits, from its account's
+  // bucket), or if the totals stop taking each limit's highest peak, latest
+  // use, and busiest flow.
   it("reports each limit's use per window, and the run's peak in the totals", () => {
     const { snapshots, totals } = run(project());
-    const apiRates = snapshots.map((s) =>
-      rateLimitIn(componentIn(s, "api"), "requestRate"),
-    );
+    const apiRates = snapshots.map((s) => apiRateIn(s));
     for (const [index, snapshot] of snapshots.entries()) {
       const api = componentIn(snapshot, "api");
       expect(apiRates[index]?.takenPerSec).toBe(api.arrivals - api.rejected);
     }
-    const apiTotal = rateLimitIn(componentIn(totals, "api"), "requestRate");
+    const apiTotal = apiRateIn(totals);
     expect(apiTotal).toMatchObject({ limit: 5_000, ratePerSec: 10_000 });
     expect(apiTotal.peak).toBe(Math.max(...apiRates.map((r) => r.peak)));
     expect(apiTotal.current).toBe(apiRates.at(-1)?.current);
@@ -205,9 +235,7 @@ describe("simulateWithMetrics", () => {
     expect([last.startMs, last.endMs]).toEqual([2_000, 2_500]);
     const api = componentIn(last, "api");
     expect(api.arrivals).toBeGreaterThan(0);
-    expect(rateLimitIn(api, "requestRate").takenPerSec).toBe(
-      (api.arrivals - api.rejected) * 2,
-    );
+    expect(apiRateIn(last).takenPerSec).toBe((api.arrivals - api.rejected) * 2);
   });
 
   // Fails if a rate limit's peak is read only at ticks, not after every
@@ -217,10 +245,8 @@ describe("simulateWithMetrics", () => {
   // holds less than one: a throttled second's peak use is above limit − 1.
   it("shows a bucket drawn below one request's cost in every second that throttled", () => {
     // A one-token bucket refills in 50 ms, so it's usually full by a tick.
-    const { snapshots } = run(project({ apiRatePerSec: 20, apiBurst: 1 }));
-    const buckets = snapshots.map((s) =>
-      rateLimitIn(componentIn(s, "api"), "requestRate"),
-    );
+    const { snapshots } = run(project({ apiQuotas: SMALL_API }));
+    const buckets = snapshots.map((s) => apiRateIn(s, EDGE));
     const throttled = snapshots.flatMap((s, index) =>
       componentIn(s, "api").rejected > 0 ? [index] : [],
     );
@@ -245,16 +271,12 @@ describe("simulateWithMetrics", () => {
   // own, or the totals' isn't the sum of the windows'. API Gateway rejects
   // only for its bucket, so its refusals are its rejections.
   it("counts a bucket's refusals in the second they happen, and sums them in the totals", () => {
-    const { snapshots, totals } = run(
-      project({ apiRatePerSec: 20, apiBurst: 1 }),
-    );
-    const refused = snapshots.map(
-      (s) => rateLimitIn(componentIn(s, "api"), "requestRate").refused,
-    );
+    const { snapshots, totals } = run(project({ apiQuotas: SMALL_API }));
+    const refused = snapshots.map((s) => apiRateIn(s, EDGE).refused);
     const rejected = snapshots.map((s) => componentIn(s, "api").rejected);
     expect(refused).toEqual(rejected);
     expect(rejected.filter((count) => count > 0).length).toBeGreaterThan(1);
-    const total = rateLimitIn(componentIn(totals, "api"), "requestRate");
+    const total = apiRateIn(totals, EDGE);
     expect(total.refused).toBe(componentIn(totals, "api").rejected);
     expect(limitExhausted(total)).toBe(true);
   });
@@ -303,7 +325,11 @@ describe("account limits in a snapshot", () => {
     const implicit = run(project()).totals;
     expect(Object.keys(implicit.accounts)).toEqual([IMPLICIT_ACCOUNT_ID]);
     const grouped = run(groupedProject(50)).totals;
-    expect(Object.keys(grouped.accounts)).toEqual(["prod"]);
+    // The API stays in the implicit account.
+    expect(Object.keys(grouped.accounts)).toEqual([
+      "prod",
+      IMPLICIT_ACCOUNT_ID,
+    ]);
 
     const limits = grouped.accounts["prod"]?.limits ?? [];
     expect(limits.map((l) => [l.type, l.name, l.kind])).toEqual([
@@ -313,12 +339,20 @@ describe("account limits in a snapshot", () => {
     expect(limits[0]).toMatchObject({ limit: 50 });
   });
 
-  // Fails if the function stops reporting its own copy of a limit it takes
-  // from the account, or the account's limits are missing before a tick.
+  // Fails if the function or the API reports its own copy of a limit it
+  // takes from the account, or the account's limits are missing before a
+  // tick.
   it("reports a shared limit on the account only, not on its members", () => {
     const { totals } = run(project());
     expect(componentIn(totals, "fn").limits).toEqual([]);
-    expect(totals.accounts[IMPLICIT_ACCOUNT_ID]?.limits).toHaveLength(2);
+    expect(componentIn(totals, "api").limits).toEqual([]);
+    expect(
+      totals.accounts[IMPLICIT_ACCOUNT_ID]?.limits.map((l) => [l.type, l.name]),
+    ).toEqual([
+      ["api-gateway", "requestRate"],
+      ["lambda", "concurrency"],
+      ["lambda", "requestRate"],
+    ]);
   });
 
   // Fails if a refusal by the account's concurrency isn't counted, or isn't

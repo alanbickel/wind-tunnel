@@ -6,6 +6,7 @@ import type {
   LimitUse,
   MetricsSnapshot,
 } from "../../domain/metrics/metrics-collector";
+import type { RateLimitUse } from "../../domain/metrics/metrics-snapshot";
 import {
   componentIn,
   limitIn,
@@ -16,6 +17,7 @@ import {
   everyAccountReason,
   sum,
 } from "./testing/account-limit-reads";
+import { accountsWithMembers } from "../../domain/model/accounts-with-members";
 import { stepsOf } from "../../domain/model/step-tree";
 import type { RunGetter, TemplateRun } from "../templates/testing/use-run";
 import { createDetectors } from "../../application/run-analysis/findings/create-detectors";
@@ -104,6 +106,49 @@ function costPerRequest(project: Project): ReadonlyMap<string, number> {
     costs.set(step.componentId, each.add(stepCost(project, step)));
   }
   return new Map([...costs].map(([id, each]) => [id, onlyCost(id, each)]));
+}
+
+/** An account's rate limit in one window, and the members that take from it. */
+interface AccountRateWindow {
+  readonly limit: RateLimitUse;
+  readonly members: readonly AccountMember[];
+  readonly where: string;
+  readonly sec: number;
+}
+
+/** A member's metrics in the window, and what each of its requests costs. */
+interface AccountMember {
+  readonly metrics: ComponentMetrics;
+  readonly cost: number;
+}
+
+/**
+ * Each account's rate limits in each window, with the account's components
+ * of the limit's type that take from it: those that don't report a limit of
+ * that name of their own, as a Lambda function with reserved concurrency
+ * does. A component that no step names (a queue's consumer) costs 1.
+ */
+function accountRateWindows(
+  project: Project,
+  snapshots: readonly MetricsSnapshot[],
+): AccountRateWindow[] {
+  const costs = costPerRequest(project);
+  const accounts = accountsWithMembers(project.architecture);
+  return snapshots.flatMap((snapshot) =>
+    accounts.flatMap(({ accountId, components }) =>
+      (snapshot.accounts[accountId]?.limits ?? []).flatMap((limit) => {
+        if (limit.kind !== "rate") return [];
+        const members = components.flatMap((c) => {
+          const metrics = snapshot.components[c.id];
+          if (c.type !== limit.type || metrics === undefined) return [];
+          if (metrics.limits.some((l) => l.name === limit.name)) return [];
+          return [{ metrics, cost: costs.get(c.id) ?? 1 }];
+        });
+        const where = `${accountId} ${limit.type} ${limit.name} at ${String(snapshot.endMs)} ms`;
+        return [{ limit, members, where, sec: windowSec(snapshot) }];
+      }),
+    ),
+  );
 }
 
 /** What one request of `step` costs its component, by `COSTS`. */
@@ -280,13 +325,15 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
       expect(rows.length).toBeGreaterThanOrEqual(snapshots.length);
     });
 
-    // Fails if a rate limit stops counting admitted requests' costs as
-    // tokens taken, or a request's cost differs from AWS's: a DynamoDB read
-    // charged a whole unit, as before DDB-1 closed, or one token taken per
-    // request whatever it costs. Neither template throttles, so counting
-    // throttled requests as taken can't turn this red; token-bucket.test.ts
-    // and api-gateway.test.ts cover that.
-    it("takes each admitted request's cost in tokens from its rate limits", () => {
+    // Fails if a rate limit, a component's or its account's, stops counting
+    // admitted requests' costs as tokens taken, or a request's cost differs
+    // from AWS's: a DynamoDB read charged a whole unit, as before DDB-1
+    // closed, or one token taken per request whatever it costs. Fails too if
+    // an account's limit counts a member's requests twice, or misses one.
+    // Neither template throttles, so counting throttled requests as taken
+    // can't turn this red; token-bucket.test.ts and api-gateway.test.ts
+    // cover that.
+    it("takes each admitted request's cost in tokens from its rate limits, a component's or its account's", () => {
       const costs = costPerRequest(project);
       const windows = snapshots.flatMap((snapshot) =>
         Object.entries(snapshot.components).map(([id, metrics]) => ({
@@ -305,7 +352,18 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
           6,
         );
       }
-      expect(rateLimited.length).toBeGreaterThanOrEqual(snapshots.length);
+      const ofAccounts = accountRateWindows(project, snapshots);
+      for (const { limit, members, where, sec } of ofAccounts) {
+        const admitted = members.reduce(
+          (n, { metrics, cost }) =>
+            n + (metrics.arrivals - metrics.rejected) * cost,
+          0,
+        );
+        expect(limit.takenPerSec * sec, where).toBeCloseTo(admitted, 6);
+      }
+      expect(rateLimited.length + ofAccounts.length).toBeGreaterThanOrEqual(
+        snapshots.length,
+      );
     });
 
     // Fails if the totals stop keeping each limit's highest peak, or its

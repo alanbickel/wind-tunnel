@@ -5,7 +5,7 @@
 
 ## Context
 
-Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity LMB-1, since closed, [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-the-throttle-limit-belongs-to-one-component-not-the-account), [COG-1](../design/fidelity/cognito/cognito-fidelity.md#cog-1-the-sign-in-quota-is-per-user-pool-not-shared-by-the-account)). Template B's two functions are an example.
+Every component has its own limits today. A project's two Lambda functions get 1,000 concurrency each, its two APIs 10,000 requests a second each, and its two Cognito user pools 120 sign-ins a second each. In AWS these limits belong to the account and Region, and every component of the type in it takes from one pool. So the model is Optimistic for any project with more than one component of these types (fidelity LMB-1, since closed, [APIGW-1](../design/fidelity/api-gateway/api-gateway-fidelity.md#apigw-1-stage-method-and-usage-plan-throttles-arent-modeled), [COG-1](../design/fidelity/cognito/cognito-fidelity.md#cog-1-the-sign-in-quota-is-per-user-pool-not-shared-by-the-account)). Template B's two functions are an example.
 
 The limits in question:
 
@@ -95,3 +95,7 @@ Fidelity entry LMB-1, which the Context links, has been retitled "Reserved concu
 ## Addendum 2026-12-07
 
 [#370](https://github.com/alanbickel/wind-tunnel/issues/370) added reserved concurrency, which closed LMB-1, so its entry is deleted, and the Context names it without a link. Decision 5 is built as written. The partitioned request rate is recorded as an Assumption in LMB-10, with the skews in the Consequences. An account's limit gauge reports the unreserved level: its `concurrency` is the account's less the reservations.
+
+## Addendum 2026-12-10
+
+[#407](https://github.com/alanbickel/wind-tunnel/issues/407) made API Gateway's request rate and burst the account's, so fidelity entry APIGW-1, which the Context links, has been retitled "Stage, method, and usage-plan throttles aren't modeled": the gap that's left. The link's anchor was updated to follow it. The shared rate-limited-service helper now declares account limits, which Cognito's quota (COG-1) will use too.

@@ -253,11 +253,11 @@ The repository and the catalog exchange **`ProjectRecord`s**: a domain `Project`
 
 ## 6. Project document (persistence format)
 
-This is the stored and exported shape described in ADR-0004. It is separate from the domain entities; a mapper in `src/adapters/persistence/` converts between them. In code, the shape below is defined as a Zod schema ([ADR-0005](../adr/0005-use-zod-for-schema-validation.md)) and the TypeScript types are derived from it; it's written as interfaces here for readability. Every document is parsed against the schema before it reaches the domain. In code: `projectDocumentV3Schema` (objects are strict, so unknown keys are errors) and `loadProject`, which runs the schema, then the architecture checks (`validateArchitecture` and `validateComponents`); the workflows' and workloads' checks stop a run, not loading (ADR-0019) ([domain model guide](../architecture/domain-model.md#validation-who-checks-what)).
+This is the stored and exported shape described in ADR-0004. It is separate from the domain entities; a mapper in `src/adapters/persistence/` converts between them. In code, the shape below is defined as a Zod schema ([ADR-0005](../adr/0005-use-zod-for-schema-validation.md)) and the TypeScript types are derived from it; it's written as interfaces here for readability. Every document is parsed against the schema before it reaches the domain. In code: `projectDocumentV4Schema` (objects are strict, so unknown keys are errors) and `loadProject`, which runs the schema, then the architecture checks (`validateArchitecture` and `validateComponents`); the workflows' and workloads' checks stop a run, not loading (ADR-0019) ([domain model guide](../architecture/domain-model.md#validation-who-checks-what)).
 
 ```ts
-interface ProjectDocumentV3 {
-  schemaVersion: 3;            // version 1 had no step IDs and was dropped (ADR-0020); 2 → 3 dropped Lambda's `concurrency`
+interface ProjectDocumentV4 {
+  schemaVersion: 4;            // version 1 had no step IDs and was dropped (ADR-0020); 2 → 3 dropped Lambda's `concurrency`, 3 → 4 API Gateway's `ratePerSec` and `burst`
   id: string;
   name: string;
   description?: string;

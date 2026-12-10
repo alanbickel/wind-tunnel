@@ -2,17 +2,17 @@
 
 Where Wind Tunnel's model of API Gateway differs from AWS. How to read an entry, and the differences that matter most, are on the [fidelity index](../../fidelity.md). Its settings and defaults are in its [profile](api-gateway-profile.md).
 
-#### APIGW-1: The throttle limit belongs to one component, not the account
+#### APIGW-1: Stage, method, and usage-plan throttles aren't modeled
 
 - **Status:** Open
-- **Kind:** Behavior
-- **Depends on:** Account groups (M8 items 13 and 14); it's M8 item 15.
-- **Checked:** 2026-10-14
-- **Wind Tunnel:** each API Gateway component has its own token bucket (default 10,000 requests/s, burst 5,000).
+- **Kind:** Setting
+- **Depends on:** Nothing; out of scope for [#362](https://github.com/alanbickel/wind-tunnel/issues/362), which made the account's limit shared.
+- **Checked:** 2026-12-10
+- **Wind Tunnel:** the account's APIs share its request rate and burst (default 10,000 requests/s, burst 5,000). The account is the component's account group, or the implicit account if it's in none (ENG-9). No API, stage, method, or client can have a lower limit of its own.
 - **AWS:** the default limit applies per account, per Region, across all HTTP, REST, and WebSocket APIs. It's 2,500 requests/s with a burst of 1,250 in some newer Regions. Stage, method, and usage-plan limits can be lower.
 - **Evidence:** Documented: [API Gateway quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html), [throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html).
-- **Skew:** Optimistic for projects with more than one API.
-- **To close:** account-level limits shared by components of the same type, as [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decides.
+- **Skew:** Optimistic for a project that sets a lower limit on a stage, method, or usage plan: the model throttles only at the account's limit, so a capped API or client gets more than it would in AWS.
+- **To close:** an optional throttle per API (a stage's or method's), and per client (a usage plan), each its own bucket in front of the account's.
 
 #### APIGW-2: Throttling is exact
 

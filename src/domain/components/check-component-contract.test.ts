@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkComponentContract } from "./check-component-contract";
+import { checkAccountSharing } from "./contract-sharing-checks";
 import type { EdgeSettings } from "../model/edge-settings";
 import type {
   ComponentBehavior,
@@ -371,7 +372,8 @@ describe("checkComponentContract", () => {
       );
     });
 
-    // Fails if the contract stops comparing each read's limits to the last.
+    // Fails if the contract stops comparing each read's limits to the last,
+    // or stops reading the account's limits after the member's own.
     it("limits that change between reads", () => {
       const def = broken(workerPoolDefinition, (b) => ({
         get limits() {
@@ -379,7 +381,7 @@ describe("checkComponentContract", () => {
         },
       }));
       expect(firstViolation(def)).toMatch(
-        /limits changed from \[concurrency workers \(waits holding waitLine\), concurrency waitLine \(refuses queue-full\)\] to \[\]/,
+        /limits changed from \[concurrency workers \(waits holding waitLine\), concurrency waitLine \(refuses queue-full\), concurrency accountWorkers \(refuses account-full\)\] to \[concurrency accountWorkers \(refuses account-full\)\]/,
       );
     });
 
@@ -704,21 +706,30 @@ describe("checkComponentContract", () => {
       );
     });
 
-    // Fails if the sharing check stops testing a member's rejections
-    // against the account's limits: here the account has room.
+    // Fails if the single-member run or the sharing check stops testing a
+    // member's rejections against the account's limits: here the account
+    // has room.
     it("a reason used while the account's limit has room", () => {
       const def = broken(workerPoolDefinition, () => ({
         arrive: (input): Effect<number>[] => [
           { kind: "rejected", request: input.request, reason: "account-full" },
         ],
       }));
-      const report = checkComponentContract(def, {
-        sharingQuotas: SMALL_ACCOUNT,
-      });
-      // The single-member run can't tell: no limit of the member declares
-      // the reason. Only the account's limit does, in the sharing check.
-      expect(report.violations[0]).toMatch(
-        /account limit accountWorkers: rejected as "account-full" while accountWorkers had room/,
+      // Only the account's limit declares the reason, and both runs read it.
+      expect(
+        checkComponentContract(def, { sharingQuotas: SMALL_ACCOUNT })
+          .violations[0],
+      ).toMatch(
+        /^t=[\d.]+ms request 0: rejected as "account-full" while accountWorkers had room/,
+      );
+      expect(
+        checkAccountSharing({
+          definition: def,
+          config: def.defaultConfig,
+          quotas: SMALL_ACCOUNT,
+        })[0],
+      ).toMatch(
+        /^account limit accountWorkers: rejected as "account-full" while accountWorkers had room/,
       );
     });
 

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "template-a",
   "name": "Serverless API with RDS",
   "description": "API Gateway in front of one Lambda function that reads and writes a relational database. Run the lunch rush and watch what happens to the database's connections when the traffic spikes. The steady day shows the same database coping with calm traffic, and the long rush holds the spike for two minutes.",

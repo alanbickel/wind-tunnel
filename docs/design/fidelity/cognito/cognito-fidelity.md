@@ -2,18 +2,6 @@
 
 Where Wind Tunnel's model of Amazon Cognito user pools differs from AWS. How to read an entry, and the differences that matter most, are on the [fidelity index](../../fidelity.md). Its settings and defaults are in its [profile](cognito-profile.md).
 
-#### COG-1: The sign-in quota is per user pool, not shared by the account
-
-- **Status:** Open
-- **Kind:** Behavior
-- **Depends on:** Account groups (M8 items 13 and 14); it's M8 item 15.
-- **Checked:** 2026-11-26
-- **Wind Tunnel:** each Cognito component has its own `userAuthenticationPerSec` (default 120).
-- **AWS:** the `UserAuthentication` quota, 120 requests per second by default, is "pooled … across all user pools in one AWS Region in your account": "AWS measures the aggregate rate of all requests from all user pools". Raising it raises it for every pool in the Region, and is billed above the default.
-- **Evidence:** Documented: [quotas](https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html).
-- **Skew:** Optimistic for a project with several user pools in one account: two pools get 120 each in the model, but would share 120 in AWS.
-- **To close:** an account-level limit that every Cognito component in the account group takes from, as [ADR-0027](../../../adr/0027-share-account-level-limits-across-an-account-group.md) decides.
-
 #### COG-2: The rate's burst is one second of requests
 
 - **Status:** Open

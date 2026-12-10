@@ -8,13 +8,13 @@ import type { TypeAdvice } from "./type-advice";
 
 const RAISE_THE_QUOTA: Fix = {
   scope: "aws",
-  message: say`Raise the UserAuthentication quota: request a higher maximum in Service Quotas, then set the user pool's provisioned limit. You pay for the rate above 120 a second, and the quota is shared by every user pool in the account and Region, so their sign-ins count against it too. Wind Tunnel gives each Cognito component its own.`,
+  message: say`Raise the UserAuthentication quota: request a higher maximum in Service Quotas, then set the user pool's provisioned limit. You pay for the rate above 120 a second, and the quota is shared by every user pool in the account and Region, so their sign-ins count against it too. Wind Tunnel shares it among the Cognito components of an account group.`,
   claim: {
     kind: "documented",
     title: "Quotas in Amazon Cognito",
     url: "https://docs.aws.amazon.com/cognito/latest/developerguide/quotas.html",
   },
-  fidelityIds: ["COG-1"],
+  fidelityIds: [],
 };
 
 const REFRESH_LESS_OFTEN: Fix = {

@@ -86,9 +86,9 @@ describe("migrateDocument", () => {
 describe("DOCUMENT_MIGRATIONS", () => {
   // Fails if a migration from version 1 is added: version 1 was dropped
   // rather than migrated (ADR-0020).
-  it("reads versions 2 to 4, refusing version 1", () => {
+  it("reads versions 2 to 5, refusing version 1", () => {
     expect(issueForBuiltIn({ schemaVersion: 1 }).message).toBe(
-      "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 4.",
+      "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 5.",
     );
   });
 
@@ -116,7 +116,7 @@ describe("DOCUMENT_MIGRATIONS", () => {
       expect(result).toEqual({
         ok: true,
         document: {
-          schemaVersion: 4,
+          schemaVersion: 5,
           architecture: {
             components: [
               { id: "f", type: "lambda", name: "f", config: { a: 1 } },
@@ -134,7 +134,7 @@ describe("DOCUMENT_MIGRATIONS", () => {
     it("leaves a document with no components alone", () => {
       expect(
         migrateDocument({ schemaVersion: 2 }, DOCUMENT_MIGRATIONS),
-      ).toEqual({ ok: true, document: { schemaVersion: 4 } });
+      ).toEqual({ ok: true, document: { schemaVersion: 5 } });
     });
   });
 
@@ -162,7 +162,7 @@ describe("DOCUMENT_MIGRATIONS", () => {
       expect(migrateDocument(v3, DOCUMENT_MIGRATIONS)).toEqual({
         ok: true,
         document: {
-          schemaVersion: 4,
+          schemaVersion: 5,
           architecture: {
             components: [
               {
@@ -173,6 +173,53 @@ describe("DOCUMENT_MIGRATIONS", () => {
               },
               // Another type's rate isn't API Gateway's to drop.
               v3.architecture.components[1],
+            ],
+            edges: [],
+          },
+        },
+      });
+    });
+  });
+
+  describe("4 → 5", () => {
+    const v4 = {
+      schemaVersion: 4,
+      architecture: {
+        components: [
+          {
+            id: "pool",
+            type: "cognito",
+            name: "pool",
+            config: { userAuthenticationPerSec: 50, signInLatency: 1 },
+          },
+          {
+            id: "t",
+            type: "other",
+            name: "t",
+            config: { userAuthenticationPerSec: 7 },
+          },
+        ],
+        edges: [],
+      },
+    };
+
+    // Fails if the migration keeps a Cognito pool's `userAuthenticationPerSec`,
+    // drops its other settings, or drops the key from another type's config.
+    it("drops userAuthenticationPerSec from every Cognito component's config", () => {
+      expect(migrateDocument(v4, DOCUMENT_MIGRATIONS)).toEqual({
+        ok: true,
+        document: {
+          schemaVersion: 5,
+          architecture: {
+            components: [
+              {
+                id: "pool",
+                type: "cognito",
+                name: "pool",
+                config: { signInLatency: 1 },
+              },
+              // Another type's rate isn't Cognito's to drop.
+              v4.architecture.components[1],
             ],
             edges: [],
           },

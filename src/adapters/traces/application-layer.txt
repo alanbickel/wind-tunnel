@@ -12,7 +12,7 @@ CreateProjectFromTemplate.execute("template-a")
   port     projects.save(record project-1 "Serverless API with RDS" (updatedAt 2026-10-15T12:00:00.000Z))
   result   created, record project-1 "Serverless API with RDS" (updatedAt 2026-10-15T12:00:00.000Z)
   IndexedDB "projects" store, key "project-1":
-    schemaVersion 4
+    schemaVersion 5
     createdAt 2026-10-15T12:00:00.000Z, updatedAt 2026-10-15T12:00:00.000Z
     source {"templateId":"template-a","templateVersion":1}
     workflows[0].root.id project-4   (a new ID: the template's step IDs aren't copied)
@@ -40,7 +40,7 @@ RunSimulation.execute({ project (cut to 3 s), seed: 7, onSnapshot })
   result   finished, workload "lunch-rush" with seed 7
   totals: started 619 = succeeded 613 + failed 0 + unfinished 6
 
-(a newer build stored the document as schemaVersion 5; this build reads 2 to 4)
+(a newer build stored the document as schemaVersion 6; this build reads 2 to 5)
 
 ListProjects.execute()
   port     projects.list() → [project-1 "Rush hour"]
@@ -49,7 +49,7 @@ ListProjects.execute()
 OpenProject.execute("project-1")
   port     projects.get("project-1") → invalid
   result   invalid: "This project was saved in a form this version of Wind Tunnel can't open."
-  issue    schemaVersion: Unsupported schema version 5; this version of Wind Tunnel reads versions 2 to 4.
+  issue    schemaVersion: Unsupported schema version 6; this version of Wind Tunnel reads versions 2 to 5.
 
 DeleteProject.execute("project-1")
   port     projects.delete("project-1")

@@ -5,7 +5,7 @@ What Amazon Verified Permissions exposes and enforces, researched before the typ
 - **Checked:** 2026-11-29
 - **The model, in one line:** a component is one policy store. Each authorization request takes from its API's rate, `IsAuthorized` or `IsAuthorizedWithToken`, 200 a second each; a request over it is refused as `ThrottlingException`, and the rest are served after a latency drawn for the action, whether the decision is Allow or Deny.
 - **Model choices:**
-  - **The quotas are per component, as AWS's are.** AWS gives each authorization quota "per Region per policy store", so two policy stores have 200 a second each. Unlike Cognito's (COG-1), they don't wait on account-level limits (Roadmap item 15).
+  - **The quotas are per component, as AWS's are.** AWS gives each authorization quota "per Region per policy store", so two policy stores have 200 a second each. Unlike Cognito's, which is the account's, they aren't shared across an account group.
   - **Two actions, two rates.** `IsAuthorized` and `IsAuthorizedWithToken` have separate quotas, so the type has a limit for each, and a workload that calls both gets 200 a second of each. Neither takes from the other.
   - **A Deny is a served request.** Verified Permissions answers HTTP 200 with a decision of `ALLOW` or `DENY`, and a Deny costs the same as an Allow. The type models load, not decisions: every request under the rate is served (AVP-4).
   - **A token check isn't a call to Cognito.** `IsAuthorizedWithToken` checks the token's signature against the user pool's published keys and its expiry, not with a request to the pool. So the Cognito component sees nothing of it, as with an API Gateway JWT authorizer.

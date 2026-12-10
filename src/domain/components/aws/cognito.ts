@@ -37,11 +37,11 @@ const TOO_MANY_REQUESTS: RefuseWhenFull = {
  * the action. Over the rate, Cognito answers `TooManyRequestsException`.
  *
  * AWS shares the quota among every user pool in the account and Region, so
- * the bucket is the account's (`accountLimits`), shared by every pool in the
- * account (COG-1). The bucket holds one second of
- * requests and starts full (COG-2), since AWS documents no burst. A sign-in
- * is one request, whatever its challenges (COG-3), and only sign-in and
- * refresh reach the pool (COG-8): a token is checked without calling it.
+ * the bucket is the account's (`accountLimits`), shared by every pool in it.
+ * It holds one second of requests and starts full (COG-2), since AWS
+ * documents no burst. A sign-in is one request, whatever its challenges
+ * (COG-3), and only sign-in and refresh reach the pool (COG-8): a token is
+ * checked without calling it.
  * See docs/design/fidelity/cognito/cognito-fidelity.md.
  */
 export const cognitoDefinition = rateLimitedServiceDefinition({

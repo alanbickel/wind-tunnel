@@ -56,8 +56,9 @@ function alternating(count: number): StepAction[] {
 }
 
 describe("cognitoDefinition", () => {
-  // The contract's sharing check builds two pools on one account's state and
-  // fails if the second isn't refused once the first has spent the bucket.
+  // Fails if two pools in one account group don't share the bucket: the
+  // contract's sharing check builds both on one account's state and expects
+  // the second to be refused once the first has spent it.
   it("passes the component contract", () => {
     expect(checkComponentContract(cognitoDefinition).violations).toEqual([]);
   });

@@ -9,6 +9,7 @@ import type {
   ComponentBehavior,
   DispatchedEffect,
   Effect,
+  LimitGauge,
   RejectedEffect,
   RequestSettings,
   StartedEffect,
@@ -100,6 +101,11 @@ export interface ContractHarnessDependencies<Config> {
   readonly scenario: ContractScenario;
   /** The component under test, built from `definition`. */
   readonly behavior: ComponentBehavior<number>;
+  /**
+   * The limits of the account the component is alone in, which it takes
+   * from but doesn't report; empty for a type with no `accountLimits`.
+   */
+  readonly accountLimits: readonly LimitGauge[];
   readonly events: EventQueue<HarnessScheduledWork>;
   /** Separate from the component's source, so the harness's draws don't change the component's. */
   readonly random: RandomSource;
@@ -143,17 +149,18 @@ export function createContractHarness<Config>({
 }: ContractHarnessInput<Config>): ContractHarness<Config> {
   // The component under test is alone in its account.
   const { accountLimits } = definition;
-  const accountState = accountLimits?.build({
+  const account = accountLimits?.build({
     quotas: accountLimits.quotaSchema.parse(accountQuotas),
     configs: [config],
-  }).state;
+  });
   return new ContractHarness({
     definition,
     scenario,
     behavior: definition.build<number>(config, {
       random: new SeededRandom(scenario.seed + 1),
-      accountState,
+      accountState: account?.state,
     }),
+    accountLimits: account?.limits ?? [],
     events: new HeapEventQueue<HarnessScheduledWork>(),
     random: new SeededRandom(scenario.seed),
   });
@@ -175,6 +182,7 @@ export class ContractHarness<Config> {
   private readonly scenario: ContractScenario;
   private readonly random: RandomSource;
   private readonly behavior: ComponentBehavior<number>;
+  private readonly accountLimits: readonly LimitGauge[];
   private readonly events: EventQueue<HarnessScheduledWork>;
   private readonly tracked = new Map<number, Tracked>();
   private readonly violations: string[] = [];
@@ -192,12 +200,14 @@ export class ContractHarness<Config> {
     definition,
     scenario,
     behavior,
+    accountLimits,
     events,
     random,
   }: ContractHarnessDependencies<Config>) {
     this.definition = definition;
     this.scenario = scenario;
     this.behavior = behavior;
+    this.accountLimits = accountLimits;
     this.events = events;
     this.random = random;
     this.maxEvents = scenario.arrivals.requests * 1000;
@@ -389,7 +399,7 @@ export class ContractHarness<Config> {
   /** A rejection must come from a full limit that declares its reason. */
   private checkRejection({ request, reason }: RejectedEffect<number>): void {
     const problems = checkRejection({
-      limits: this.behavior.limits ?? [],
+      limits: this.limits(),
       previous: this.lastLimits,
       reason,
       rejectionReasons: Object.keys(this.definition.rejectionReasons),
@@ -472,9 +482,17 @@ export class ContractHarness<Config> {
     this.lastCounters = { ...counters };
   }
 
+  /**
+   * Every limit the component's requests meet: its own, then its account's,
+   * so a refusal at the account's limit is checked against that limit.
+   */
+  private limits(): readonly LimitGauge[] {
+    return [...(this.behavior.limits ?? []), ...this.accountLimits];
+  }
+
   private checkLimits(): void {
     const { problems, reading } = checkLimits({
-      limits: this.behavior.limits ?? [],
+      limits: this.limits(),
       nowMs: this.nowMs,
       previous: this.lastLimits,
       rejectionReasons: Object.keys(this.definition.rejectionReasons),

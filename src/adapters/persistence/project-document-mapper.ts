@@ -17,13 +17,13 @@ import type {
   ArchitectureDocument,
   GroupDocument,
   LayoutDocument,
-  ProjectDocumentV3,
+  ProjectDocumentV4,
   StepDocument,
   WorkflowDocument,
   WorkloadDocument,
-} from "./project-document-v3";
+} from "./project-document-v4";
 
-// Maps between the stored document (version 3) and the application's
+// Maps between the stored document (version 4) and the application's
 // `ProjectRecord` (ADR-0008). The two have the same structure, so validation
 // paths into the domain point at the same places in the document, with one
 // exception: the document gives workload times in seconds, which people find
@@ -54,7 +54,7 @@ export function toDocumentIssue(issue: ValidationIssue): ValidationIssue {
 }
 
 /** A parsed document as a record: the domain `Project` plus document-only facts. */
-export function toProjectRecord(document: ProjectDocumentV3): ProjectRecord {
+export function toProjectRecord(document: ProjectDocumentV4): ProjectRecord {
   return {
     project: toProject(document),
     createdAt: document.createdAt,
@@ -66,11 +66,11 @@ export function toProjectRecord(document: ProjectDocumentV3): ProjectRecord {
   };
 }
 
-/** A record as a version 3 document, ready to store or export. */
-export function toProjectDocument(record: ProjectRecord): ProjectDocumentV3 {
+/** A record as a version 4 document, ready to store or export. */
+export function toProjectDocument(record: ProjectRecord): ProjectDocumentV4 {
   const { project } = record;
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id: project.id,
     name: project.name,
     ...(project.description === undefined
@@ -106,7 +106,7 @@ function copyGroup(group: Group): GroupDocument {
 
 // Document to domain
 
-function toProject(document: ProjectDocumentV3): Project {
+function toProject(document: ProjectDocumentV4): Project {
   return {
     id: document.id,
     name: document.name,

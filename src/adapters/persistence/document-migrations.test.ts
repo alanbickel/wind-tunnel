@@ -86,9 +86,9 @@ describe("migrateDocument", () => {
 describe("DOCUMENT_MIGRATIONS", () => {
   // Fails if a migration from version 1 is added: version 1 was dropped
   // rather than migrated (ADR-0020).
-  it("reads versions 2 and 3, refusing version 1", () => {
+  it("reads versions 2 to 4, refusing version 1", () => {
     expect(issueForBuiltIn({ schemaVersion: 1 }).message).toBe(
-      "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 3.",
+      "Unsupported schema version 1; this version of Wind Tunnel reads versions 2 to 4.",
     );
   });
 
@@ -116,7 +116,7 @@ describe("DOCUMENT_MIGRATIONS", () => {
       expect(result).toEqual({
         ok: true,
         document: {
-          schemaVersion: 3,
+          schemaVersion: 4,
           architecture: {
             components: [
               { id: "f", type: "lambda", name: "f", config: { a: 1 } },
@@ -134,7 +134,50 @@ describe("DOCUMENT_MIGRATIONS", () => {
     it("leaves a document with no components alone", () => {
       expect(
         migrateDocument({ schemaVersion: 2 }, DOCUMENT_MIGRATIONS),
-      ).toEqual({ ok: true, document: { schemaVersion: 3 } });
+      ).toEqual({ ok: true, document: { schemaVersion: 4 } });
+    });
+  });
+
+  describe("3 → 4", () => {
+    const v3 = {
+      schemaVersion: 3,
+      architecture: {
+        components: [
+          {
+            id: "api",
+            type: "api-gateway",
+            name: "api",
+            config: { ratePerSec: 100, burst: 10, overhead: 1 },
+          },
+          { id: "t", type: "other", name: "t", config: { ratePerSec: 7 } },
+        ],
+        edges: [],
+      },
+    };
+
+    // Fails if the migration keeps an API Gateway's `ratePerSec` or
+    // `burst`, drops its other settings, or drops them from another
+    // type's config too.
+    it("drops ratePerSec and burst from every API Gateway component's config", () => {
+      expect(migrateDocument(v3, DOCUMENT_MIGRATIONS)).toEqual({
+        ok: true,
+        document: {
+          schemaVersion: 4,
+          architecture: {
+            components: [
+              {
+                id: "api",
+                type: "api-gateway",
+                name: "api",
+                config: { overhead: 1 },
+              },
+              // Another type's rate isn't API Gateway's to drop.
+              v3.architecture.components[1],
+            ],
+            edges: [],
+          },
+        },
+      });
     });
   });
 });

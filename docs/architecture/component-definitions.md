@@ -133,7 +133,7 @@ Code: [`src/domain/components/aws/`](../../src/domain/components/aws/). `createA
 
 | `type` | Built from | Rejects with (`rejectionReasons`, with each one's error kind) | Key config | Reports limits (when full) |
 |---|---|---|---|---|
-| `api-gateway` | `RateLimit` → overhead | `throttled` (HTTP 429): throttling | `ratePerSec`, `burst`, `overhead` | `requestRate` (refuses) |
+| `api-gateway` | `RateLimit` → overhead | `throttled` (HTTP 429): throttling | `overhead` | `requestRate` (refuses; the account's, shared by its APIs) |
 | `lambda` | `ConcurrencyLimit` (reject) + `RateLimit` of 10 × concurrency a second + warm environments → cold start + compute | `throttled`: throttling | `coldStart`, `idleTimeoutSec`, `computeTime` | `concurrency`, `requestRate` (both refuse; the account's, shared by its Lambda functions) |
 | `dynamodb` | one `RateLimit` for reads, one for writes → latency | `throttled`: throttling | `readUnitsPerSec`, `writeUnitsPerSec`, `burstSec`, `latency` | `readUnits`, `writeUnits` (both refuse) |
 | `rds` | `ConcurrencyLimit` on connections (reject) → `ConcurrencyLimit` on query workers (queue) → query time | `too-many-connections`: transient | `maxConnections`, `queryWorkers`, `queryTime` | `connections` (refuses), `queryWorkers` (waits, holding `connections`) |
@@ -263,6 +263,8 @@ A type whose limits belong to the AWS account and Region, shared by every compon
 
 Lambda is the worked example ([`aws/lambda.ts`](../../src/domain/components/aws/lambda.ts)). Its `quotaSchema` holds `concurrency` (default 1,000), its builder makes one `ConcurrencyLimit` and one `RateLimit` of 10 × `concurrency` a second for the account, and every function's behavior takes from them. A function's config has no `concurrency`. The account reports both limits once, so a member doesn't. Declare only the limits AWS counts per account: Verified Permissions' quotas are per policy store, so it declares none.
 
+A type built on `rateLimitedServiceDefinition` ([`rate-limited-service.ts`](../../src/domain/components/rate-limited-service.ts)) declares its account's rate limits in its spec's `accountLimits`, a quota schema and a bucket for each limit, and an action names one as its `limit`; the helper builds the account's buckets and takes the type's refusal from the spec. API Gateway's request rate is declared this way.
+
 ## The contract every definition must pass
 
 [`checkComponentContract`](../../src/domain/components/check-component-contract.ts) plays the engine's part against any definition, using the small event loop in [`ContractHarness`](../../src/domain/components/contract-harness.ts) rather than the real engine, so an engine bug can't hide a component bug. Its scenario has two overload bursts separated by a long quiet period (so warm instances go cold), random hold times standing in for nested calls, and 20% failed async deliveries. It checks that:
@@ -275,8 +277,8 @@ Lambda is the worked example ([`aws/lambda.ts`](../../src/domain/components/aws/
 - `limits` are the same on every read, declarations included; a limit whose waiting work holds another names a different limit of the same component, one that refuses; a concurrency limit's use stays within it; and a rate limit's bucket holds between 0 and its burst and never gives out more tokens than its burst and rate allow;
 - each `requestSettings` schema is for an action the type accepts, parses `{}`, and rejects a key it doesn't know; the scenario sends each action's default settings to `arrive`;
 - an `accountLimits.quotaSchema`, if there is one, parses `{}` and rejects a key it doesn't know;
-- a type with `accountLimits` shares them: with two members built on one account's state, the first fills a limit and the second is then held by it as the limit says (refused with its reason, or queued), and the refusals keep the rejection rules above;
-- `rejectionReasons` doesn't list `timeout` and gives each reason an error kind; every rejection's reason, and every refusing limit's, is on it; and a rejection whose reason a limit declares happens while one such limit is exhausted;
+- a type with `accountLimits` shares them: with two members built on one account's state, the first fills a limit with its type's first action and the second is then held by it as the limit says (refused with its reason, or queued), and the refusals keep the rejection rules above;
+- `rejectionReasons` doesn't list `timeout` and gives each reason an error kind; every rejection's reason, and every refusing limit's, is on it; and a rejection whose reason a limit declares happens while one such limit is exhausted, the member's own or its account's;
 - the same seed produces exactly the same effects (no state shared between runs).
 
 `checkComponentContract` runs the scenario twice through `createContractHarness`, the factory that builds each run's harness ([ADR-0009](../adr/0009-collaborators-come-from-factories.md)):

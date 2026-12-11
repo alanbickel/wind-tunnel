@@ -5,7 +5,7 @@ import type {
   RemoveFromGroupInput,
   RemoveGroupInput,
 } from "../edits/group-edits";
-import type { Layout, ProjectRecord } from "../ports/project-record";
+import type { Group, ProjectRecord } from "../ports/project-record";
 import { nameOf } from "./name-of";
 
 // What a screen reader hears after a group edit (UX design §10), worded
@@ -46,10 +46,13 @@ export function removedGroupText(
   return `Removed group ${group}.`;
 }
 
-/** The layouts before and after an edit. */
-export interface LayoutChange {
-  readonly before: Layout;
-  readonly after: Layout;
+/** A group of either kind, visual or account, by its id and its name. */
+export type NamedGroup = Pick<Group, "id" | "name">;
+
+/** The groups of one kind before and after an edit. */
+export interface GroupsChange {
+  readonly before: readonly NamedGroup[];
+  readonly after: readonly NamedGroup[];
 }
 
 /**
@@ -57,11 +60,12 @@ export interface LayoutChange {
  * took away (UX design §4, "A group can't be empty"): " auth is gone: it
  * had no other boxes.", with its leading space; "" if none went. Nothing
  * else on the screen points at a boundary that went. Not for removing a
- * group, which is what the announcement already says went.
+ * group, which is what the announcement already says went. Serves visual
+ * groups and account groups alike.
  */
-export function goneGroupsText({ before, after }: LayoutChange): string {
-  const left = new Set(after.groups.map((g) => g.id));
-  return before.groups
+export function goneGroupsText({ before, after }: GroupsChange): string {
+  const left = new Set(after.map((g) => g.id));
+  return before
     .filter((g) => !left.has(g.id))
     .map((g) => ` ${g.name} is gone: it had no other boxes.`)
     .join("");

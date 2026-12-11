@@ -22,6 +22,7 @@ import { CheckWorkloads } from "./application/use-cases/check-workloads";
 import { NameComponents } from "./application/use-cases/name-components";
 import { NewComponent } from "./application/use-cases/new-component";
 import { NewEdge } from "./application/use-cases/new-edge";
+import { NewAccountGroup } from "./application/use-cases/new-account-group";
 import { NewGroup } from "./application/use-cases/new-group";
 import type { IdGenerator } from "./application/ports/id-generator";
 import { ChangeStep } from "./application/use-cases/change-step";
@@ -124,6 +125,7 @@ function createStarters({
   | "newWorkflow"
   | "newWorkload"
   | "newGroup"
+  | "newAccountGroup"
 > {
   return {
     newComponent: new NewComponent({ registry, ids }),
@@ -133,6 +135,7 @@ function createStarters({
     newWorkflow: new NewWorkflow({ registry, ids }),
     newWorkload: new NewWorkload({ ids }),
     newGroup: new NewGroup({ ids }),
+    newAccountGroup: new NewAccountGroup({ ids }),
   };
 }
 

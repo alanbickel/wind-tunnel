@@ -1,4 +1,9 @@
-import type { Component, Project } from "../../domain/model/project";
+import type {
+  Architecture,
+  Component,
+  Project,
+} from "../../domain/model/project";
+import { accountGroupOf } from "../edits/account-group-edits";
 import { groupOf } from "../edits/group-edits";
 import type { Group, Layout } from "../ports/project-record";
 import type {
@@ -68,6 +73,25 @@ export function componentGroups(
   };
 }
 
-function groupName({ id, name }: Group): GroupName {
+/** The account a component is in, and what its Account menu offers. */
+export type ComponentAccounts = Pick<
+  ComponentDetails,
+  "account" | "accounts" | "offersNewAccount"
+>;
+
+/** What a component's details say of its account: the one it's in, and every one. */
+export function componentAccounts(
+  architecture: Architecture,
+  componentId: string,
+): ComponentAccounts {
+  const own = accountGroupOf(architecture, componentId);
+  return {
+    account: own && groupName(own),
+    accounts: architecture.accountGroups.map(groupName),
+    offersNewAccount: own === undefined || own.componentIds.length > 1,
+  };
+}
+
+function groupName({ id, name }: Pick<Group, "id" | "name">): GroupName {
   return { groupId: id, name };
 }

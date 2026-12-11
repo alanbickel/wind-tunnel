@@ -4,6 +4,8 @@ import type {
   GroupName,
 } from "../../application/details/details";
 import { Button } from "../shared/Button";
+import { AccountMenu } from "./AccountMenu";
+import type { AccountGroupEdits } from "./useAccountGroupEdits";
 import type { PickerOption } from "./fields/Picker";
 import styles from "./GroupSections.module.css";
 import { PickAndAdd } from "./PickAndAdd";
@@ -14,6 +16,7 @@ import type { ProjectSelection } from "./useSelection";
 export interface ComponentGroupProps {
   readonly details: ComponentDetails;
   readonly groupEdits: GroupEdits;
+  readonly accountEdits: AccountGroupEdits;
   /** Selects the group, from its name, without moving the opener. */
   readonly onSelect: ProjectSelection["selectWithin"];
   /** Says what an edit did, without moving the focus. */
@@ -24,9 +27,10 @@ export interface ComponentGroupProps {
 const PICKER = "picker";
 
 /**
- * A component's visual group (UX design §4, "Groups"): "In auth", which
- * selects the group, and Remove from group; then Add to a group, a picker
- * of the other groups, then New group.
+ * A component's groups (UX design §4, "Groups" and "Accounts"): its
+ * visual group, "In auth", which selects the group, and Remove from group,
+ * then Add to a group, a picker of the other groups, then New group; then
+ * its account, a menu button that moves it to another.
  */
 export function ComponentGroup(props: ComponentGroupProps) {
   const headingId = useId();
@@ -35,7 +39,7 @@ export function ComponentGroup(props: ComponentGroupProps) {
   return (
     <section aria-labelledby={headingId} className={styles.section}>
       <h5 id={headingId} className={styles.heading}>
-        Group
+        Groups
       </h5>
       {group === undefined ? (
         <p className={styles.line}>In no group.</p>
@@ -43,6 +47,10 @@ export function ComponentGroup(props: ComponentGroupProps) {
         <InGroup {...props} group={group} focus={focus} />
       )}
       <AddToGroup {...props} focus={focus} />
+      <div className={styles.line}>
+        <span>Account</span>
+        <AccountMenu {...props} />
+      </div>
     </section>
   );
 }

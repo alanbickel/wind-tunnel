@@ -19,7 +19,7 @@ const throwsUnexpected = (name: string) => (): never => {
 /**
  * `UseCases` whose every call rejects (or throws, for the synchronous
  * `describeSelection`, `newComponent`, `newCall`, `newEdge`,
- * `newWorkflow`, `newWorkload`, and `newGroup`), for UI tests. Override the ones a test expects:
+ * `newWorkflow`, `newWorkload`, `newGroup`, and `newAccountGroup`), for UI tests. Override the ones a test expects:
  * `fakeUseCases({ listProjects: { execute: () => ... } })`.
  * `nameComponents`, `checkWorkloads`, `checkWorkflows`,
  * `listComponentTypes`, `changeStep`, and `setStepSetting` are the real
@@ -51,6 +51,7 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     newWorkflow: { execute: throwsUnexpected("newWorkflow") },
     newWorkload: { execute: throwsUnexpected("newWorkload") },
     newGroup: { execute: throwsUnexpected("newGroup") },
+    newAccountGroup: { execute: throwsUnexpected("newAccountGroup") },
     storagePersistence: { request: unexpected("storagePersistence") },
     ...overrides,
   };

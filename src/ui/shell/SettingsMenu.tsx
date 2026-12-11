@@ -1,12 +1,6 @@
-import {
-  useId,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-  type RefObject,
-} from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { Button } from "../shared/Button";
+import { closeOnLeave, focusChecked, moveOrClose } from "../shared/menu-keys";
 import { THEME_CHOICES, type ThemeChoice } from "../theme/theme-choice";
 import { useThemeChoice } from "../theme/useThemeChoice";
 import styles from "./SettingsMenu.module.css";
@@ -16,8 +10,6 @@ const LABELS: Record<ThemeChoice, string> = {
   dark: "Dark",
   light: "Light",
 };
-
-const ITEM_SELECTOR = '[role="menuitemradio"]';
 
 /** Three dots: the menu's icon, decorative beside its hidden name. */
 function DotsIcon() {
@@ -146,50 +138,4 @@ function ThemeItem({ option, choice, choose, close }: ThemeItemProps) {
       {LABELS[option]}
     </button>
   );
-}
-
-/** Calls `leave` when the focus moves out of the element the event is on. */
-function closeOnLeave(event: FocusEvent<HTMLElement>, leave: () => void) {
-  if (event.currentTarget.contains(event.relatedTarget)) return;
-  leave();
-}
-
-/** The menu's ref: as it mounts, focuses the checked item. */
-function focusChecked(menu: HTMLElement | null): void {
-  menu?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-}
-
-/** Where a key moves the focus among the items, given their count and the focused one. */
-type Mover = (count: number, current: number) => number;
-
-const MOVES: Readonly<Record<string, Mover>> = {
-  ArrowDown: (count, current) => (current + 1) % count,
-  ArrowUp: (count, current) => (current - 1 + count) % count,
-  Home: () => 0,
-  End: (count) => count - 1,
-};
-
-/**
- * Escape and Tab close the menu (Tab's default is left alone, so the browser
- * moves on from the button); the other keys move the focus among the items.
- */
-function moveOrClose(event: KeyboardEvent<HTMLElement>, close: () => void) {
-  if (event.key === "Tab") {
-    close();
-    return;
-  }
-  if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-    return;
-  }
-  const move = MOVES[event.key];
-  if (move === undefined) return;
-  event.preventDefault();
-  const items = [
-    ...event.currentTarget.querySelectorAll<HTMLElement>(ITEM_SELECTOR),
-  ];
-  const current = items.findIndex((item) => item === document.activeElement);
-  items[move(items.length, current)]?.focus();
 }

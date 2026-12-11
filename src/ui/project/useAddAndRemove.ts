@@ -284,8 +284,8 @@ const REMOVALS: KindHandlers<
       if (removed === undefined) return undefined;
       const after = removeComponent(record, { componentId });
       const gone = goneGroupsText({
-        before: record.layout,
-        after: after.layout,
+        before: record.layout.groups,
+        after: after.layout.groups,
       });
       return {
         edit: {

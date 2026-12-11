@@ -18,6 +18,7 @@ import { SelectionDetails } from "./SelectionDetails";
 import type { AddAndRemove } from "./useAddAndRemove";
 import type { FocusAfterRedraw } from "./useFocusAfterRedraw";
 import type { ProjectEdits } from "./useProjectEdits";
+import type { AccountGroupEdits } from "./useAccountGroupEdits";
 import type { GroupEdits } from "./useGroupEdits";
 import type { ProjectSelection } from "./useSelection";
 
@@ -34,6 +35,8 @@ export interface InspectorProps {
   readonly stepRows: FocusAfterRedraw;
   /** Makes a group, and moves components in and out of one. */
   readonly groupEdits: GroupEdits;
+  /** Makes an account, and moves a component between accounts. */
+  readonly accountEdits: AccountGroupEdits;
 }
 
 /**
@@ -271,7 +274,7 @@ function useHeadingFocus({ takeFocus }: ProjectSelection): () => boolean {
  */
 function Details(props: InspectorContentProps) {
   const { project, selecting, onEdit, onRemove, stepRows, closable } = props;
-  const { record, groupEdits } = props;
+  const { record, groupEdits, accountEdits } = props;
   const { selection, selectWithin, close, takeFocus } = selecting;
   const thisRun = thisRunOf(props.projectRun, selecting);
   if (selection === undefined) return null;
@@ -284,6 +287,7 @@ function Details(props: InspectorContentProps) {
         onEdit={onEdit}
         onRemove={onRemove}
         groupEdits={groupEdits}
+        accountEdits={accountEdits}
         onSelect={selectWithin}
         stepRows={stepRows}
         onClose={close}

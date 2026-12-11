@@ -43,6 +43,7 @@ import { useConfirming, type Confirming } from "./useConfirming";
 import styles from "./SelectionDetails.module.css";
 import { useConnect, type Connect } from "./useConnect";
 import type { FocusAfterRedraw } from "./useFocusAfterRedraw";
+import type { AccountGroupEdits } from "./useAccountGroupEdits";
 import type { GroupEdits } from "./useGroupEdits";
 import type { Edit } from "./useProjectEdits";
 import type { ProjectSelection } from "./useSelection";
@@ -64,6 +65,8 @@ export interface SelectionDetailsProps {
   readonly onRemove: (target: Selection) => void;
   /** Makes a group, and moves components in and out of one. */
   readonly groupEdits: GroupEdits;
+  /** Makes an account, and moves a component between accounts. */
+  readonly accountEdits: AccountGroupEdits;
   /**
    * Selects without moving the opener: a new workflow once it's saved, or
    * a removed step's caller.
@@ -406,6 +409,7 @@ interface BodyContext {
   readonly project: Project;
   readonly layout: Layout;
   readonly groupEdits: GroupEdits;
+  readonly accountEdits: AccountGroupEdits;
   readonly onEdit: (edit: Edit) => void;
   readonly onSelect: ProjectSelection["selectWithin"];
   readonly announce: (message: string) => void;
@@ -419,12 +423,13 @@ type Body = (context: BodyContext) => ReactNode;
 /** What's selected, as its kind's body shows it; connects through `onEdit`. */
 function DetailsBody(props: SelectedThingProps) {
   const { details, project, onEdit, onSelect, announce, takeFocus } = props;
-  const { layout, groupEdits } = props;
+  const { layout, groupEdits, accountEdits } = props;
   const connect = useConnect(onEdit);
   const context = {
     project,
     layout,
     groupEdits,
+    accountEdits,
     onEdit,
     onSelect,
     announce,

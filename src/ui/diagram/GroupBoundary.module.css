@@ -1,6 +1,6 @@
-/* A group's boundary (the mock's .grp): a dashed line round its boxes, the
+/* A group's boundary (the mock's .grp and .acct): a line round its boxes, the
    name in a band along the top. It fills the node React Flow sizes to fit
-   the boxes. */
+   the boxes. A visual group's line is dashed. */
 .boundary {
   box-sizing: border-box;
   width: 100%;
@@ -11,14 +11,45 @@
   font-size: var(--font-size-md);
 }
 
+/* An account: a solid, finer line and a light tint, so it reads as a
+   different kind of boundary from a visual group's dashes. */
+.account {
+  border: var(--line-width-account) solid var(--color-border);
+  background: var(--color-account-tint);
+}
+
 .name {
   padding: var(--space-1) var(--space-2);
   font-weight: 600;
 }
 
-/* The selected group: the accent bar down its left side, as a selected
-   box's bar (the mock's .grp.selected). React Flow puts `selected` on the
-   wrapper. */
+/* The account's band: the cloud icon, the name, and a muted "Account". */
+.accountName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.accountKind {
+  font-weight: 400;
+}
+
+.cloud {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* Hovering an unselected boundary darkens its line, since its band and
+   margin can be clicked. React Flow puts `selected` on the wrapper. */
+:global(.react-flow__node:not(.selected):hover) > .boundary {
+  border-color: var(--color-text-muted);
+}
+
+/* The selected group: the whole boundary in the accent color (still dashed
+   or solid by kind), with the accent bar down its left side, as a selected
+   box's bar (the mock's .grp.selected). */
 :global(.react-flow__node.selected) > .boundary {
+  border-color: var(--color-accent);
   border-left: var(--selection-bar-width) solid var(--color-accent);
 }

@@ -4,6 +4,9 @@ import type { MeasuredSizes } from "./useMeasuredSizes";
 /** The space between a group's boundary and the boxes in it, on every side. */
 export const GROUP_MARGIN_PX = 16;
 
+/** The space between an account's boundary and what it fits, on every side. */
+export const ACCOUNT_MARGIN_PX = 12;
+
 /** The band above the boxes that holds the group's name. */
 export const GROUP_NAME_BAND_PX = 26;
 
@@ -51,12 +54,69 @@ export function groupBoundsOf(
 ): GroupBounds | undefined {
   const boxes = input.nodeIds.flatMap((id) => cornersOf(id, input));
   if (boxes.length === 0) return undefined;
-  const left = Math.min(...boxes.map((b) => b.left)) - GROUP_MARGIN_PX;
-  const top =
-    Math.min(...boxes.map((b) => b.top)) - GROUP_MARGIN_PX - GROUP_NAME_BAND_PX;
-  const right = Math.max(...boxes.map((b) => b.right)) + GROUP_MARGIN_PX;
-  const bottom = Math.max(...boxes.map((b) => b.bottom)) + GROUP_MARGIN_PX;
+  return fitted(boxes, {
+    marginPx: GROUP_MARGIN_PX,
+    bandPx: GROUP_NAME_BAND_PX,
+  });
+}
+
+/** What an account's boundary is fitted to. */
+export interface AccountBoundsInput extends GroupBoundsInput {
+  /** The members of each visual group, by id; one that's only partly in the account is nested in nothing. */
+  readonly visualGroups: readonly (readonly string[])[];
+}
+
+/**
+ * The rectangle that fits an account (the mock's `accountBounds`): the
+ * bounding box of its boxes at a visual group's margin and of every visual
+ * group's boundary whose members are all in the account, then the account's
+ * own margin round that and a band above for the name. So it nests round such
+ * a group, and crosses one that's only partly in it. An account with no box
+ * on the canvas has no boundary.
+ */
+export function accountBoundsOf(
+  input: AccountBoundsInput,
+): GroupBounds | undefined {
+  const boxes = input.nodeIds.flatMap((id) => cornersOf(id, input));
+  if (boxes.length === 0) return undefined;
+  const members = new Set(input.nodeIds);
+  const nested = input.visualGroups
+    .filter((ids) => ids.every((id) => members.has(id)))
+    .flatMap((nodeIds) => groupBoundsOf({ ...input, nodeIds }) ?? []);
+  const inner = [
+    fitted(boxes, { marginPx: GROUP_MARGIN_PX, bandPx: 0 }),
+    ...nested,
+  ];
+  return fitted(inner.map(cornersOfBounds), {
+    marginPx: ACCOUNT_MARGIN_PX,
+    bandPx: GROUP_NAME_BAND_PX,
+  });
+}
+
+/** How far a boundary stands off what it fits. */
+interface Padding {
+  readonly marginPx: number;
+  /** The extra space above, for the name. */
+  readonly bandPx: number;
+}
+
+/** The rectangle round the corners, with the padding. */
+function fitted(boxes: readonly BoxCorners[], padding: Padding): GroupBounds {
+  const { marginPx, bandPx } = padding;
+  const left = Math.min(...boxes.map((b) => b.left)) - marginPx;
+  const top = Math.min(...boxes.map((b) => b.top)) - marginPx - bandPx;
+  const right = Math.max(...boxes.map((b) => b.right)) + marginPx;
+  const bottom = Math.max(...boxes.map((b) => b.bottom)) + marginPx;
   return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+function cornersOfBounds(bounds: GroupBounds): BoxCorners {
+  return {
+    left: bounds.x,
+    top: bounds.y,
+    right: bounds.x + bounds.width,
+    bottom: bounds.y + bounds.height,
+  };
 }
 
 /** The box's corners, or none if it isn't on the canvas. */

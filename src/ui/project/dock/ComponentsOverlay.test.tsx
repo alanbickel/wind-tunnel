@@ -241,6 +241,51 @@ describe("ComponentsOverlay", () => {
     expect(itemsOf("Components")).toHaveLength(3);
   });
 
+  // Fails if an account's row isn't "name: components" in the architecture's
+  // order, the default account isn't last with its components and "· AWS
+  // defaults", or either doesn't select what it names.
+  it("lists each account, then the default account, and selects them", () => {
+    const { project } = sampleRecord;
+    const accountGroups = [
+      { id: "a1", name: "prod", componentIds: ["fn", "api"], quotas: {} },
+    ];
+    const { select } = renderTab({
+      record: {
+        ...sampleRecord,
+        project: {
+          ...project,
+          architecture: { ...project.architecture, accountGroups },
+        },
+      },
+    });
+
+    expect(itemsOf("Accounts")).toEqual([
+      "prod: Function, API",
+      "Default account: Table · AWS defaults",
+    ]);
+    const list = screen.getByRole("list", { name: "Accounts" });
+    fireEvent.click(within(list).getByRole("button", { name: /^prod/ }));
+    fireEvent.click(within(list).getByRole("button", { name: /^Default/ }));
+    expect(select.mock.calls).toEqual([
+      [{ kind: "group", groupId: "a1" }],
+      [{ kind: "default-account" }],
+    ]);
+  });
+
+  // Fails if the default account is left out with no accounts, or with
+  // every component in an account, or isn't marked while selected.
+  it("always lists the default account, marked while it's selected", () => {
+    renderTab({ selection: { kind: "default-account" } });
+
+    expect(itemsOf("Accounts")).toEqual([
+      "Default account: API, Function, Table · AWS defaults",
+    ]);
+    const row = within(
+      screen.getByRole("list", { name: "Accounts" }),
+    ).getByRole("button");
+    expect(screen.getAllByRole("button", { current: true })).toEqual([row]);
+  });
+
   // Fails if a project with no components gets empty lists, which a screen
   // reader announces as lists of zero items, or no line saying what to do.
   it("says there are no components, and points to adding one", () => {
@@ -259,7 +304,7 @@ describe("ComponentsOverlay", () => {
     expect(screen.queryByRole("list")).toBeNull();
     expect(
       screen.getByRole("group", {
-        name: "Components, connections, and groups",
+        name: "Components, connections, groups, and accounts",
       }),
     );
   });

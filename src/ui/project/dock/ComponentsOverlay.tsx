@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from "react";
+import { defaultAccountIds } from "../../../application/details/account-details";
 import { callNumbersOf } from "../../../application/details/call-numbers";
 import {
+  DEFAULT_ACCOUNT_ITEM,
   isSelected,
   OUT_OF_DATE_NOTE,
   type DiagramContent,
@@ -18,7 +20,8 @@ import type { OverlayProps } from "./overlay";
  * The dock's Components tab, always there: the project's components, each
  * with its type and, after a run, its status, then its connections, with
  * their call numbers while a workflow is selected, then its visual groups,
- * each with its components, if it has any. It's the diagram's text
+ * each with its components, if it has any, then its accounts, each with its
+ * components, and the default account, always. It's the diagram's text
  * version, read from the same content and marks, so the two can't disagree.
  * Each row is a button that selects what it names, as a click on the
  * canvas does, and the focus stays on it. The list is the place the focus
@@ -34,7 +37,7 @@ export function ComponentsOverlay({
     <div
       ref={listRef}
       role="group"
-      aria-label="Components, connections, and groups"
+      aria-label="Components, connections, groups, and accounts"
       tabIndex={-1}
     >
       <Lists record={record} projectRun={projectRun} selecting={selecting} />
@@ -52,8 +55,17 @@ function Lists({ record, projectRun, selecting }: ListsProps) {
     () => diagramOf(record, { displayNameOf, badges }),
     [record, displayNameOf, badges],
   );
-  const { selection, select } = selecting;
   if (content.nodes.length === 0) return <EmptyList />;
+  return <AllLists record={record} content={content} selecting={selecting} />;
+}
+
+interface AllListsProps extends Pick<OverlayProps, "record" | "selecting"> {
+  readonly content: DiagramContent;
+}
+
+/** Components, connections, groups, and accounts, each a list of buttons. */
+function AllLists({ record, content, selecting }: AllListsProps) {
+  const { selection, select } = selecting;
   const lists = {
     selected: selection && itemOf(selection),
     onSelect: (item: DiagramItem) => {
@@ -70,6 +82,11 @@ function Lists({ record, projectRun, selecting }: ListsProps) {
         {...lists}
       />
       <GroupList entries={groupsOf({ record, content })} {...lists} />
+      <ItemList
+        label="Accounts"
+        entries={accountsOf({ record, content })}
+        {...lists}
+      />
     </>
   );
 }
@@ -127,6 +144,33 @@ function groupsOf({ record, content }: GroupsInput): ItemEntry[] {
     item: { kind: "group", id },
     text: `${name}: ${componentIds.map((c) => names.get(c) ?? c).join(", ")}`,
   }));
+}
+
+/**
+ * Each account's row, "prod: API Gateway, fn-authorizer", in the
+ * architecture's order, then always, last, the default account's:
+ * "Default account: orders-db · AWS defaults", its components being those in
+ * no account.
+ */
+function accountsOf({ record, content }: GroupsInput): ItemEntry[] {
+  const names = new Map(content.nodes.map((node) => [node.id, node.label]));
+  const listed = (ids: readonly string[]) =>
+    ids.map((id) => names.get(id) ?? id).join(", ");
+  const accounts = record.project.architecture.accountGroups.map(
+    ({ id, name, componentIds }) => ({
+      item: { kind: "group" as const, id },
+      text: `${name}: ${listed(componentIds)}`,
+    }),
+  );
+  const inNone = defaultAccountIds(record.project);
+  const members = inNone.length === 0 ? "none" : listed(inNone);
+  return [
+    ...accounts,
+    {
+      item: DEFAULT_ACCOUNT_ITEM,
+      text: `Default account: ${members} · AWS defaults`,
+    },
+  ];
 }
 
 /**

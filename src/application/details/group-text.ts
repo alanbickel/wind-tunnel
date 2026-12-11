@@ -1,4 +1,5 @@
-import { groupById, groupOf } from "../edits/group-edits";
+import { findGroup } from "../edits/find-group";
+import { groupOf } from "../edits/group-edits";
 import type {
   AddToGroupInput,
   RemoveFromGroupInput,
@@ -30,7 +31,7 @@ export function addedToGroupText(
   { groupId, componentId }: AddToGroupInput,
 ): string {
   const component = nameOf(record.project, componentId);
-  const to = groupById(record.layout, groupId)?.name ?? groupId;
+  const to = findGroup(record, groupId)?.group.name ?? groupId;
   const from = groupOf(record.layout, componentId);
   if (from === undefined) return `Added ${component} to ${to}.`;
   return `Moved ${component} from ${from.name} to ${to}.`;
@@ -41,7 +42,7 @@ export function removedGroupText(
   record: ProjectRecord,
   { groupId }: RemoveGroupInput,
 ): string {
-  const group = groupById(record.layout, groupId)?.name ?? groupId;
+  const group = findGroup(record, groupId)?.group.name ?? groupId;
   return `Removed group ${group}.`;
 }
 

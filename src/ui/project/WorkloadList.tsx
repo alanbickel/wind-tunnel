@@ -119,6 +119,7 @@ const SHOWN_WORKLOAD: KindHandlers<Selection, string | undefined> = {
   component: () => undefined,
   edge: () => undefined,
   group: () => undefined,
+  "default-account": () => undefined,
   workflow: () => undefined,
   step: () => undefined,
   workload: ({ workloadId }) => workloadId,

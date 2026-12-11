@@ -53,6 +53,7 @@ const WORKFLOW_ID_OF: KindHandlers<Selection, string | undefined> = {
   component: () => undefined,
   edge: () => undefined,
   group: () => undefined,
+  "default-account": () => undefined,
   workload: () => undefined,
   "new-workflow": () => undefined,
   run: () => undefined,

@@ -166,6 +166,7 @@ const CONTENTS: Record<
   component: Details,
   edge: Details,
   group: Details,
+  "default-account": Details,
   workflow: Details,
   step: Details,
   "new-workflow": Details,
@@ -184,6 +185,7 @@ const CLOSE_LABELS: Record<ContentKind, string | undefined> = {
   component: "Close the details",
   edge: "Close the details",
   group: "Close the details",
+  "default-account": "Close the details",
   workflow: "Close the details",
   step: "Close the details",
   "new-workflow": "Close the details",
@@ -199,11 +201,17 @@ function InspectorContent(props: InspectorContentProps) {
 }
 
 /** With nothing selected: the project's overview, whose verdict selects the run. */
-function Overview({ project, projectRun, selecting }: InspectorContentProps) {
+function Overview({
+  project,
+  record,
+  projectRun,
+  selecting,
+}: InspectorContentProps) {
   const takeFocus = useHeadingFocus(selecting);
   return (
     <ProjectOverview
       project={project}
+      layout={record.layout}
       projectRun={projectRun}
       onSelectRun={() => {
         selecting.select({ kind: "run" });

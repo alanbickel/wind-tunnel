@@ -1,6 +1,11 @@
 import type { Node } from "@xyflow/react";
 import type { DiagramGroup, DiagramMarks, DiagramNode } from "./diagram-model";
-import { groupBoundsOf } from "./group-bounds";
+import {
+  accountBoundsOf,
+  groupBoundsOf,
+  type AccountBoundsInput,
+  type GroupBounds,
+} from "./group-bounds";
 import type { MeasuredSizes } from "./useMeasuredSizes";
 import { toFlowGroup, type GroupFit } from "./to-react-flow";
 
@@ -25,13 +30,21 @@ function areaOf({ bounds }: FittedGroup): number {
   return bounds.width * bounds.height;
 }
 
+/** Every account is drawn under every visual group. */
+function isAccount({ group }: FittedGroup): number {
+  return group.kind === "account" ? 1 : 0;
+}
+
 /**
- * The layer of each group's boundary, by group id: from the largest, at the
- * bottom, up to -1, still under the boxes and the arrows at 0. A tie goes to
- * the group later in the layout, which is later in Tab order, so it's on top.
+ * The layer of each group's boundary, by group id: every account under every
+ * visual group, and within a kind from the largest, at the bottom, up to -1,
+ * still under the boxes and the arrows at 0. A tie goes to the group later in
+ * the list, so it's on top.
  */
 function layersOf(fits: readonly FittedGroup[]): Map<string, number> {
-  const largestFirst = [...fits].sort((a, b) => areaOf(b) - areaOf(a));
+  const largestFirst = [...fits].sort(
+    (a, b) => isAccount(b) - isAccount(a) || areaOf(b) - areaOf(a),
+  );
   return new Map(
     largestFirst.map((fit, rank) => [fit.group.id, rank - fits.length]),
   );
@@ -39,25 +52,14 @@ function layersOf(fits: readonly FittedGroup[]): Map<string, number> {
 
 /**
  * The groups' boundaries as React Flow takes them, each fitted to its boxes,
- * in the layout's order. The larger is drawn under the smaller where they
- * overlap, by `zIndex`, not by position in the list. A group with no box on
+ * in the order given. An account is drawn under every visual group, and
+ * within a kind the larger under the smaller where they overlap, by
+ * `zIndex`, not by position in the list. A group with no box on
  * the canvas has no boundary.
  */
-export function flowGroupsOf({
-  groups,
-  nodes,
-  sizes,
-  marks,
-  description,
-  movable,
-}: FlowGroupsInput): Node[] {
-  const positions = new Map(nodes.map((n) => [n.id, n.position]));
-  const fits = groups.flatMap((group): FittedGroup[] => {
-    const bounds = groupBoundsOf({ nodeIds: group.nodeIds, positions, sizes });
-    if (bounds === undefined) return [];
-    const memberCount = group.nodeIds.filter((id) => positions.has(id)).length;
-    return [{ group, bounds, memberCount }];
-  });
+export function flowGroupsOf(input: FlowGroupsInput): Node[] {
+  const { marks, description, movable } = input;
+  const fits = fittedGroupsOf(input);
   const layers = layersOf(fits);
   return fits.map((fit) =>
     toFlowGroup(
@@ -65,9 +67,38 @@ export function flowGroupsOf({
         ...fit,
         zIndex: layers.get(fit.group.id) ?? -1,
         description,
-        movable,
+        // An account's boxes move on their own for now.
+        movable: movable && fit.group.kind === "visual",
       },
       marks,
     ),
   );
 }
+
+/** Each group that has a box on the canvas, with the rectangle that fits it. */
+function fittedGroupsOf({
+  groups,
+  nodes,
+  sizes,
+}: FlowGroupsInput): FittedGroup[] {
+  const positions = new Map(nodes.map((n) => [n.id, n.position]));
+  const visualGroups = groups
+    .filter((g) => g.kind === "visual")
+    .map((g) => g.nodeIds);
+  return groups.flatMap((group): FittedGroup[] => {
+    const fit = { nodeIds: group.nodeIds, positions, sizes };
+    const bounds = BOUNDS_OF[group.kind]({ ...fit, visualGroups });
+    if (bounds === undefined) return [];
+    const memberCount = group.nodeIds.filter((id) => positions.has(id)).length;
+    return [{ group, bounds, memberCount }];
+  });
+}
+
+/** How each kind of boundary is fitted to its boxes. */
+const BOUNDS_OF: Record<
+  DiagramGroup["kind"],
+  (input: AccountBoundsInput) => GroupBounds | undefined
+> = {
+  visual: groupBoundsOf,
+  account: accountBoundsOf,
+};

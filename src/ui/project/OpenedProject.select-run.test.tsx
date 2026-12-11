@@ -88,7 +88,7 @@ describe("OpenedProject's run, as a selection", () => {
     const shown = overview();
     expect(within(shown).getByText("A small project for tests.")).toBeTruthy();
     expect(
-      within(shown).getByText("3 components, 1 workflow, 1 workload."),
+      within(shown).getByText("3 components, 1 group, 1 workflow, 1 workload."),
     ).toBeTruthy();
     expect(
       within(shown).queryByRole("region", { name: "Latest run" }),

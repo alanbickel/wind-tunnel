@@ -3,10 +3,11 @@ import type {
   ProjectRecord,
 } from "../../application/ports/project-record";
 import { STATUS_WORDS } from "../../application/run-analysis/component-status";
-import type { Component } from "../../domain/model/project";
+import type { Architecture, Component } from "../../domain/model/project";
 import type { RunBadges } from "../run/run-badges";
 import type {
   DiagramContent,
+  DiagramGroup,
   DiagramStatus,
   DiagramNode,
   DiagramPoint,
@@ -48,27 +49,45 @@ export function diagramOf(
         component,
         position: positionOf(component),
         groupLabel: groupLabelOf(layout, component.id),
+        ...accountPlaceOf(project.architecture, component.id),
         ...options,
       }),
     ),
     edges: edges.map(({ id, from, to }) => ({ id, source: from, target: to })),
-    groups: layout.groups.map(({ id, name, componentIds }) => ({
-      id,
-      label: name,
-      kind: "visual",
-      nodeIds: componentIds,
-    })),
+    groups: groupsOf(project.architecture, layout),
   };
+}
+
+/** The layout's visual groups, then the architecture's accounts, as the diagram draws them. */
+function groupsOf(
+  { accountGroups }: Architecture,
+  layout: Layout,
+): DiagramGroup[] {
+  const visual = layout.groups.map(({ id, name, componentIds }) => ({
+    id,
+    label: name,
+    kind: "visual" as const,
+    nodeIds: componentIds,
+  }));
+  const accounts = accountGroups.map(({ id, name, componentIds }) => ({
+    id,
+    label: name,
+    kind: "account" as const,
+    nodeIds: componentIds,
+  }));
+  return [...visual, ...accounts];
 }
 
 interface NodeOfInput extends DiagramOfOptions {
   readonly component: Component;
   readonly position: DiagramPoint;
   readonly groupLabel: string | undefined;
+  readonly accountLabel: string | undefined;
+  readonly inDefaultAccount: true | undefined;
 }
 
 function nodeOf(input: NodeOfInput): DiagramNode {
-  const { component, position, displayNameOf, badges, groupLabel } = input;
+  const { component, position, displayNameOf, badges } = input;
   return {
     id: component.id,
     label: component.name,
@@ -76,7 +95,9 @@ function nodeOf(input: NodeOfInput): DiagramNode {
     icon: component.type,
     status: statusOf(component.id, badges),
     position,
-    groupLabel,
+    groupLabel: input.groupLabel,
+    accountLabel: input.accountLabel,
+    inDefaultAccount: input.inDefaultAccount,
   };
 }
 
@@ -87,6 +108,21 @@ function nodeOf(input: NodeOfInput): DiagramNode {
 function groupLabelOf(layout: Layout, componentId: string): string | undefined {
   return layout.groups.find((group) => group.componentIds.includes(componentId))
     ?.name;
+}
+
+/** Where a component is among the accounts: the first one that holds it, or the default account once the project has any. */
+function accountPlaceOf(
+  { accountGroups }: Architecture,
+  componentId: string,
+): Pick<NodeOfInput, "accountLabel" | "inDefaultAccount"> {
+  const account = accountGroups.find((g) =>
+    g.componentIds.includes(componentId),
+  );
+  return {
+    accountLabel: account?.name,
+    inDefaultAccount:
+      account === undefined && accountGroups.length > 0 ? true : undefined,
+  };
 }
 
 /** The component's badge, or undefined if there's no run or it has no status. */

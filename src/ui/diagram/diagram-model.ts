@@ -45,6 +45,10 @@ export interface DiagramNode {
   readonly position: DiagramPoint;
   /** The name of the group the box is in, said in its accessible name; none for a box in no group. */
   readonly groupLabel?: string | undefined;
+  /** The name of the account the box is in, said in its accessible name; none for a box in no account. */
+  readonly accountLabel?: string | undefined;
+  /** Whether the box is in the default account while the project has an account, which its accessible name says. */
+  readonly inDefaultAccount?: boolean | undefined;
 }
 
 /** An arrow from one node to another. */
@@ -54,8 +58,11 @@ export interface DiagramEdge {
   readonly target: string;
 }
 
-/** How a group's boundary looks: only the visual group's dashed line so far. */
-export type DiagramGroupKind = "visual";
+/**
+ * How a group's boundary looks: a visual group's dashed line, or an account's
+ * solid line, tint, and cloud icon.
+ */
+export type DiagramGroupKind = "visual" | "account";
 
 /**
  * A group of boxes, drawn as a boundary round them (ADR-0010's addendum on
@@ -79,8 +86,17 @@ export interface DiagramContent {
   readonly groups: readonly DiagramGroup[];
 }
 
-/** What can be selected on a diagram: a box, an arrow, or a group. */
-export type DiagramItemKind = "node" | "edge" | "group";
+/** What can be selected on a diagram: a box, an arrow, or a group; and the default account, in the Components tab. */
+export type DiagramItemKind = "node" | "edge" | "group" | "default-account";
+
+/**
+ * The default account's item: it has no boundary or id of its own, and is
+ * only a row in the Components tab, so its id is fixed.
+ */
+export const DEFAULT_ACCOUNT_ITEM: DiagramItem = {
+  kind: "default-account",
+  id: "default-account",
+};
 
 /** A node, an edge, or a group, by its id. */
 export interface DiagramItem {

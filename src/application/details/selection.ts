@@ -8,6 +8,7 @@ export type Selection =
   | ComponentSelection
   | EdgeSelection
   | GroupSelection
+  | DefaultAccountSelection
   | WorkflowSelection
   | StepSelection
   | WorkloadSelection
@@ -28,13 +29,23 @@ export interface EdgeSelection {
 }
 
 /**
- * A group, by its id: a visual group, from the record's layout (ADR-0026).
- * Group ids are unique across every kind of group, so one kind of
- * selection will cover the groups that change a run too.
+ * A group, by its id: a visual group, from the record's layout, or an
+ * account, from the architecture's account groups (ADR-0026). Group ids are
+ * unique across both, so one kind of selection covers both; `findGroup`
+ * says which it is.
  */
 export interface GroupSelection {
   readonly kind: "group";
   readonly groupId: string;
+}
+
+/**
+ * The default account (the implicit account): every component in no
+ * account. It has no id, since it isn't stored, and is always there to
+ * select, even when no component is in it.
+ */
+export interface DefaultAccountSelection {
+  readonly kind: "default-account";
 }
 
 /** A workflow, by its id. */

@@ -1,5 +1,5 @@
 import { nameOf } from "../details/name-of";
-import type { Layout, ProjectRecord } from "../ports/project-record";
+import type { ProjectRecord } from "../ports/project-record";
 import type {
   AddToGroupInput,
   MakeGroupInput,
@@ -8,7 +8,8 @@ import type {
   RemoveGroupInput,
   RenameGroupInput,
 } from "./group-edits";
-import { groupById, groupOf } from "./group-edits";
+import { findGroup } from "./find-group";
+import { groupOf } from "./group-edits";
 
 // What each group command is called as an undo step (UX design §4,
 // "Groups"). Each takes the record before the command and the command's
@@ -27,7 +28,7 @@ export function renameGroupName(
   record: ProjectRecord,
   { groupId, name }: RenameGroupInput,
 ): string {
-  return `Rename ${groupName(record.layout, groupId)} to ${name}`;
+  return `Rename ${groupName(record, groupId)} to ${name}`;
 }
 
 /**
@@ -39,7 +40,7 @@ export function addToGroupName(
   { groupId, componentId }: AddToGroupInput,
 ): string {
   const component = nameOf(record.project, componentId);
-  const to = groupName(record.layout, groupId);
+  const to = groupName(record, groupId);
   const from = groupOf(record.layout, componentId);
   if (from === undefined) return `Add ${component} to ${to}`;
   return `Move ${component} from ${from.name} to ${to}`;
@@ -60,7 +61,7 @@ export function removeGroupName(
   record: ProjectRecord,
   { groupId }: RemoveGroupInput,
 ): string {
-  return `Remove ${groupName(record.layout, groupId)}`;
+  return `Remove ${groupName(record, groupId)}`;
 }
 
 /** "Move auth". */
@@ -68,10 +69,10 @@ export function moveGroupName(
   record: ProjectRecord,
   { groupId }: MoveGroupInput,
 ): string {
-  return `Move ${groupName(record.layout, groupId)}`;
+  return `Move ${groupName(record, groupId)}`;
 }
 
 /** The group's name, or its id if there's no such group, as `nameOf` does. */
-function groupName(layout: Layout, groupId: string): string {
-  return groupById(layout, groupId)?.name ?? groupId;
+function groupName(record: ProjectRecord, groupId: string): string {
+  return findGroup(record, groupId)?.group.name ?? groupId;
 }

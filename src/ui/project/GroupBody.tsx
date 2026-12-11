@@ -4,6 +4,7 @@ import type {
   GroupMember,
 } from "../../application/details/details";
 import type { Layout } from "../../application/ports/project-record";
+import type { Project } from "../../domain/model/project";
 import { Button } from "../shared/Button";
 import { GroupNameField } from "./fields/GroupNameField";
 import styles from "./GroupSections.module.css";
@@ -15,6 +16,8 @@ import type { ProjectSelection } from "./useSelection";
 
 export interface GroupBodyProps {
   readonly details: GroupDetails;
+  /** The project whose accounts' names its name must differ from. */
+  readonly project: Project;
   /** The layout whose other groups' names its name must differ from. */
   readonly layout: Layout;
   readonly onEdit: (edit: Edit) => void;
@@ -32,12 +35,12 @@ export interface GroupBodyProps {
  * box, with its own Remove from group; then Add a component.
  */
 export function GroupBody(props: GroupBodyProps) {
-  const { details, layout, onEdit, announce, takeFocus } = props;
+  const { details, project, layout, onEdit, announce, takeFocus } = props;
   const focus = useFocusAfterEdit();
   return (
     <div>
       <GroupNameField
-        layout={layout}
+        homes={{ project, layout }}
         details={details}
         onEdit={onEdit}
         announce={announce}

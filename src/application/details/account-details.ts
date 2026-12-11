@@ -1,22 +1,52 @@
-import type { AccountGroup, Project } from "../../domain/model/project";
+import type {
+  AccountGroup,
+  Architecture,
+  Component,
+  Project,
+} from "../../domain/model/project";
+import { accountGroupOf } from "../edits/account-group-edits";
 import type {
   AccountDetails,
   DefaultAccountDetails,
+  GroupCandidate,
   GroupMember,
 } from "./details";
 import { nameOf } from "./name-of";
 
-/** An account's details (UX design §4, "Accounts"): its name, and its components by name, in its order. */
+/**
+ * An account's details (UX design §4, "Accounts"): its name, its components
+ * by name, in its order, and every other component, which "Add a
+ * component…" offers, each saying the account it's in, since adding it
+ * moves it from there.
+ */
 export function accountDetails(
   project: Project,
   group: AccountGroup,
 ): AccountDetails {
+  const { architecture } = project;
+  const candidates = architecture.components
+    .filter((c) => !group.componentIds.includes(c.id))
+    .map((c) => candidate(architecture, c));
   return {
     kind: "account",
     groupId: group.id,
     name: group.name,
     members: group.componentIds.map((id) => memberOf(project, id)),
+    candidates,
   };
+}
+
+/**
+ * A component the account can add: "fn-orders, in staging", or
+ * "orders-db" for one in the default account.
+ */
+function candidate(
+  architecture: Architecture,
+  component: Component,
+): GroupCandidate {
+  const current = accountGroupOf(architecture, component.id);
+  const where = current === undefined ? "" : `, in ${current.name}`;
+  return { componentId: component.id, label: `${component.name}${where}` };
 }
 
 /**

@@ -79,3 +79,11 @@ Functions and objects written inside a component are recreated on every render, 
 **Fix:** use a function defined outside the component, or wrap it in `useCallback`, so it stays the same function and runs only when the element mounts and unmounts.
 **In Wind Tunnel:** the settings menu and a box's Account menu pass `focusChecked` (`src/ui/shared/menu-keys.ts`), a module-level function, so the checked item takes the focus once, as the menu opens.
 **Source:** [`ref` callback function](https://react.dev/reference/react-dom/components/common#ref-callback)
+
+### Rendering away the focused element drops the focus to `<body>`
+
+When a render takes out the element that has the focus, React removes its DOM node and does nothing about the focus. The browser moves it to `<body>`, so a keyboard user is sent back to the top of the page, and a screen reader says nothing useful. Solid behaves the same: neither framework owns the focus. What changes in React is how easily it happens. A component whose output depends on state (`items.length === 0 ? <p>None left</p> : <Picker />`) swaps the focused picker for a line of text as a side effect of the render.
+
+**Fix:** before an edit that can take away the focused control, decide where the focus goes next, and move it there with a ref once the new output is on the page.
+**In Wind Tunnel:** `useFocusAfterEdit` moves the focus after Remove from group or Remove from account to the next box's button, or to the Add a component picker after the last. Adding the last candidate from that picker still replaces it with "Every component is in this account.", and the focus drops to `<body>`.
+**Source:** [Manipulating the DOM with refs](https://react.dev/learn/manipulating-the-dom-with-refs): focusing a node has "no built-in way" in React, and needs a ref.

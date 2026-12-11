@@ -32,6 +32,28 @@ describe("accountDetails", () => {
     expect(details.members.map((m) => m.componentId)).toEqual(["fn", "api"]);
     expect(details.members.every((m) => m.name !== "")).toBe(true);
   });
+
+  // Fails if Add a component offers one already in the account, isn't in
+  // project order, or doesn't say which other account a candidate is in.
+  it("offers every other component, in project order, saying its account", () => {
+    const staging = {
+      ...prod,
+      id: "stg",
+      name: "staging",
+      componentIds: ["fn"],
+    };
+    const apiOnly = { ...prod, componentIds: ["api"] };
+
+    const { candidates } = accountDetails(
+      architecture([apiOnly, staging]),
+      apiOnly,
+    );
+
+    expect(candidates).toEqual([
+      { componentId: "fn", label: "Function, in staging" },
+      { componentId: "table", label: "Table" },
+    ]);
+  });
 });
 
 describe("defaultAccountDetails", () => {

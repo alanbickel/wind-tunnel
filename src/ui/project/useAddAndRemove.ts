@@ -1,4 +1,8 @@
 import { useCallback, useRef, type RefObject } from "react";
+import { removedAccountText } from "../../application/details/account-group-text";
+import { removeAccountGroup } from "../../application/edits/account-group-edits";
+import { removeAccountGroupName } from "../../application/edits/account-group-step-names";
+import { findGroup, type FoundGroup } from "../../application/edits/find-group";
 import {
   goneGroupsText,
   removedGroupText,
@@ -267,6 +271,32 @@ interface Removal {
   readonly message: string;
 }
 
+/** A group's remove, from the record before it: its command, undo step's name, and announcement. */
+interface GroupRemoval {
+  readonly command: (record: ProjectRecord, input: GroupInput) => ProjectRecord;
+  readonly name: (record: ProjectRecord, input: GroupInput) => string;
+  readonly message: (record: ProjectRecord, input: GroupInput) => string;
+}
+
+/** The group a remove takes. */
+interface GroupInput {
+  readonly groupId: string;
+}
+
+/** Each kind of group's remove: a visual group's, or an account's. */
+const GROUP_REMOVALS: Record<FoundGroup["kind"], GroupRemoval> = {
+  visual: {
+    command: removeGroup,
+    name: removeGroupName,
+    message: removedGroupText,
+  },
+  account: {
+    command: removeAccountGroup,
+    name: removeAccountGroupName,
+    message: removedAccountText,
+  },
+};
+
 /**
  * Each kind's remove, or undefined if the record has no such item, or the
  * kind can't be removed.
@@ -312,19 +342,22 @@ const REMOVALS: KindHandlers<
         message: `Removed ${edge}.`,
       };
     },
-  // Its components stay, so it asks nothing first (UX design §4).
+  // Its components stay, a visual group's in no group and an account's in
+  // the default account, so it asks nothing first (UX design §4).
   group:
     ({ groupId }) =>
     (record) => {
+      const found = findGroup(record, groupId);
+      if (found === undefined) return undefined;
+      const { command, name, message } = GROUP_REMOVALS[found.kind];
       const input = { groupId };
-      if (removeGroup(record, input) === record) return undefined;
       return {
         edit: {
-          command: (current) => removeGroup(current, input),
-          describe: () => removeGroupName(record, input),
+          command: (current) => command(current, input),
+          describe: () => name(record, input),
         },
         place: "component",
-        message: removedGroupText(record, input),
+        message: message(record, input),
       };
     },
   // The default account isn't stored, so there's nothing to remove.

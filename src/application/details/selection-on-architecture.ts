@@ -8,6 +8,7 @@ import {
   handleKind,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { defaultAccountIds } from "./account-details";
 import type { Selection, StepSelection } from "./selection";
 
 /** Some of an architecture's components, edges, and groups, by id, each once. */
@@ -81,6 +82,12 @@ const ON_ARCHITECTURE: KindHandlers<
   group:
     ({ groupId }) =>
     () => ({ ringed: { ...NO_PARTS, groupIds: [groupId] }, path: NO_PARTS }),
+  // The default account has no boundary, so it marks its members' boxes
+  // (UX design §5).
+  "default-account": () => (project) => ({
+    ringed: { ...NO_PARTS, componentIds: defaultAccountIds(project) },
+    path: NO_PARTS,
+  }),
   // A workload is traffic, not part of the architecture.
   workload: () => () => NOTHING_SHOWN,
   // A draft isn't on the diagram until it's saved.

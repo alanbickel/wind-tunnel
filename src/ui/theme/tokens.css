@@ -43,6 +43,10 @@
   --color-border: light-dark(#7d8590, #767e8b);
   --color-divider: light-dark(#dde1e6, #2e333c);
   --color-focus-ring: light-dark(#0b62d6, #8ab4ff);
+  /* The faint fill inside an account's boundary: the accent at 5% in the
+     light theme and 7% in the dark, mixed with the surface so it stays
+     opaque, and a box inside stays readable. */
+  --color-account-tint: light-dark(#f3f7fd, #202732);
   --color-diagram-edge: light-dark(#7d8590, #7d8590);
   /* The canvas's dots: seen against the canvas, but quieter than a box. */
   --color-diagram-grid: light-dark(#b3bac4, #3d434f);
@@ -106,6 +110,8 @@
   /* Line widths: borders and rules; thick for the focus ring and accents. */
   --line-width: 1px;
   --line-width-thick: 2px;
+  /* An account's boundary: a solid line, finer than a visual group's. */
+  --line-width-account: 1.5px;
   /* How much of a box or an arrow off a workflow's path shows: dimmed, still
      readable (UX design §7). The path's own shape and width say which is which. */
   --faded-opacity: 0.55;

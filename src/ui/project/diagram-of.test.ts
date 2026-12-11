@@ -195,4 +195,55 @@ describe("diagramOf", () => {
 
     expect(statuses).toEqual([undefined, undefined, undefined]);
   });
+
+  describe("accounts", () => {
+    const prod = {
+      id: "acct",
+      name: "prod",
+      componentIds: ["api", "fn"],
+      quotas: {},
+    };
+    const withAccount: ProjectRecord = {
+      ...sampleRecord,
+      project: {
+        ...sampleRecord.project,
+        architecture: {
+          ...sampleRecord.project.architecture,
+          accountGroups: [prod],
+        },
+      },
+    };
+
+    // Fails if an account isn't drawn as a group of the account kind, after the visual groups, with its members.
+    it("makes an account group per account group, after the visual groups", () => {
+      const { groups } = diagramOf(withAccount, options);
+
+      expect(groups.map((g) => [g.id, g.label, g.kind, g.nodeIds])).toEqual([
+        ["backend", "Backend", "visual", ["fn", "table"]],
+        ["acct", "prod", "account", ["api", "fn"]],
+      ]);
+    });
+
+    // Fails if a box doesn't say its account, or one in none doesn't say the default account once there is an account.
+    it("names the account of each box, and the default account for a box in none", () => {
+      const nodes = diagramOf(withAccount, options).nodes;
+
+      expect(nodes.map((n) => [n.accountLabel, n.inDefaultAccount])).toEqual([
+        ["prod", undefined],
+        ["prod", undefined],
+        [undefined, true],
+      ]);
+    });
+
+    // Fails if a project with no accounts says "default account" on its boxes.
+    it("says nothing of the default account while there are no accounts", () => {
+      const nodes = diagramOf(sampleRecord, options).nodes;
+
+      expect(nodes.map((n) => n.inDefaultAccount)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+  });
 });

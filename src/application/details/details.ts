@@ -11,6 +11,8 @@ export type Details =
   | ComponentDetails
   | EdgeDetails
   | GroupDetails
+  | AccountDetails
+  | DefaultAccountDetails
   | WorkflowDetails
   | StepDetails
   | WorkloadDetails;
@@ -110,6 +112,28 @@ export interface GroupDetails {
    * group, in project order, each saying which other group it's in.
    */
   readonly candidates: readonly GroupCandidate[];
+}
+
+/**
+ * An account (UX design §4, "Accounts"): its name and its components. Its
+ * edits and quotas come in later parts, so there's no more to it yet.
+ */
+export interface AccountDetails {
+  readonly kind: "account";
+  readonly groupId: string;
+  readonly name: string;
+  /** Its components, in the account's order. */
+  readonly members: readonly GroupMember[];
+}
+
+/**
+ * The default account: the components in no account. Empty when every
+ * component is in an account.
+ */
+export interface DefaultAccountDetails {
+  readonly kind: "default-account";
+  /** In project order. */
+  readonly members: readonly GroupMember[];
 }
 
 /** A component in a group. */

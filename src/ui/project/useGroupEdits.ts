@@ -5,9 +5,9 @@ import {
   removedFromGroupText,
 } from "../../application/details/group-text";
 import type { Selection } from "../../application/details/selection";
+import { findGroup } from "../../application/edits/find-group";
 import {
   addToGroup,
-  groupById,
   makeGroup,
   removeFromGroup,
   type AddToGroupInput,
@@ -178,5 +178,5 @@ function tookAway(
   record: ProjectRecord,
 ): boolean {
   if (selection?.kind !== "group") return false;
-  return groupById(record.layout, selection.groupId) === undefined;
+  return findGroup(record, selection.groupId) === undefined;
 }

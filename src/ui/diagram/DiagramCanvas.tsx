@@ -219,6 +219,8 @@ interface FlowNodesInput {
   readonly sizes: MeasuredSizes;
   /** What a screen reader is told to do with a group; undefined if groups can't be selected. */
   readonly groupDescription: string | undefined;
+  /** The same for a group that can't be moved, which leaves out the move sentence. */
+  readonly fixedGroupDescription: string | undefined;
   /** Whether a group's boundary can be dragged, which moves the group. */
   readonly groupsMovable: boolean;
 }
@@ -229,6 +231,7 @@ interface FlowNodesInput {
  */
 function flowNodesOf(input: FlowNodesInput): Node[] {
   const { content, marks, positions, sizes, groupDescription } = input;
+  const { fixedGroupDescription } = input;
   const boxes = content.nodes.map((node) => placed(node, positions));
   const groupNodes = flowGroupsOf({
     groups: content.groups,
@@ -236,6 +239,7 @@ function flowNodesOf(input: FlowNodesInput): Node[] {
     sizes,
     marks,
     description: groupDescription,
+    fixedDescription: fixedGroupDescription,
     movable: input.groupsMovable,
   });
   const boxNodes = boxes.map((box) => sized(toFlowNode(box, marks), sizes));
@@ -274,8 +278,7 @@ function useFlowItems({
     marks,
     positions,
     sizes,
-    groupDescription: groupDescriptionOf({ onSelect, onGroupMove }),
-    groupsMovable: onGroupMove !== undefined,
+    ...groupPropsOf({ onSelect, onGroupMove }),
   });
   const edges = useMemo(
     () => edgesOf({ content, marks, offers }),
@@ -291,7 +294,7 @@ function useFlowItems({
 /** The nodes as `flowNodesOf` draws them, drawn again only when what they're drawn from changes. */
 function useFlowNodes(input: FlowNodesInput): Node[] {
   const { content, marks, positions, sizes } = input;
-  const { groupDescription, groupsMovable } = input;
+  const { groupDescription, fixedGroupDescription, groupsMovable } = input;
   return useMemo(
     () =>
       flowNodesOf({
@@ -300,9 +303,18 @@ function useFlowNodes(input: FlowNodesInput): Node[] {
         positions,
         sizes,
         groupDescription,
+        fixedGroupDescription,
         groupsMovable,
       }),
-    [content, marks, positions, sizes, groupDescription, groupsMovable],
+    [
+      content,
+      marks,
+      positions,
+      sizes,
+      groupDescription,
+      fixedGroupDescription,
+      groupsMovable,
+    ],
   );
 }
 
@@ -351,6 +363,20 @@ function descriptionsOf(abilities: Abilities): Partial<AriaLabelConfig> {
 
 /** What the canvas reports to, which decides what a group can do. */
 type GroupAbilities = Pick<DiagramCanvasProps, "onSelect" | "onGroupMove">;
+
+/** What the groups' nodes are drawn from that depends on what the canvas reports to. */
+function groupPropsOf(
+  abilities: GroupAbilities,
+): Pick<
+  FlowNodesInput,
+  "groupDescription" | "fixedGroupDescription" | "groupsMovable"
+> {
+  return {
+    groupDescription: groupDescriptionOf(abilities),
+    fixedGroupDescription: groupDescriptionOf({ onSelect: abilities.onSelect }),
+    groupsMovable: abilities.onGroupMove !== undefined,
+  };
+}
 
 /**
  * What a group's tab stop is described as: it can be selected, and moved

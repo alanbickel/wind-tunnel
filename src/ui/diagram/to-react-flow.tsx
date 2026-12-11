@@ -114,13 +114,22 @@ type GroupAccess = Pick<
  * with its box count, and is described by its own text, not a box's.
  */
 function accessOf({ group, memberCount, description }: GroupFit): GroupAccess {
-  const data = { groupId: group.id, label: group.label, description };
+  const data = {
+    groupId: group.id,
+    label: group.label,
+    kind: group.kind,
+    description,
+  };
   if (description === undefined) {
     return { focusable: false, domAttributes: { "aria-hidden": true }, data };
   }
   return {
     focusable: true,
-    ariaLabel: groupNameOf(group.label, memberCount),
+    ariaLabel: groupNameOf({
+      label: group.label,
+      kind: group.kind,
+      memberCount,
+    }),
     domAttributes: {
       ...groupIdAttributeOf(group.id),
       "aria-describedby": groupDescriptionIdOf(group.id),

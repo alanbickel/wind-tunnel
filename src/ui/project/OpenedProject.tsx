@@ -2,8 +2,8 @@ import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { nameOf } from "../../application/details/name-of";
 import { workloadAfterRemoval } from "../../application/details/workload-after-removal";
 import type { Selection } from "../../application/details/selection";
+import { findGroup } from "../../application/edits/find-group";
 import {
-  groupById,
   moveGroup,
   type MoveGroupInput,
 } from "../../application/edits/group-edits";
@@ -382,8 +382,8 @@ function useGroupMove({ edit, announce }: MoveInput): GroupMove {
       const change = { moved: false, name: move.groupId };
       edit({
         command: (record) => {
-          const group = groupById(record.layout, move.groupId);
-          change.name = group?.name ?? move.groupId;
+          const found = findGroup(record, move.groupId);
+          change.name = found?.group.name ?? move.groupId;
           const next = moveGroup(record, move);
           change.moved = next !== record;
           return next;

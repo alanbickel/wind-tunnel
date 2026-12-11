@@ -4,7 +4,7 @@ import {
   lookup,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
-import { groupById } from "../edits/group-edits";
+import { findGroup } from "../edits/find-group";
 import type { ProjectRecord } from "../ports/project-record";
 import type { Selection } from "./selection";
 
@@ -75,6 +75,7 @@ const OUTLASTS_BRINGING_BACK: Record<Selection["kind"], boolean> = {
   component: false,
   edge: false,
   group: false,
+  "default-account": false,
   workflow: true,
   step: true,
   workload: true,
@@ -101,7 +102,7 @@ function outlastsBringingBack(
     return lookup(OUTLASTS_BRINGING_BACK, selection.kind);
   }
   const boxes = (record: ProjectRecord): string | undefined =>
-    groupById(record.layout, selection.groupId)?.componentIds.join();
+    findGroup(record, selection.groupId)?.group.componentIds.join();
   return boxes(from) !== boxes(to);
 }
 
@@ -159,8 +160,10 @@ const PRESENCE: KindHandlers<Selection, (record: ProjectRecord) => boolean> = {
       project.architecture.edges.some((e) => e.id === edgeId),
   group:
     ({ groupId }) =>
-    ({ layout }) =>
-      groupById(layout, groupId) !== undefined,
+    (record) =>
+      findGroup(record, groupId) !== undefined,
+  // It's always there to select, even with no component left in it.
+  "default-account": () => () => true,
   workflow:
     ({ workflowId }) =>
     ({ project }) =>

@@ -32,7 +32,7 @@ function select(name: string): void {
 /** The Components tab's list, which the focus goes to after a remove. */
 function componentsList(): HTMLElement {
   return screen.getByRole("group", {
-    name: "Components, connections, and groups",
+    name: "Components, connections, groups, and accounts",
   });
 }
 

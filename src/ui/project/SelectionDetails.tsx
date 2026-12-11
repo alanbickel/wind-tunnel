@@ -9,6 +9,8 @@ import type {
   ComponentDetails,
   Details,
   EdgeDetails,
+  AccountDetails,
+  DefaultAccountDetails,
   GroupDetails,
   RemovalText,
   StepDetails,
@@ -30,6 +32,7 @@ import { DetailsHeading } from "./DetailsHeading";
 import { InThisRun, type ThisRun } from "./InThisRun";
 import { ComponentSettings } from "./fields/ComponentSettings";
 import { EdgeSettings } from "./fields/EdgeSettings";
+import { AccountBody, DefaultAccountBody } from "./AccountBody";
 import { GroupBody } from "./GroupBody";
 import { WorkflowNameField } from "./fields/WorkflowNameField";
 import { WorkloadNameField } from "./fields/WorkloadNameField";
@@ -331,6 +334,9 @@ const REMOVALS: KindHandlers<ThingDetails, Removal | undefined> = {
     text: undefined,
     target: { kind: "group", groupId },
   }),
+  // Removing an account, and moving its components out, comes later.
+  account: () => undefined,
+  "default-account": () => undefined,
   workflow: ({ workflowId, removal }: WorkflowDetails) => ({
     text: removal,
     target: { kind: "workflow", workflowId },
@@ -370,6 +376,13 @@ const HEADINGS: KindHandlers<ThingDetails, ReactNode> = {
       <span className={styles.kind}> · Group</span>
     </>
   ),
+  account: ({ name }: AccountDetails) => (
+    <>
+      {name}
+      <span className={styles.kind}> · Account</span>
+    </>
+  ),
+  "default-account": () => "Default account",
   workflow: ({ name }: WorkflowDetails) => (
     <>
       {name}
@@ -442,6 +455,12 @@ const BODIES: KindHandlers<ThingDetails, Body> = {
   group: (details: GroupDetails) => (context) => (
     <GroupBody key={details.groupId} details={details} {...context} />
   ),
+  account: (details: AccountDetails) => (context) => (
+    <AccountBody key={details.groupId} details={details} {...context} />
+  ),
+  "default-account": (details: DefaultAccountDetails) => (context) => (
+    <DefaultAccountBody details={details} {...context} />
+  ),
   workflow: (details: WorkflowDetails) => (context) => (
     <WorkflowNameField
       key={details.workflowId}
@@ -477,6 +496,8 @@ const CALLERS: KindHandlers<ThingDetails, string | undefined> = {
       "nothing yet. A connection carries nothing until a workflow step calls along it.",
     )}`,
   group: () => undefined,
+  account: () => undefined,
+  "default-account": () => undefined,
   workflow: ({ usedBy }: WorkflowDetails) => usedByLine(usedBy),
   workload: () => undefined,
 };

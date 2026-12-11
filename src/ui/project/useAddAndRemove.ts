@@ -327,6 +327,8 @@ const REMOVALS: KindHandlers<
         message: removedGroupText(record, input),
       };
     },
+  // The default account isn't stored, so there's nothing to remove.
+  "default-account": () => () => undefined,
   workflow:
     ({ workflowId }) =>
     ({ project }) => {

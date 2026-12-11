@@ -11,9 +11,10 @@ export interface TabOrderInput {
 }
 
 /**
- * The nodes in the order React Flow tabs through them: each group, then the
- * boxes in it in the group's order, then the boxes in no group in their usual
- * order. A box in two groups is tabbed under the first. This is the order of
+ * The nodes in the order React Flow tabs through them: every account, in
+ * order, then each visual group followed by the boxes in it in the group's
+ * order, then the boxes in no group in their usual order. A box in two
+ * visual groups is tabbed under the first; an account takes no boxes with it. This is the order of
  * the array, which sets the DOM order; the drawing order is the `zIndex`.
  */
 export function inTabOrder({
@@ -21,19 +22,42 @@ export function inTabOrder({
   groupNodes,
   boxNodes,
 }: TabOrderInput): Node[] {
-  const boxById = new Map(boxNodes.map((box) => [box.id, box]));
-  const groupById = new Map(groupNodes.map((node) => [node.id, node]));
+  const boundaries = new Map(groupNodes.map((node) => [node.id, node]));
+  const boundaryOf = (group: DiagramGroup): Node[] => {
+    const boundary = boundaries.get(groupNodeIdOf(group.id));
+    return boundary === undefined ? [] : [boundary];
+  };
+  const accounts = groups.filter((g) => g.kind === "account");
+  const visual = groups.filter((g) => g.kind === "visual");
   const taken = new Set<string>();
-  const grouped = groups.flatMap((group) => {
-    const boundary = groupById.get(groupNodeIdOf(group.id));
+  const grouped = visual.flatMap((group) => {
+    const [boundary] = boundaryOf(group);
     if (boundary === undefined) return [];
-    const members = group.nodeIds.flatMap((id) => {
-      const box = boxById.get(id);
-      if (box === undefined || taken.has(id)) return [];
-      taken.add(id);
-      return [box];
-    });
-    return [boundary, ...members];
+    return [boundary, ...membersOf(group, { boxNodes, taken })];
   });
-  return [...grouped, ...boxNodes.filter((box) => !taken.has(box.id))];
+  return [
+    ...accounts.flatMap(boundaryOf),
+    ...grouped,
+    ...boxNodes.filter((box) => !taken.has(box.id)),
+  ];
+}
+
+/** The boxes and the ids already tabbed under an earlier group. */
+interface MembersContext {
+  readonly boxNodes: readonly Node[];
+  readonly taken: Set<string>;
+}
+
+/** The group's boxes not yet tabbed under another, in the group's order; they're now taken. */
+function membersOf(
+  group: DiagramGroup,
+  { boxNodes, taken }: MembersContext,
+): Node[] {
+  const boxById = new Map(boxNodes.map((box) => [box.id, box]));
+  return group.nodeIds.flatMap((id) => {
+    const box = boxById.get(id);
+    if (box === undefined || taken.has(id)) return [];
+    taken.add(id);
+    return [box];
+  });
 }

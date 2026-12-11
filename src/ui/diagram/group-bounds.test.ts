@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACCOUNT_MARGIN_PX,
   GROUP_MARGIN_PX,
   GROUP_NAME_BAND_PX,
   UNMEASURED_BOX_HEIGHT_PX,
   UNMEASURED_BOX_WIDTH_PX,
+  accountBoundsOf,
   groupBoundsOf,
 } from "./group-bounds";
 
@@ -82,5 +84,47 @@ describe("groupBoundsOf", () => {
       sizes: new Map(),
     });
     expect(bounds?.x).toBe(500 - GROUP_MARGIN_PX);
+  });
+});
+
+describe("accountBoundsOf", () => {
+  const sizes = new Map([
+    ["a", { width: 200, height: 60 }],
+    ["b", { width: 220, height: 90 }],
+  ]);
+  const account = { nodeIds: ["a", "b"], positions, sizes };
+  const ownMargin = GROUP_MARGIN_PX + ACCOUNT_MARGIN_PX;
+
+  // Fails if the account takes its own margin only, not a visual group's margin plus its own, or leaves out its band.
+  it("fits its boxes with a visual group's margin, its own, and a band", () => {
+    expect(accountBoundsOf({ ...account, visualGroups: [] })).toEqual({
+      x: 100 - ownMargin,
+      y: 200 - ownMargin - GROUP_NAME_BAND_PX,
+      width: 620 - 100 + 2 * ownMargin,
+      height: 390 - 200 + 2 * ownMargin + GROUP_NAME_BAND_PX,
+    });
+  });
+
+  // Fails if a visual group whose members are all in the account isn't nested inside it.
+  it("nests round a visual group whose members are all in it", () => {
+    const bounds = accountBoundsOf({ ...account, visualGroups: [["a"]] });
+    const group = groupBoundsOf({ nodeIds: ["a"], positions, sizes });
+    expect(bounds?.y).toBe(
+      (group?.y ?? 0) - ACCOUNT_MARGIN_PX - GROUP_NAME_BAND_PX,
+    );
+  });
+
+  // Fails if a visual group that's only partly in the account stretches its boundary.
+  it("ignores a visual group that's only partly in it", () => {
+    const alone = accountBoundsOf({ ...account, visualGroups: [] });
+    const crossed = accountBoundsOf({ ...account, visualGroups: [["a", "c"]] });
+    expect(crossed).toEqual(alone);
+  });
+
+  // Fails if an account with nothing on the canvas gets a boundary.
+  it("has no boundary when none of its boxes is on the canvas", () => {
+    expect(
+      accountBoundsOf({ nodeIds: ["z"], positions, sizes, visualGroups: [] }),
+    ).toBeUndefined();
   });
 });

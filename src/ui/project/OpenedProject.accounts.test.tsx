@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Project } from "../../domain/model/project";
+import { sampleRecord } from "../../application/testing/sample-record";
+import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
+import { revealButton } from "./testing/canvas-panels";
+import {
+  detailsHeading,
+  renderOpenedProject,
+} from "./testing/render-opened-project";
+
+// The sample has Backend (Function, Table) as a visual group; API is in
+// none. These add an account, prod, of API and Function, so Table is in the
+// default account.
+
+function projectWithAccounts(componentIds: readonly string[][]): Project {
+  const { project } = sampleRecord;
+  const accountGroups = componentIds.map((ids, index) => ({
+    id: `acct-${String(index + 1)}`,
+    name: index === 0 ? "prod" : `acct-${String(index + 1)}`,
+    componentIds: ids,
+    quotas: {},
+  }));
+  return {
+    ...project,
+    architecture: { ...project.architecture, accountGroups },
+  };
+}
+
+const PROD = projectWithAccounts([["api", "fn"]]);
+const EVERYTHING = projectWithAccounts([["api", "fn", "table"]]);
+
+function press(button: HTMLElement): void {
+  button.focus();
+  fireEvent.click(button);
+}
+
+/** Selects what a row of the dock's lists names. */
+function select(name: string | RegExp): void {
+  press(revealButton(name));
+}
+
+function details(): HTMLElement {
+  return screen.getByRole("region", { name: "Details" });
+}
+
+/** The boundary on the canvas of the group with this id. */
+async function boundary(id: string): Promise<HTMLElement> {
+  return waitFor(() => {
+    const found = document.querySelector<HTMLElement>(
+      `[data-group-id="${id}"]`,
+    );
+    if (found === null) throw new Error(`No boundary for ${id}`);
+    return found;
+  });
+}
+
+/** The boxes on the canvas that are marked as the selection. */
+function markedBoxes(): (string | null)[] {
+  return [
+    ...document.querySelectorAll(
+      ".react-flow__node-default.selected[aria-label]",
+    ),
+  ].map((node) => node.getAttribute("aria-label"));
+}
+
+/** The default account's row in the Components tab. */
+function defaultRow(): HTMLElement {
+  return revealButton(/^Default account: /);
+}
+
+describe("OpenedProject's accounts", () => {
+  beforeEach(stubDiagramBrowserApis);
+  afterEach(cleanup);
+
+  // Fails if selecting an account's row doesn't show its inspector, mark the
+  // boundary, or mark its row.
+  it("selects an account from its row, marking its boundary and row", async () => {
+    renderOpenedProject({ project: PROD });
+
+    select(/^prod: /);
+
+    expect(detailsHeading().textContent).toBe("prod · Account");
+    expect(
+      within(details())
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(expect.arrayContaining(["API", "Function"]));
+    expect((await boundary("acct-1")).classList).toContain("selected");
+    expect(
+      screen
+        .getAllByRole("button", { current: true })
+        .map((b) => b.textContent),
+    ).toEqual(["prod: API, Function"]);
+  });
+
+  // Fails if Enter on an account's tab stop, or a click on its band, doesn't
+  // select the account.
+  it("selects an account from its tab stop and its band", async () => {
+    renderOpenedProject({ project: PROD });
+
+    fireEvent.keyDown(await boundary("acct-1"), {
+      key: "Enter",
+    });
+    expect(detailsHeading().textContent).toBe("prod · Account");
+    cleanup();
+
+    renderOpenedProject({ project: PROD });
+    fireEvent.click(await boundary("acct-1"));
+    expect(detailsHeading().textContent).toBe("prod · Account");
+  });
+
+  // Fails if a component in the account's inspector doesn't select its box.
+  it("selects a component from the account's inspector", () => {
+    renderOpenedProject({ project: PROD });
+    select(/^prod: /);
+
+    press(within(details()).getByRole("button", { name: "API" }));
+
+    expect(detailsHeading().textContent).toContain("API");
+    expect(detailsHeading().textContent).toContain("API Gateway");
+  });
+
+  // Fails if the default account isn't selectable, doesn't mark its boxes
+  // instead of a boundary, or its inspector lacks its line and components.
+  it("selects the default account, marking its boxes", async () => {
+    renderOpenedProject({ project: PROD });
+
+    select(/^Default account: /);
+
+    expect(detailsHeading().textContent).toBe("Default account");
+    expect(
+      within(details()).getByText("Components in no account share this one."),
+    ).toBeTruthy();
+    expect(
+      within(details()).getByRole("button", { name: "Table" }),
+    ).toBeTruthy();
+    expect(markedBoxes()).toEqual([
+      "Table, DynamoDB, in Backend, in the default account",
+    ]);
+    expect((await boundary("acct-1")).classList).not.toContain("selected");
+  });
+
+  // Fails if the default account can't be selected, or says nothing, when
+  // every component is in an account.
+  it("keeps the default account selectable with no components in it", () => {
+    renderOpenedProject({ project: EVERYTHING });
+
+    select(/^Default account: /);
+
+    expect(detailsHeading().textContent).toBe("Default account");
+    expect(
+      within(details()).getByText("Every component is in an account."),
+    ).toBeTruthy();
+    expect(markedBoxes()).toEqual([]);
+  });
+
+  // Fails if × doesn't clear a selected default account, or Escape in it.
+  it("clears the default account with × and with Escape", () => {
+    renderOpenedProject({ project: PROD });
+    select(/^Default account: /);
+    press(screen.getByRole("button", { name: "Close the details" }));
+    expect(markedBoxes()).toEqual([]);
+    expect(defaultRow().getAttribute("aria-current")).toBeNull();
+
+    select(/^Default account: /);
+    expect(defaultRow().getAttribute("aria-current")).toBe("true");
+    fireEvent.keyDown(detailsHeading(), { key: "Escape" });
+    expect(defaultRow().getAttribute("aria-current")).toBeNull();
+  });
+
+  // Fails if the overview leaves out the accounts, or the visual groups.
+  it("counts groups and accounts in the overview", () => {
+    renderOpenedProject({ project: PROD });
+
+    expect(screen.getByText(/3 components, 1 group, 1 account,/)).toBeTruthy();
+  });
+
+  // Fails if the overview says "in" with nothing after it for a project without either.
+  it("leaves the counts out when there are no groups or accounts", () => {
+    renderOpenedProject({
+      layout: { ...sampleRecord.layout, groups: [] },
+    });
+
+    expect(screen.getByText(/^3 components, 1 workflow/)).toBeTruthy();
+  });
+});

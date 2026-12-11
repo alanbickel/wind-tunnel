@@ -13,7 +13,11 @@ import type {
 import { edgeDetails } from "../details/edge-details";
 import type { FieldCatalog } from "../details/field-descriptor";
 import { groupDetails } from "../details/group-details";
-import { groupById } from "../edits/group-edits";
+import {
+  accountDetails,
+  defaultAccountDetails,
+} from "../details/account-details";
+import { findGroup } from "../edits/find-group";
 import type { Layout } from "../ports/project-record";
 import { requestSettingDetails } from "../details/request-setting-details";
 import { findStep } from "../edits/step-search";
@@ -76,6 +80,7 @@ export class DescribeSelection {
         this.describeComponent({ project, layout, id: componentId }),
       edge: ({ edgeId }) => this.describeEdge({ project, id: edgeId }),
       group: ({ groupId }) => describeGroup({ project, layout, id: groupId }),
+      "default-account": () => defaultAccountDetails(project),
       workflow: ({ workflowId }) =>
         describeWorkflow({ project, registry, id: workflowId }),
       step: ({ workflowId, stepId }) =>
@@ -158,11 +163,13 @@ interface LaidOutItemInput extends ItemInput {
   readonly layout: Layout;
 }
 
-/** The group's details; undefined if the layout has no such group. */
+/** The group's details, an account's or a visual group's; undefined if neither home has it. */
 function describeGroup(input: LaidOutItemInput): Details | undefined {
   const { project, layout, id } = input;
-  const group = groupById(layout, id);
-  return group && groupDetails({ project, layout, group });
+  const found = findGroup({ project, layout }, id);
+  if (found === undefined) return undefined;
+  if (found.kind === "account") return accountDetails(project, found.group);
+  return groupDetails({ project, layout, group: found.group });
 }
 
 /** A selected workflow, by its id. */

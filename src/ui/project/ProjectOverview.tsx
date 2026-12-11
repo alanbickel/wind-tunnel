@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import type { Layout } from "../../application/ports/project-record";
 import type { WorkloadRunChecks } from "../../application/run-checks/workload-run-checks";
 import type { Project } from "../../domain/model/project";
 import type { ProjectRun } from "../run/useProjectRun";
@@ -9,6 +10,8 @@ import { VerdictButton } from "./VerdictButton";
 /** What the overview shows, and what its verdict does. */
 export interface ProjectOverviewProps {
   readonly project: Project;
+  /** The layout, whose visual groups the counts include. */
+  readonly layout: Layout;
   readonly projectRun: ProjectRun;
   /** Selects the run, as the verdict beside Run does. */
   readonly onSelectRun: () => void;
@@ -26,7 +29,7 @@ export interface ProjectOverviewProps {
  * explanation: that shows only with the run, or a finding, selected.
  */
 export function ProjectOverview(props: ProjectOverviewProps) {
-  const { project, projectRun, onSelectRun, takeFocus } = props;
+  const { project, layout, projectRun, onSelectRun, takeFocus } = props;
   const headingRef = useRef<HTMLHeadingElement>(null);
   // A layout effect, so the focus moves in the commit that shows it.
   useLayoutEffect(() => {
@@ -40,7 +43,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
       {project.description && (
         <p className={styles.description}>{project.description}</p>
       )}
-      <p className={styles.muted}>{holdings(project)}</p>
+      <p className={styles.muted}>{holdings(project, layout)}</p>
       <NothingSelected />
       <Problems checks={projectRun.checks} project={project} />
       <LatestRun projectRun={projectRun} onSelectRun={onSelectRun} />
@@ -48,14 +51,29 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   );
 }
 
-/** "3 components, 2 workflows, no workloads." */
-function holdings({ architecture, workflows, workloads }: Project): string {
+/**
+ * "3 components, 2 workflows, no workloads.", or "4 components, 2 groups, 1
+ * account, 2 workflows, 3 workloads." Groups and accounts are counted beside
+ * the components, not "in" them, since a group needn't hold every one, and
+ * are left out when there are none.
+ */
+function holdings(
+  { architecture, workflows, workloads }: Project,
+  layout: Layout,
+): string {
   const parts = [
     counted(architecture.components.length, "component"),
+    ...optionallyCounted(layout.groups.length, "group"),
+    ...optionallyCounted(architecture.accountGroups.length, "account"),
     counted(workflows.length, "workflow"),
     counted(workloads.length, "workload"),
   ];
   return `${parts.join(", ")}.`;
+}
+
+/** "2 groups", or nothing for none. */
+function optionallyCounted(n: number, noun: string): string[] {
+  return n === 0 ? [] : [counted(n, noun)];
 }
 
 /** "no workflows", "1 workflow", "2 workflows". */

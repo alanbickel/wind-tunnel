@@ -21,6 +21,8 @@ export interface FlowGroupsInput {
   readonly marks: DiagramMarks;
   /** What a screen reader is told to do with a group; undefined if groups can't be selected. */
   readonly description: string | undefined;
+  /** The same for a group that can't be moved, an account for now: no move sentence. */
+  readonly fixedDescription: string | undefined;
   /** Whether a boundary can be dragged, which moves its group. */
   readonly movable: boolean;
 }
@@ -58,21 +60,22 @@ function layersOf(fits: readonly FittedGroup[]): Map<string, number> {
  * the canvas has no boundary.
  */
 export function flowGroupsOf(input: FlowGroupsInput): Node[] {
-  const { marks, description, movable } = input;
+  const { marks, description, fixedDescription } = input;
   const fits = fittedGroupsOf(input);
   const layers = layersOf(fits);
-  return fits.map((fit) =>
-    toFlowGroup(
+  return fits.map((fit) => {
+    // An account's boxes move on their own for now.
+    const movable = input.movable && fit.group.kind === "visual";
+    return toFlowGroup(
       {
         ...fit,
         zIndex: layers.get(fit.group.id) ?? -1,
-        description,
-        // An account's boxes move on their own for now.
-        movable: movable && fit.group.kind === "visual",
+        description: movable ? description : fixedDescription,
+        movable,
       },
       marks,
-    ),
-  );
+    );
+  });
 }
 
 /** Each group that has a box on the canvas, with the rectangle that fits it. */

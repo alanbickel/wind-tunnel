@@ -5,6 +5,7 @@ import { DiagramCanvas } from "./DiagramCanvas";
 import type {
   DiagramContent,
   DiagramGroup,
+  DiagramGroupMove,
   DiagramItem,
   DiagramMarks,
 } from "./diagram-model";
@@ -52,6 +53,7 @@ async function renderCanvas(
   options: {
     marks?: DiagramMarks;
     onSelect?: (item: DiagramItem | undefined) => void;
+    onGroupMove?: (move: DiagramGroupMove) => void;
   } = {},
 ) {
   render(
@@ -60,6 +62,7 @@ async function renderCanvas(
         content={content(groups)}
         marks={options.marks}
         onSelect={options.onSelect ?? (() => undefined)}
+        onGroupMove={options.onGroupMove}
       />
     </div>,
   );
@@ -123,6 +126,37 @@ describe("DiagramCanvas's account boundaries", () => {
     const layer = (text: string) => Number(boundaryNamed(text).style.zIndex);
     expect(layer("prod")).toBeLessThan(layer("auth"));
     expect(layer("auth")).toBeLessThan(0);
+  });
+
+  // Fails if an account is layered by area alone: here the visual group is the
+  // larger boundary, and it must still be above the account.
+  it("draws an account under a visual group that is larger than it", async () => {
+    const small: DiagramGroup = { ...prod, nodeIds: ["a"] };
+    const wide: DiagramGroup = {
+      id: "wide",
+      label: "wide",
+      kind: "visual",
+      nodeIds: ["a", "b", "c"],
+    };
+    await renderCanvas([small, wide]);
+
+    const layer = (text: string) => Number(boundaryNamed(text).style.zIndex);
+    expect(layer("prod")).toBeLessThan(layer("wide"));
+  });
+
+  // Fails if an account's tab stop says it can be moved, or its boundary can
+  // be dragged, while a visual group's can.
+  it("describes an account without the move sentence and doesn't let it be dragged", async () => {
+    await renderCanvas([prod, auth], { onGroupMove: () => undefined });
+
+    const descriptionOf = (text: string) => {
+      const id = boundaryNamed(text).getAttribute("aria-describedby") ?? "";
+      return document.getElementById(id)?.textContent;
+    };
+    expect(descriptionOf("prod")).not.toContain("move it");
+    expect(boundaryNamed("prod").classList.contains("draggable")).toBe(false);
+    expect(descriptionOf("auth")).toContain("move it");
+    expect(boundaryNamed("auth").classList.contains("draggable")).toBe(true);
   });
 
   // Fails if a box in a visual group and an account is drawn twice, or loses

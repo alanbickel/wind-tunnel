@@ -237,16 +237,87 @@
       }
       .grp {
         position: absolute;
-        border: 1.5px dashed var(--border-strong);
+        border: 1.5px dashed var(--border-stronger);
         border-radius: 10px;
       }
-      .grp.selected {
+      /* A selected group: its whole boundary in the accent, and the bar
+         down its left side that marks every selection. */
+      .grp.selected,
+      .acct.selected {
+        border-color: var(--fill-accent);
         border-left: 4px solid var(--fill-accent);
+      }
+      .grp:hover:not(.selected),
+      .acct:hover:not(.selected) {
+        border-color: var(--text-secondary);
       }
       .grp-name {
         padding: 3px 8px;
         color: var(--text-secondary);
         font-weight: 600;
+      }
+      .acct {
+        position: absolute;
+        border: 1.5px solid var(--border-stronger);
+        border-radius: 12px;
+        background: light-dark(rgb(24 95 165 / 5%), rgb(133 183 235 / 7%));
+      }
+      .acct-name {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        font-weight: 600;
+      }
+      .acct-name .badge {
+        margin-top: 0;
+        font-weight: 400;
+      }
+      .warn {
+        color: var(--text-warning);
+        font-weight: 400;
+      }
+      .field.warn {
+        border-color: var(--text-warning);
+        color: inherit;
+      }
+      .menu {
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        background: var(--surface-2);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
+        padding: 4px 0;
+      }
+      .menu div {
+        padding: 2px 10px;
+      }
+      .menu .on {
+        background: var(--fill-ghost-hover);
+      }
+      .gauge {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--border);
+        overflow: hidden;
+      }
+      .gauge span {
+        display: block;
+        height: 100%;
+        background: var(--text-danger);
+      }
+      .gauge span.ok {
+        background: var(--text-success);
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .screen.long {
+        height: 820px;
+      }
+      .screen.long .canvas {
+        min-height: 420px;
       }
       .screen.tall {
         height: 880px;
@@ -317,10 +388,11 @@
       <p class="mock-caption">
         Sketch, 2026-11-15, for #246: the project screen in each state of the
         map in docs/design/user-experience.md §5; the Library's categories added
-        2026-11-26, for #326; groups added 2026-11-30, for #344. Not the app,
-        and not kept in step with it; that page is the authority. Add
-        #&lt;state&gt; to the URL to open on a state, and ?shot to hide this
-        caption and the switcher, as the design page's PNGs do.
+        2026-11-26, for #326; groups added 2026-11-30, for #344; accounts added
+        2026-12-10, for #367. Not the app, and not kept in step with it; that
+        page is the authority. Add #&lt;state&gt; to the URL to open on a state,
+        and ?shot to hide this caption and the switcher, as the design page's
+        PNGs do.
       </p>
       <h1 class="sr-only">The project screen, state by state</h1>
       <div class="switcher" id="switcher" aria-label="State"></div>
@@ -417,6 +489,89 @@
           run: "none",
           tab: "components",
           groups: true,
+        },
+        accounts: {
+          label: "Accounts",
+          about:
+            "An account, prod, holding API Gateway, fn-authorizer, and fn-orders: a solid, lightly tinted boundary with a cloud and \"prod · Account\" in its band. It's drawn under the visual groups, and wide enough to enclose auth, whose boxes are all in it; it crosses orders service, whose orders-db isn't. orders-db is in the default account, which has no boundary. The Components tab lists Accounts beside Groups, the default account last. Nothing is selected.",
+          selection: "none",
+          run: "none",
+          tab: "components",
+          groups: true,
+          accounts: true,
+        },
+        "box-in-account": {
+          label: "Box in an account",
+          about:
+            "fn-authorizer selected: in a visual group (auth) and an account (prod) at once. Its inspector's Groups section has a row for each kind; the Account menu is open: the project's accounts, the default account, and New account. Above it, its reserved concurrency and what that leaves the rest of prod, and Account limits: the quotas it takes from, read-only, each linking to prod, where they're set.",
+          selection: "account-member",
+          run: "none",
+          tab: "components",
+          groups: true,
+          accounts: true,
+          menu: true,
+        },
+        account: {
+          label: "Account",
+          about:
+            "prod selected, by its band or margin: a bar down its boundary's left side. Its inspector has its name, Quotas for each type it has members of (a changed value offers Reset; an unchanged one says AWS default), with Lambda's reservations and what they leave, then its components, Add a component, and Remove. The Components tab marks its row under Accounts.",
+          selection: "account",
+          run: "none",
+          tab: "components",
+          groups: true,
+          accounts: true,
+        },
+        "default-account": {
+          label: "Default account",
+          about:
+            "A project with no accounts, and the default account selected from the Components tab's Accounts list. It has no boundary, so its boxes are marked instead. Its inspector shows its quotas at AWS's defaults, read-only, and Make it an account, which moves all of its components into a new account you can change.",
+          selection: "default-account",
+          run: "none",
+          tab: "components",
+        },
+        "box-in-default-account": {
+          label: "Box in the default account",
+          about:
+            "fn-orders selected in a project with no accounts. Its Account menu says the default account, and Account limits shows the concurrency it shares there, at AWS's default, with Change…: one step that makes every component of the default account into a new account, selects it, and focuses that quota.",
+          selection: "default-member",
+          run: "none",
+          tab: "components",
+        },
+        "over-reserved": {
+          label: "Over-reserved",
+          about:
+            "fn-authorizer reserves 950 of prod's 1,000, but AWS keeps 100 unreserved. It saves, and it's a problem on the account: marked on prod's band, on the reservation's field, and as the reason beside Run, which can't run until the reservation or the quota changes.",
+          selection: "account-member",
+          run: "none",
+          tab: "components",
+          groups: true,
+          accounts: true,
+          overReserved: true,
+        },
+        "account-after-run": {
+          label: "Account after a run",
+          about:
+            "prod selected after a run. Its band has a refused badge, since one of its limits turned work away. Its inspector ends with In this run: a gauge for each shared limit, its peak against the account's limit, and what each member took at the peak.",
+          selection: "account",
+          run: "current",
+          tab: "run",
+          long: true,
+          groups: true,
+          accounts: true,
+          statuses: { fn: "refused", "auth-fn": "refused", db: "ok" },
+          verdict: "Failing · 6.4%",
+        },
+        "account-finding": {
+          label: "Finding at an account limit",
+          about:
+            "A finding at prod's Lambda concurrency selected: it marks the account, which owns the limit, and the members it names, which took from it. The account's name is set apart in the text and selects it. The Run tab's limits name the account and the type.",
+          selection: "account-finding",
+          run: "current",
+          tab: "run",
+          groups: true,
+          accounts: true,
+          statuses: { fn: "refused", "auth-fn": "refused", db: "ok" },
+          verdict: "Failing · 6.4%",
         },
         running: {
           label: "Running",
@@ -537,25 +692,82 @@
 
       // A boundary fitted to its boxes: a margin round them, and a band
       // above them for the name.
+      function boundsOf(boxes, margin, band) {
+        return {
+          left: Math.min(...boxes.map((n) => n.x)) - margin,
+          top: Math.min(...boxes.map((n) => n.y)) - margin - band,
+          right: Math.max(...boxes.map((n) => n.x + 112)) + margin,
+          bottom: Math.max(...boxes.map((n) => n.y + NODE_HEIGHT)) + margin,
+        };
+      }
+
+      function boxStyle(b) {
+        return `left:${b.left}px;top:${b.top}px;width:${b.right - b.left}px;height:${b.bottom - b.top}px`;
+      }
+
+      function membersOf(group, s) {
+        return nodesOf(s).filter((n) => group.members.includes(n.id));
+      }
+
       function groupHtml(group, s) {
-        const boxes = nodesOf(s).filter((n) => group.members.includes(n.id));
-        const margin = 16;
-        const band = 26;
-        const left = Math.min(...boxes.map((n) => n.x)) - margin;
-        const top = Math.min(...boxes.map((n) => n.y)) - margin - band;
-        const right = Math.max(...boxes.map((n) => n.x + 112)) + margin;
-        const bottom =
-          Math.max(...boxes.map((n) => n.y + NODE_HEIGHT)) + margin;
+        const b = boundsOf(membersOf(group, s), 16, 26);
         const selected = s.selection === "group" && group.id === "auth";
-        return `<div class="grp ${selected ? "selected" : ""}" style="left:${left}px;top:${top}px;width:${right - left}px;height:${bottom - top}px"><div class="grp-name">${group.name}</div></div>`;
+        return `<div class="grp ${selected ? "selected" : ""}" style="${boxStyle(b)}"><div class="grp-name">${group.name}</div></div>`;
       }
 
       function groupsHtml(s) {
         return s.groups ? GROUPS.map((g) => groupHtml(g, s)).join("") : "";
       }
 
+      // Only in the account states: prod holds API Gateway, fn-authorizer,
+      // and fn-orders; orders-db is in the default account.
+      const ACCOUNTS = [
+        { id: "prod", name: "prod", members: ["gw", "auth-fn", "fn"] },
+      ];
+
+      // An account's boundary fits its boxes, at a visual group's margin,
+      // and every visual boundary whose boxes are all in it; then a margin
+      // of its own and its band. So it nests round such a group, and
+      // crosses one that's only partly in it.
+      function accountBounds(account, s) {
+        const inside = GROUPS.filter((g) =>
+          g.members.every((id) => account.members.includes(id)),
+        ).map((g) => boundsOf(membersOf(g, s), 16, 26));
+        const all = [boundsOf(membersOf(account, s), 16, 0), ...inside];
+        const pad = 12;
+        return {
+          left: Math.min(...all.map((b) => b.left)) - pad,
+          top: Math.min(...all.map((b) => b.top)) - pad - 26,
+          right: Math.max(...all.map((b) => b.right)) + pad,
+          bottom: Math.max(...all.map((b) => b.bottom)) + pad,
+        };
+      }
+
+      function accountMark(s) {
+        if (s.overReserved) return `<span class="warn">▲ over-reserved</span>`;
+        if (s.run === "none") return "";
+        const fill = s.run === "stale" ? "" : " solid";
+        return `<span class="badge refused${fill}">■ refused</span>`;
+      }
+
+      function accountHtml(account, s) {
+        const selected =
+          s.selection === "account" || s.selection === "account-finding";
+        return `<div class="acct ${selected ? "selected" : ""}" style="${boxStyle(accountBounds(account, s))}"><div class="acct-name"><i class="ti ti-cloud" aria-hidden="true"></i>${account.name} <span class="muted" style="font-weight:400">· Account</span>${accountMark(s)}</div></div>`;
+      }
+
+      function accountsHtml(s) {
+        return s.accounts
+          ? ACCOUNTS.map((a) => accountHtml(a, s)).join("")
+          : "";
+      }
+
       const MARKED = {
         "grouped-component": ["auth-fn"],
+        "account-member": ["auth-fn"],
+        "default-account": ["gw", "fn", "db"],
+        "default-member": ["fn"],
+        "account-finding": ["fn", "auth-fn"],
         component: ["db"],
         step: ["db"],
         finding: ["db"],
@@ -564,8 +776,9 @@
       function badge(node, s) {
         if (s.run !== "none") {
           const fill = s.run === "stale" ? "" : " solid";
-          const mark = node.status === "ok" ? "●" : "■";
-          return `<br><span class="badge ${node.status}${fill}">${mark} ${node.status}</span>`;
+          const status = s.statuses?.[node.id] ?? node.status;
+          const mark = status === "ok" ? "●" : "■";
+          return `<br><span class="badge ${status}${fill}">${mark} ${status}</span>`;
         }
         return "";
       }
@@ -605,7 +818,10 @@
           ? `<div class="hint muted">Drag from a box's handle to another box to connect them</div>`
           : "";
         const rail = `<div class="rail"><i class="ti ti-zoom-in" aria-label="Zoom in"></i><i class="ti ti-zoom-out" aria-label="Zoom out"></i><i class="ti ti-maximize" aria-label="Fit"></i></div>`;
-        return `<div class="canvas"><div class="stage">${groupsHtml(s)}${arrowsHtml(s)}${nodes}</div>${rail}${hint}</div>`;
+        // Accounts are drawn first, under the visual groups. The account
+        // states shift the picture down to make room for prod's band.
+        const shift = s.accounts ? "transform:translate(24px,48px)" : "";
+        return `<div class="canvas"><div class="stage"><div style="position:absolute;inset:0;${shift}">${accountsHtml(s)}${groupsHtml(s)}${arrowsHtml(s)}${nodes}</div></div>${rail}${hint}</div>`;
       }
 
       function runGroupHtml(s) {
@@ -613,12 +829,15 @@
           return `<div class="group"><span class="muted">No workload yet: add one in Workloads</span><span class="pill run-btn" style="opacity:.5">Run</span><span class="pill" style="opacity:.5">Stop</span></div>`;
         }
         const picker = `<span class="pill">Lunch rush <i class="ti ti-chevron-down" aria-hidden="true"></i></span>`;
+        if (s.overReserved) {
+          return `<div class="group">${picker}<span class="warn">▲ Can't run: <span class="link">prod</span>'s functions reserve too much</span><span class="pill run-btn" style="opacity:.5">Run</span><span class="pill" style="opacity:.5">Stop</span></div>`;
+        }
         const running = s.run === "running";
         const buttons = `<span class="pill run-btn" style="${running ? "opacity:.5" : ""}">Run</span><span class="pill" style="${running ? "" : "opacity:.5"}">Stop</span>`;
         const status = {
           none: "",
           running: `<span class="muted">31 of 60 s</span>`,
-          current: `<span class="pill verdict">Failing · 43.7%</span>`,
+          current: `<span class="pill verdict">${s.verdict ?? "Failing · 43.7%"}</span>`,
           stale: `<span class="pill verdict stale">Failing · 43.7% · out of date</span>`,
         }[s.run];
         return `<div class="group">${picker}${buttons}${status}</div>`;
@@ -690,6 +909,30 @@
         return `<h4 class="category">${category}</h4><ul class="cards">${cards}</ul>`;
       }
 
+      // The Accounts list: every account, then the default account, always
+      // last and always there, even in a project with no accounts.
+      function accountsListHtml(s) {
+        const on = "border-left:3px solid var(--fill-accent)";
+        const prodOn = s.selection === "account" ? on : "";
+        const defaultOn = s.selection === "default-account" ? on : "";
+        const prod = s.accounts
+          ? `<tr style="${prodOn}"><td>prod</td><td class="muted">API Gateway, fn-authorizer, fn-orders</td></tr>`
+          : "";
+        const rest = s.accounts
+          ? "orders-db"
+          : "API Gateway, fn-orders, orders-db";
+        return `<div style="margin-top:6px"><b>Accounts</b><table>${prod}<tr style="${defaultOn}"><td style="white-space:nowrap">Default account</td><td class="muted">${rest} · AWS defaults</td></tr></table></div>`;
+      }
+
+      // After a run in the account states: the limits, each named by its
+      // owner, an account's as "<account> · <Type> <limit>".
+      function limitsHtml(s) {
+        if (!s.accounts) return "";
+        const row = (name, peak, limit, share) =>
+          `<tr><td>${name}</td><td>${peak}</td><td>${limit}</td><td>${share}</td></tr>`;
+        return `<div><b>Limits (run peaks)</b><table><tr><th>Limit</th><th>Peak</th><th>Limit</th><th>Peak %</th></tr>${row("prod · Lambda concurrency", "1,000", "1,000", "100%")}${row("prod · API Gateway request rate", "2,000/s", "10,000/s", "20%")}${row("orders-db · connections", "41", "90", "46%")}</table></div>`;
+      }
+
       const DOCK_BODY = {
         library: () =>
           `${LIBRARY.map(libraryGroupHtml).join("")}<p class="muted">Drag a card onto the canvas, or click it to place it in the next free spot.</p>`,
@@ -699,7 +942,9 @@
           const head = s.run === "none" ? "" : "<th>Last run</th>";
           const marked = (n) =>
             (s.selection === "component" && n.id === "db") ||
-            (s.selection === "grouped-component" && n.id === "auth-fn");
+            (s.selection === "grouped-component" && n.id === "auth-fn") ||
+            (s.selection === "account-member" && n.id === "auth-fn") ||
+            (s.selection === "default-member" && n.id === "fn");
           const rows = nodesOf(s)
             .map(
               (n) =>
@@ -716,12 +961,12 @@
           const authEdge = s.groups
             ? "<tr><td>API Gateway → fn-authorizer</td></tr>"
             : "";
-          const columns = s.groups ? "1fr 1fr 1.3fr" : "1fr 1fr";
+          const columns = "1fr 1fr 1.3fr";
           const edgeOn =
             s.selection === "edge"
               ? "border-left:3px solid var(--fill-accent)"
               : "";
-          return `<div class="split" style="grid-template-columns:${columns}"><div><b>Components</b><table><tr><th>Name</th><th>Type</th>${head}</tr>${rows}</table></div><div><b>Connections</b><table><tr><td>API Gateway → fn-orders</td></tr>${authEdge}<tr style="${edgeOn}"><td>fn-orders → orders-db</td></tr></table></div>${groups}</div>`;
+          return `<div class="split" style="grid-template-columns:${columns}"><div><b>Components</b><table><tr><th>Name</th><th>Type</th>${head}</tr>${rows}</table></div><div><b>Connections</b><table><tr><td>API Gateway → fn-orders</td></tr>${authEdge}<tr style="${edgeOn}"><td>fn-orders → orders-db</td></tr></table></div><div>${groups}${accountsListHtml(s)}</div></div>`;
         },
         workflows: (s) => {
           const step = (n, text, on) =>
@@ -739,6 +984,9 @@
             s.run === "stale"
               ? `<p class="muted">This run is of an earlier version of the project.</p>`
               : "";
+          if (s.accounts) {
+            return `${stale}<div style="display:flex;gap:24px"><div><b>Requests</b><table><tr><th>Started</th><th>Succeeded</th><th>Failed</th><th>In progress</th></tr><tr><td>65,974</td><td>61,753</td><td>4,210</td><td>11</td></tr></table><p class="muted">Started = succeeded + failed + in progress.</p></div>${limitsHtml(s)}</div>`;
+          }
           return `${stale}<div style="display:flex;gap:24px"><div><b>Requests</b><table><tr><th>Started</th><th>Succeeded</th><th>Failed</th><th>In progress</th></tr><tr><td>${counts.join("</td><td>")}</td></tr></table><p class="muted">Started = succeeded + failed + in progress.</p></div><div style="flex:1"><b>Timeline</b><svg viewBox="0 0 400 70" style="width:100%;height:70px" role="img" aria-label="Requests over time"><polyline points="0,60 120,56 160,14 ${s.run === "running" ? "200,14" : "240,14 280,56 400,60"}" fill="none" stroke="#3b6d11" stroke-width="2"/><polyline points="0,64 150,64 170,30 ${s.run === "running" ? "200,30" : "240,30 260,64 400,64"}" fill="none" stroke="#a32d2d" stroke-width="2"/></svg><span class="pill">All charts</span></div></div>`;
         },
       };
@@ -780,13 +1028,64 @@
         return `${head("orders-db · RDS", true)}<span class="muted">Name</span><span class="field">orders-db</span><span class="muted">Max connections</span><span class="field">90</span><span class="muted">Query workers</span><span class="field">16</span><span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>${run}`;
       }
 
+      const INFO = `<i class="ti ti-info-circle muted" aria-label="About this setting"></i>`;
+
+      function quota(label, field, note) {
+        return `<div class="row"><span class="muted">${label} ${INFO}</span><span>${field}</span></div><div class="muted" style="text-align:right">${note}</div>`;
+      }
+
+      function accountRun(s) {
+        if (s.run === "none") return "";
+        return `<div class="sect">In this run</div><div style="color:var(--text-danger)">■ Refused 4,210 requests at its Lambda concurrency</div><div class="row"><span>Lambda concurrency</span><span>1,000 of 1,000 · 100%</span></div><div class="gauge"><span style="width:100%"></span></div><div class="muted">All in use from 31 s to 44 s. At the peak: fn-orders 870, fn-authorizer 130.</div><div class="row"><span>API Gateway request rate</span><span>2,000 of 10,000/s · 20%</span></div><div class="gauge"><span class="ok" style="width:20%"></span></div><div class="link">See the run →</div>`;
+      }
+
+      function accountDetails(s) {
+        const reserved =
+          s.run === "none"
+            ? "Reserved: fn-authorizer 100. Leaves 900 for fn-orders."
+            : "None reserved: fn-authorizer and fn-orders share all 1,000.";
+        const member = (name) =>
+          `<div class="row">${name} <span class="link">Remove from account</span></div>`;
+        return `${head("prod · Account", true)}<span class="muted">Name</span><span class="field">prod</span><div class="sect">Quotas</div><b>API Gateway · 1 API</b>${quota("Request rate", `<span class="field">20,000</span> /s`, `<span class="link">Reset to 10,000</span>`)}${quota("Burst", `<span class="field">5,000</span>`, "AWS default")}<b>Lambda · 2 functions</b>${quota("Concurrency", `<span class="field">1,000</span>`, "AWS default")}<div class="muted">${reserved}</div><div class="sect">Components</div>${member("API Gateway")}${member("fn-authorizer")}${member("fn-orders")}<span class="pill" style="align-self:flex-start">Add a component…</span><span class="pill" style="align-self:flex-start">Remove</span>${accountRun(s)}`;
+      }
+
+      function defaultAccountDetails() {
+        const plain = (label, value) =>
+          `<div class="row"><span class="muted">${label} ${INFO}</span><span>${value}</span></div>`;
+        return `${head("Default account", true)}<p class="muted" style="margin:0">Components in no account share this one. Its quotas are AWS's defaults, and can't be changed here.</p><div class="sect">Quotas · AWS defaults</div><b>API Gateway · 1 API</b>${plain("Request rate", "10,000/s")}${plain("Burst", "5,000")}<b>Lambda · 1 function</b>${plain("Concurrency", "1,000")}<span class="pill" style="align-self:flex-start">Make it an account</span><span class="muted">Moves its 3 components into a new account, where you can change its quotas.</span><div class="sect">Components</div><div class="link">API Gateway</div><div class="link">fn-orders</div><div class="link">orders-db</div>`;
+      }
+
+      function accountMenu(s) {
+        if (!s.menu) return "";
+        return `<div class="menu" role="menu"><div class="on">✓ prod</div><div>The default account</div><div style="border-top:1px solid var(--border)">New account</div></div>`;
+      }
+
+      function accountMemberDetails(s) {
+        const reservation = s.overReserved
+          ? `<span class="field warn">950</span><span class="warn">▲ <span class="link">prod</span>'s functions reserve 950, but at most 900 can be: AWS keeps 100 unreserved. Runs stop until it's fixed.</span>`
+          : `<span class="field">100</span><span class="muted">Leaves 900 of prod's 1,000 for its other function.</span>`;
+        const own = s.overReserved ? "950" : "100";
+        return `${head("fn-authorizer · Lambda", true)}<span class="muted">Name</span><span class="field">fn-authorizer</span><span class="muted">Reserved concurrency ${INFO}</span>${reservation}<div class="sect">Account limits</div><div>Concurrency: its own ${own}, reserved out of <span class="link">prod</span>'s 1,000</div><div class="sect">Groups</div><div class="row"><span>Group: <span class="link">auth</span></span><span class="link">Remove from group</span></div><span class="pill" style="align-self:flex-start">Add to a group <i class="ti ti-chevron-down" aria-hidden="true"></i></span><div class="row"><span>Account</span><span class="pill">prod <i class="ti ti-chevron-down" aria-hidden="true"></i></span></div>${accountMenu(s)}<span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>`;
+      }
+
+      function defaultMemberDetails() {
+        return `${head("fn-orders · Lambda", true)}<span class="muted">Name</span><span class="field">fn-orders</span><span class="muted">Reserved concurrency ${INFO}</span><span class="field muted">Unreserved</span><div class="sect">Account limits</div><div class="row"><span>Concurrency 1,000</span><span class="pill">Change…</span></div><div class="muted">Shared in the <span class="link">default account</span>, at AWS's default. Change… makes the default account an account you can change.</div><div class="sect">Groups</div><span class="pill" style="align-self:flex-start">Add to a group <i class="ti ti-chevron-down" aria-hidden="true"></i></span><div class="row"><span>Account</span><span class="pill">The default account <i class="ti ti-chevron-down" aria-hidden="true"></i></span></div><span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>`;
+      }
+
+      function accountExplanation() {
+        const on = "border-left:3px solid var(--fill-accent);padding-left:6px";
+        return `${head("Run: Lunch rush", true)}<div style="padding:6px 8px;background:var(--bg-danger);color:var(--text-danger)"><b>Failing</b><br>4,210 of 65,963 answered requests failed (6.4%).</div><div class="sect">Why</div><div style="${on}">1. fn-orders and fn-authorizer were throttled 4,210 times: <span class="link">prod</span>'s Lambda concurrency had all 1,000 in use from 31 s to 44 s. At the peak, fn-orders had 870 in progress and fn-authorizer 130.</div><div class="sect">Try</div><div>Raise <span class="link">prod</span>'s Lambda concurrency, or reserve some for fn-authorizer so fn-orders can't take it all.</div>`;
+      }
+
       const INSPECTOR = {
         none: (s) => {
           const counts = s.unconnected
             ? "3 components, no workflows, no workloads."
-            : s.groups
-              ? "4 components in 2 groups, 2 workflows, 3 workloads."
-              : "3 components, 2 workflows, 3 workloads.";
+            : s.accounts
+              ? "4 components in 2 groups and 1 account, 2 workflows, 3 workloads."
+              : s.groups
+                ? "4 components in 2 groups, 2 workflows, 3 workloads."
+                : "3 components, 2 workflows, 3 workloads.";
           const latest =
             s.run === "none"
               ? ""
@@ -804,8 +1103,13 @@
           `${head("Lunch rush · Workload", true)}<span class="muted">Name</span><span class="field">Lunch rush</span><p class="muted">No problems: it can run. Its traffic is edited in the Workloads tab.</p><span class="pill" style="align-self:flex-start">Remove</span>`,
         group: () =>
           `${head("auth · Group", true)}<span class="muted">Name</span><span class="field">auth</span><div class="sect">Components</div><div style="display:flex;justify-content:space-between">API Gateway <span class="link">Remove from group</span></div><div style="display:flex;justify-content:space-between">fn-authorizer <span class="link">Remove from group</span></div><span class="pill" style="align-self:flex-start">Add a component…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
+        account: accountDetails,
+        "default-account": defaultAccountDetails,
+        "account-member": accountMemberDetails,
+        "default-member": defaultMemberDetails,
+        "account-finding": accountExplanation,
         "grouped-component": () =>
-          `${head("fn-authorizer · Lambda", true)}<span class="muted">Name</span><span class="field">fn-authorizer</span><span class="muted">Concurrency</span><span class="field">100</span><div class="sect">Group</div><div>In <span class="link">auth</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill">Remove from group</span><span class="pill">Add to a group <i class="ti ti-chevron-down" aria-hidden="true"></i></span></span><span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
+          `${head("fn-authorizer · Lambda", true)}<span class="muted">Name</span><span class="field">fn-authorizer</span><div class="sect">Group</div><div>In <span class="link">auth</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill">Remove from group</span><span class="pill">Add to a group <i class="ti ti-chevron-down" aria-hidden="true"></i></span></span><span class="pill" style="align-self:flex-start">Connect to…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
         run: explanation,
         finding: explanation,
       };
@@ -821,7 +1125,7 @@
       function render(key) {
         const s = STATES[key] ?? STATES["after-run"];
         const screen = document.getElementById("screen");
-        screen.className = `screen ${s.narrow ? "narrow" : ""} ${s.tall ? "tall" : ""}`;
+        screen.className = `screen ${s.narrow ? "narrow" : ""} ${s.tall ? "tall" : ""} ${s.long ? "long" : ""}`;
         const groupInBar = s.narrow ? runGroupHtml(s) : "";
         const bar = `<div class="bar"><i class="ti ti-wind" aria-hidden="true" style="font-size:16px"></i><b>Wind Tunnel</b><span class="muted">Projects ›</span><b>Serverless API with RDS</b><i class="ti ti-arrow-back-up" aria-label="Undo"></i><i class="ti ti-arrow-forward-up" aria-label="Redo"></i><span style="flex:1"></span>${groupInBar}<i class="ti ti-dots" aria-label="Settings"></i></div>`;
         const banner = "<div></div>";

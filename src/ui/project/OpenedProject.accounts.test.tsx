@@ -7,10 +7,20 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ProjectRecord } from "../../application/ports/project-record";
-import type { Project } from "../../domain/model/project";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
+import {
+  accountsOf,
+  details,
+  detailsRegion,
+  nameField,
+  press,
+  PROD,
+  projectWithAccounts,
+  select,
+  TWO,
+  undoText,
+} from "./testing/account-panels";
 import { pressUndo, revealButton } from "./testing/canvas-panels";
 import {
   clickRun,
@@ -21,39 +31,10 @@ import {
 } from "./testing/render-opened-project";
 
 // The sample has Backend (Function, Table) as a visual group; API is in
-// none. These add an account, prod, of API and Function, so Table is in the
-// default account.
+// none. PROD adds an account, prod, of API and Function, so Table is in
+// the default account.
 
-function projectWithAccounts(componentIds: readonly string[][]): Project {
-  const { project } = sampleRecord;
-  const accountGroups = componentIds.map((ids, index) => ({
-    id: `acct-${String(index + 1)}`,
-    name: index === 0 ? "prod" : `acct-${String(index + 1)}`,
-    componentIds: ids,
-    quotas: {},
-  }));
-  return {
-    ...project,
-    architecture: { ...project.architecture, accountGroups },
-  };
-}
-
-const PROD = projectWithAccounts([["api", "fn"]]);
 const EVERYTHING = projectWithAccounts([["api", "fn", "table"]]);
-
-function press(button: HTMLElement): void {
-  button.focus();
-  fireEvent.click(button);
-}
-
-/** Selects what a row of the dock's lists names. */
-function select(name: string | RegExp): void {
-  press(revealButton(name));
-}
-
-function details(): HTMLElement {
-  return screen.getByRole("region", { name: "Details" });
-}
 
 /** The boundary on the canvas of the group with this id. */
 async function boundary(id: string): Promise<HTMLElement> {
@@ -201,16 +182,6 @@ describe("OpenedProject's accounts", () => {
 // box"). TWO adds acct-2, of Table alone, beside prod. A new account's id
 // is "account-1".
 
-const TWO = projectWithAccounts([["api", "fn"], ["table"]]);
-
-/** The account groups the saved record has, as their names and members. */
-function accountsOf(record: ProjectRecord): [string, readonly string[]][] {
-  return record.project.architecture.accountGroups.map((g) => [
-    g.name,
-    g.componentIds,
-  ]);
-}
-
 /** The selected box's Account menu button. */
 function accountButton(): HTMLElement {
   return within(details()).getByRole("button", { name: /^Account: / });
@@ -242,22 +213,6 @@ function menuItem(name: string): HTMLElement {
   return found;
 }
 
-/** Details' polite region, which says what an edit in it did. */
-function detailsRegion(): HTMLElement {
-  const region = detailsHeading()
-    .closest("div[class]")
-    ?.parentElement?.querySelector(':scope > [role="status"]');
-  if (!(region instanceof HTMLElement)) throw new Error("No Details region");
-  return region;
-}
-
-/** The top bar's Undo, named for the step it would undo. */
-function undoText(): string | null {
-  return within(screen.getByRole("banner")).getByRole("button", {
-    name: /^Undo\b/,
-  }).textContent;
-}
-
 /** Presses a key on whatever has the focus. */
 function key(name: string): void {
   if (document.activeElement === null) throw new Error("Nothing focused");
@@ -271,7 +226,8 @@ describe("OpenedProject's Account menu", () => {
   // Fails if the menu doesn't list the accounts in order, then the default
   // account, the box's own checked, then New account; or New account
   // doesn't save one step that takes API out of prod, select the new
-  // account with the focus on its heading, and name its undo step.
+  // account with the focus on its name field and the name selected, and
+  // name its undo step.
   it("makes a new account of a box, with the mouse", async () => {
     const { projects } = renderOpenedProject({ project: TWO });
     select("API (API Gateway)");
@@ -296,7 +252,9 @@ describe("OpenedProject's Account menu", () => {
       ["Account 1", ["api"]],
     ]);
     expect(detailsHeading().textContent).toBe("Account 1 · Account");
-    expect(document.activeElement).toBe(detailsHeading());
+    const name = nameField();
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 9]);
     expect(undoText()).toBe("Undo make Account 1 with API");
   });
 

@@ -337,8 +337,12 @@ const REMOVALS: KindHandlers<ThingDetails, Removal | undefined> = {
     text: undefined,
     target: { kind: "group", groupId },
   }),
-  // Removing an account, and moving its components out, comes later.
-  account: () => undefined,
+  // Its components only go back to the default account, and Undo brings it
+  // back (UX design §4).
+  account: ({ groupId }: AccountDetails) => ({
+    text: undefined,
+    target: { kind: "group", groupId },
+  }),
   "default-account": () => undefined,
   workflow: ({ workflowId, removal }: WorkflowDetails) => ({
     text: removal,

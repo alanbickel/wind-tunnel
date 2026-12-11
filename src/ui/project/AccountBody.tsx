@@ -4,35 +4,159 @@ import type {
   DefaultAccountDetails,
   GroupMember,
 } from "../../application/details/details";
+import type { Layout } from "../../application/ports/project-record";
+import type { Project } from "../../domain/model/project";
 import { Button } from "../shared/Button";
+import { GroupNameField } from "./fields/GroupNameField";
 import styles from "./GroupSections.module.css";
+import { PickAndAdd } from "./PickAndAdd";
+import type { AccountGroupEdits } from "./useAccountGroupEdits";
+import { useFocusAfterEdit, type FocusAfterEdit } from "./useFocusAfterEdit";
+import type { Edit } from "./useProjectEdits";
 import type { ProjectSelection } from "./useSelection";
 
-/** What an account's or the default account's inspector needs. */
-interface AccountBodyProps<D> {
-  readonly details: D;
+export interface AccountBodyProps {
+  readonly details: AccountDetails;
+  /** The project and layout, whose other groups' names its name must differ from. */
+  readonly project: Project;
+  readonly layout: Layout;
+  readonly onEdit: (edit: Edit) => void;
+  readonly accountEdits: AccountGroupEdits;
   /** Selects a component, from its name, without moving the opener. */
   readonly onSelect: ProjectSelection["selectWithin"];
+  /** Says what an edit did, without moving the focus. */
+  readonly announce: (message: string) => void;
+  readonly takeFocus: ProjectSelection["takeFocus"];
 }
 
 /**
- * An account's inspector, under its heading (UX design §4, "Accounts"): its
- * name, as text, and its components, each of which selects its box. Its
- * edits and quotas come in later parts.
+ * An account's inspector, under its heading and Remove (UX design §4,
+ * "Accounts"): its name field; its components, each of which selects its
+ * box, with its own Remove from account; then Add a component. Its quotas
+ * come in a later part.
  */
-export function AccountBody({
-  details,
-  onSelect,
-}: AccountBodyProps<AccountDetails>) {
+export function AccountBody(props: AccountBodyProps) {
+  const { details, project, layout, onEdit, announce, takeFocus } = props;
+  const focus = useFocusAfterEdit();
   return (
     <div>
-      <p className={styles.line}>
-        <span>Name</span>
-        <strong>{details.name}</strong>
-      </p>
-      <Members members={details.members} onSelect={onSelect} />
+      <GroupNameField
+        homes={{ project, layout }}
+        details={details}
+        onEdit={onEdit}
+        announce={announce}
+        takeFocus={takeFocus}
+      />
+      <Members {...props} focus={focus} />
+      <AddComponent {...props} focus={focus} />
     </div>
   );
+}
+
+interface FocusingProps extends AccountBodyProps {
+  /** Where Remove from account sends the focus: the next box's, or the picker. */
+  readonly focus: FocusAfterEdit;
+}
+
+/** The picker's key, among the elements that take the focus after an edit. */
+const PICKER = "picker";
+
+/** The account's components, a line each, in the account's order. */
+function Members(props: FocusingProps) {
+  const headingId = useId();
+  const { members } = props.details;
+  return (
+    <section aria-labelledby={headingId} className={styles.section}>
+      <h5 id={headingId} className={styles.heading}>
+        Components
+      </h5>
+      <ul className={styles.members}>
+        {members.map((member, index) => (
+          <MemberLine
+            key={member.componentId}
+            {...props}
+            member={member}
+            next={members[index + 1]?.componentId ?? PICKER}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface MemberLineProps extends FocusingProps {
+  readonly member: GroupMember;
+  /** The key of what takes the focus after its Remove from account. */
+  readonly next: string;
+}
+
+/**
+ * A component of the account: its name, which selects its box, and Remove
+ * from account, which moves it to the default account, after which the
+ * focus moves to the next box's Remove from account, or to the picker
+ * after the last. Taking out the last box takes the account away, which
+ * `removeFrom` answers as a remove does.
+ */
+function MemberLine(props: MemberLineProps) {
+  const { member, next, details, accountEdits, onSelect, announce, focus } =
+    props;
+  const { componentId, name } = member;
+  return (
+    <li className={styles.member}>
+      <Button
+        variant="link"
+        onClick={() => {
+          onSelect({ kind: "component", componentId });
+        }}
+      >
+        {name}
+      </Button>
+      <Button
+        ref={focus.target(componentId)}
+        label={`Remove ${name} from ${details.name}`}
+        onClick={() => {
+          const said = accountEdits.removeFrom(componentId);
+          if (said === undefined) return;
+          focus.after(next);
+          announce(said);
+        }}
+      >
+        Remove from account
+      </Button>
+    </li>
+  );
+}
+
+/**
+ * "Add a component": every component not in the account, each saying the
+ * account it's in, and Add, which moves it here as one undo step, keeping
+ * the focus on Add. A line says so when every component is in the account
+ * already; after a Remove from account there's always one to add.
+ */
+function AddComponent(props: FocusingProps) {
+  const { details, accountEdits, announce, focus } = props;
+  const { candidates, groupId } = details;
+  if (candidates.length === 0) {
+    return <p className={styles.line}>Every component is in this account.</p>;
+  }
+  return (
+    <PickAndAdd
+      label="Add a component"
+      options={candidates.map((c) => ({ value: c.componentId, text: c.label }))}
+      selectRef={focus.target(PICKER)}
+      onAdd={(componentId) => {
+        const said = accountEdits.add({ groupId, componentId });
+        if (said !== undefined) announce(said);
+      }}
+    />
+  );
+}
+
+/** What the default account's inspector needs. */
+interface DefaultAccountBodyProps {
+  readonly details: DefaultAccountDetails;
+  /** Selects a component, from its name, without moving the opener. */
+  readonly onSelect: ProjectSelection["selectWithin"];
 }
 
 /**
@@ -43,26 +167,26 @@ export function AccountBody({
 export function DefaultAccountBody({
   details,
   onSelect,
-}: AccountBodyProps<DefaultAccountDetails>) {
+}: DefaultAccountBodyProps) {
   return (
     <div>
       <p className={styles.line}>Components in no account share this one.</p>
       {details.members.length === 0 ? (
         <p className={styles.line}>Every component is in an account.</p>
       ) : (
-        <Members members={details.members} onSelect={onSelect} />
+        <DefaultMembers members={details.members} onSelect={onSelect} />
       )}
     </div>
   );
 }
 
-interface MembersProps {
+interface DefaultMembersProps {
   readonly members: readonly GroupMember[];
   readonly onSelect: ProjectSelection["selectWithin"];
 }
 
-/** The components, a line each: its name, which selects its box. */
-function Members({ members, onSelect }: MembersProps) {
+/** The default account's components, a line each: its name, which selects its box. */
+function DefaultMembers({ members, onSelect }: DefaultMembersProps) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className={styles.section}>

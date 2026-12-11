@@ -134,7 +134,7 @@ describe("OpenedProject's group edits, from the keyboard", () => {
     expect(nameField().value).toBe(" backend ");
     expect(nameField().getAttribute("aria-invalid")).toBe("true");
     expect(detailsRegion().textContent).toBe(
-      "Another group already uses this name. Please choose another name.",
+      "Another group or account already uses this name. Please choose another name.",
     );
     typeAndLeave(nameField(), "Edge");
 

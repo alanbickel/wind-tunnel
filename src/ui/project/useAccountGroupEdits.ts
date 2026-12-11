@@ -16,22 +16,22 @@ import {
   removeFromAccountGroupName,
 } from "../../application/edits/account-group-step-names";
 import { useUseCases } from "../app/useUseCases";
-import { editGroups } from "./useGroupEdits";
-import type { ProjectEdits } from "./useProjectEdits";
-import type { ProjectSelection } from "./useSelection";
+import { focusInDock } from "./dock/focus-in-dock";
+import { editGroups, tookAway, type GroupEditsInput } from "./useGroupEdits";
 
 /**
  * Making an account and moving a component between accounts, from the
  * box's inspector (UX design §4, "Accounts"): each one undo step, named
  * for what it did. Unlike a visual group edit, each makes a run out of
- * date, since accounts are in the architecture (ADR-0026). Renaming and
- * removing an account are the account's own inspector's.
+ * date, since accounts are in the architecture (ADR-0026). Renaming an
+ * account is its name field's, and removing one is `AddAndRemove`'s, as
+ * any remove is.
  */
 export interface AccountGroupEdits {
   /**
    * Makes an account of the component, named with the first free
    * "Account N", taking it out of the account it was in, and selects the
-   * new account with the focus on the inspector's heading.
+   * new account with its name field focused, since naming it is next.
    */
   readonly make: (componentId: string) => void;
   /**
@@ -43,16 +43,16 @@ export interface AccountGroupEdits {
   /**
    * Moves the component to the default account. Returns what to announce:
    * "Moved fn-orders to the default account, from prod.", and, if that
-   * left prod empty, that it went. Undefined if nothing changed.
+   * left prod empty, that it went. Undefined if nothing changed, or if it
+   * took the selected account away: then, as a remove does, the selection
+   * clears, the focus moves to the Components tab's list, and the dock
+   * announces it (UX design §5).
    */
   readonly removeFrom: (componentId: string) => string | undefined;
 }
 
-/** What account edits save through, and select with. */
-export interface AccountGroupEditsInput {
-  readonly edits: ProjectEdits;
-  readonly selecting: ProjectSelection;
-}
+/** What account edits save through, select with, and say: a group edit's. */
+export type AccountGroupEditsInput = GroupEditsInput;
 
 /** The account edits of a project screen. */
 export function useAccountGroupEdits(
@@ -80,7 +80,8 @@ function useMake({
         name: (record) => makeAccountGroupName(record, input),
       });
       if (change === undefined) return;
-      selectWithin({ kind: "group", groupId: input.groupId }, "heading");
+      // Its name field, since naming it is next, as a new visual group's.
+      selectWithin({ kind: "group", groupId: input.groupId }, "name");
     },
     [newAccountGroup, edit, selectWithin],
   );
@@ -107,22 +108,29 @@ function useAddToAccount({
 }
 
 /** Remove from account, as `AccountGroupEdits` describes it. */
-function useRemoveFromAccount({
-  edits,
-}: AccountGroupEditsInput): AccountGroupEdits["removeFrom"] {
-  const { edit } = edits;
+function useRemoveFromAccount(
+  input: AccountGroupEditsInput,
+): AccountGroupEdits["removeFrom"] {
+  const { edit } = input.edits;
+  const { selection, clear } = input.selecting;
+  const { componentsListRef, announce } = input.changes;
   return useCallback(
     (componentId: string) => {
-      const input = { componentId };
+      const target = { componentId };
       const change = editGroups(edit, {
-        command: (record) => removeFromAccountGroup(record, input),
-        name: (record) => removeFromAccountGroupName(record, input),
+        command: (record) => removeFromAccountGroup(record, target),
+        name: (record) => removeFromAccountGroupName(record, target),
       });
       if (change === undefined) return undefined;
-      return (
-        removedFromAccountText(change.before, input) + goneAccountsText(change)
-      );
+      const said =
+        removedFromAccountText(change.before, target) +
+        goneAccountsText(change);
+      if (!tookAway(selection, change.after)) return said;
+      clear();
+      focusInDock(componentsListRef.current);
+      announce(said);
+      return undefined;
     },
-    [edit],
+    [edit, selection, clear, componentsListRef, announce],
   );
 }

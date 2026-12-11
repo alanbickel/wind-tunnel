@@ -1,9 +1,21 @@
 import { useLayoutEffect, useRef } from "react";
-import type { GroupDetails } from "../../../application/details/details";
+import type {
+  AccountDetails,
+  GroupDetails,
+} from "../../../application/details/details";
 import { checkGroupName } from "../../../application/details/group-name";
 import type { DraftCheck } from "../../../application/details/number-draft";
-import { renameGroup } from "../../../application/edits/group-edits";
-import type { Layout } from "../../../application/ports/project-record";
+import {
+  renameAccountGroup,
+  type RenameAccountGroupInput,
+} from "../../../application/edits/account-group-edits";
+import { renameAccountGroupName } from "../../../application/edits/account-group-step-names";
+import type { GroupHomes } from "../../../application/edits/find-group";
+import {
+  renameGroup,
+  type RenameGroupInput,
+} from "../../../application/edits/group-edits";
+import { editGroups } from "../useGroupEdits";
 import type { Edit } from "../useProjectEdits";
 import type { ProjectSelection } from "../useSelection";
 import type { FieldProps } from "./field-parts";
@@ -11,9 +23,10 @@ import { TextField } from "./TextField";
 import { useDraft } from "./useDraft";
 
 export interface GroupNameFieldProps {
-  /** The layout whose other groups' names the draft must differ from. */
-  readonly layout: Layout;
-  readonly details: GroupDetails;
+  /** The record's groups of both kinds, whose other names the draft must differ from. */
+  readonly homes: GroupHomes;
+  /** A visual group's details, or an account's. */
+  readonly details: GroupDetails | AccountDetails;
   /** Saves the rename, once the draft passes. */
   readonly onEdit: (edit: Edit) => void;
   readonly announce: FieldProps["announce"];
@@ -22,13 +35,14 @@ export interface GroupNameFieldProps {
 }
 
 /**
- * A group's name. A draft that's empty, or that another group already
- * uses, stays in the field with its message and doesn't save (UX design
- * §4, §6). Takes the focus with its text selected when `takeFocus` says
- * so, so a new group, named "Group N", can be named by typing.
+ * A visual group's or an account's name. A draft that's empty, or that
+ * another group of either kind already uses, stays in the field with its
+ * message and doesn't save (UX design §4, §6). Takes the focus with its
+ * text selected when `takeFocus` says so, so a new group, named "Group N",
+ * or a new account, "Account N", can be named by typing.
  */
 export function GroupNameField(props: GroupNameFieldProps) {
-  const { layout, details, takeFocus } = props;
+  const { homes, details, takeFocus } = props;
   const draft = useDraft(details.name);
   const inputRef = useRef<HTMLInputElement>(null);
   // A layout effect, as Details' heading takes the focus.
@@ -38,7 +52,7 @@ export function GroupNameField(props: GroupNameFieldProps) {
     inputRef.current?.select();
   }, [takeFocus]);
   const check = checkGroupName({
-    layout,
+    homes,
     groupId: details.groupId,
     text: draft.value,
   });
@@ -77,8 +91,29 @@ function commitGroupName(input: CommitGroupNameInput): void {
     return;
   }
   const rename = { groupId: details.groupId, name: check.value };
-  onEdit({
-    command: (record) => renameGroup(record, rename),
-    describe: () => `Rename ${details.name} to ${rename.name}`,
-  });
+  RENAMES[details.kind](onEdit, { ...rename, was: details.name });
 }
+
+/** A rename, and the name it had, which a visual group's undo step names. */
+interface Rename extends RenameGroupInput, RenameAccountGroupInput {
+  readonly was: string;
+}
+
+/** Each kind's rename, saved through `onEdit` as one undo step. */
+const RENAMES: Record<
+  (GroupDetails | AccountDetails)["kind"],
+  (onEdit: (edit: Edit) => void, rename: Rename) => void
+> = {
+  group: (onEdit, rename) => {
+    onEdit({
+      command: (record) => renameGroup(record, rename),
+      describe: () => `Rename ${rename.was} to ${rename.name}`,
+    });
+  },
+  account: (onEdit, rename) => {
+    editGroups(onEdit, {
+      command: (record) => renameAccountGroup(record, rename),
+      name: (record) => renameAccountGroupName(record, rename),
+    });
+  },
+};

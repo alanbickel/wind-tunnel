@@ -43,16 +43,21 @@ describe("group edit announcements", () => {
     const emptied = removeComponent(fnAlone, { componentId: "fn" });
     const notEmptied = removeComponent(sampleRecord, { componentId: "fn" });
 
+    const groups = (record: typeof sampleRecord) => record.layout.groups;
+
     expect(
-      goneGroupsText({ before: fnAlone.layout, after: emptied.layout }),
+      goneGroupsText({ before: groups(fnAlone), after: groups(emptied) }),
     ).toBe(" Backend is gone: it had no other boxes.");
     expect(
-      goneGroupsText({ before: sampleRecord.layout, after: notEmptied.layout }),
+      goneGroupsText({
+        before: groups(sampleRecord),
+        after: groups(notEmptied),
+      }),
     ).toBe("");
     expect(
       goneGroupsText({
-        before: sampleRecord.layout,
-        after: removeGroup(sampleRecord, { groupId: "nope" }).layout,
+        before: groups(sampleRecord),
+        after: groups(removeGroup(sampleRecord, { groupId: "nope" })),
       }),
     ).toBe("");
   });

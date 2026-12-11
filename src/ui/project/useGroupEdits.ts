@@ -130,13 +130,13 @@ function useRemoveFromGroup(input: GroupEditsInput): GroupEdits["removeFrom"] {
 }
 
 /** A group edit's command, and its undo step's name, from the record before it. */
-interface GroupStep {
+export interface GroupStep {
   readonly command: EditCommand;
   readonly name: (before: ProjectRecord) => string;
 }
 
 /** The records either side of an edit that changed something. */
-interface RecordChange {
+export interface RecordChange {
   readonly before: ProjectRecord;
   readonly after: ProjectRecord;
 }
@@ -150,8 +150,9 @@ interface Held {
  * Makes the edit, named from the record it's applied to, as `edit` runs
  * the command at once on the latest record; returns the records either
  * side of it, or undefined if it changed nothing, so nothing saved.
+ * Account edits make theirs through it too.
  */
-function editGroups(
+export function editGroups(
   edit: ProjectEdits["edit"],
   step: GroupStep,
 ): RecordChange | undefined {
@@ -169,7 +170,10 @@ function editGroups(
 
 /** " auth is gone: it had no other boxes.", if the change left auth empty. */
 function goneText({ before, after }: RecordChange): string {
-  return goneGroupsText({ before: before.layout, after: after.layout });
+  return goneGroupsText({
+    before: before.layout.groups,
+    after: after.layout.groups,
+  });
 }
 
 /** Whether the selection is a group the record no longer has. */

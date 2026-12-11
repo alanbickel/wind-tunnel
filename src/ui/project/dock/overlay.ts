@@ -3,6 +3,7 @@ import type { ProjectRecord } from "../../../application/ports/project-record";
 import type { Project } from "../../../domain/model/project";
 import type { ProjectRun } from "../../run/useProjectRun";
 import type { AddAndRemove } from "../useAddAndRemove";
+import type { AccountGroupEdits } from "../useAccountGroupEdits";
 import type { GroupEdits } from "../useGroupEdits";
 import type { ProjectEdits } from "../useProjectEdits";
 import type { FocusAfterRedraw } from "../useFocusAfterRedraw";
@@ -41,6 +42,8 @@ export interface OverlayProps {
   readonly announcement: string;
   /** Makes a group, and moves components in and out of one, from the inspector. */
   readonly groupEdits: GroupEdits;
+  /** Makes an account, and moves a component between accounts, from the inspector. */
+  readonly accountEdits: AccountGroupEdits;
 }
 
 /** One overlay the dock can show, in a tab of its own. */

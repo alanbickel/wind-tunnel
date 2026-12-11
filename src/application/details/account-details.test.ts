@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sampleRecord } from "../testing/sample-record";
 import { accountDetails, defaultAccountDetails } from "./account-details";
+import { componentAccounts } from "./group-details";
 import { selectionOnArchitecture } from "./selection-on-architecture";
 
 const { project } = sampleRecord;
@@ -54,6 +55,48 @@ describe("defaultAccountDetails", () => {
     const all = { ...prod, componentIds: ids };
 
     expect(defaultAccountDetails(architecture([all])).members).toEqual([]);
+  });
+});
+
+describe("componentAccounts", () => {
+  const staging = {
+    id: "stg",
+    name: "staging",
+    componentIds: ["table"],
+    quotas: {},
+  };
+  const { architecture: both } = architecture([staging, prod]);
+
+  // Fails if a box's account is missing or wrong, the menu's accounts leave
+  // out its own or aren't in the architecture's order, or New account is
+  // offered for a box alone in its account, where it would change nothing.
+  it("names its account, lists every account, and offers New account unless it's alone", () => {
+    const names = [
+      { groupId: "stg", name: "staging" },
+      { groupId: "acct", name: "prod" },
+    ];
+
+    expect(componentAccounts(both, "fn")).toEqual({
+      account: { groupId: "acct", name: "prod" },
+      accounts: names,
+      offersNewAccount: true,
+    });
+    expect(componentAccounts(both, "table")).toEqual({
+      account: { groupId: "stg", name: "staging" },
+      accounts: names,
+      offersNewAccount: false,
+    });
+  });
+
+  // Fails if a box in no account isn't in the default account, or can't make one.
+  it("puts a box in no account in the default account, offering New account", () => {
+    const { architecture: one } = architecture([prod]);
+
+    expect(componentAccounts(one, "table")).toEqual({
+      account: undefined,
+      accounts: [{ groupId: "acct", name: "prod" }],
+      offersNewAccount: true,
+    });
   });
 });
 

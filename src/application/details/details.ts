@@ -88,6 +88,15 @@ export interface ComponentDetails {
    * group, where a new group would only rename that one.
    */
   readonly offersNewGroup: boolean;
+  /** The account group it's in; undefined if it's in the default account. */
+  readonly account: GroupName | undefined;
+  /** Every account group, its own included, in the architecture's order. */
+  readonly accounts: readonly GroupName[];
+  /**
+   * Whether the Account menu offers New account: not while it's alone in
+   * its account, where a new account would change nothing.
+   */
+  readonly offersNewAccount: boolean;
 }
 
 /** A group, by its id and its name, as a component's details name it. */

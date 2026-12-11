@@ -91,6 +91,7 @@ Each use case is a class: ports go into the constructor as one object, and the w
 | `NewWorkflow` | registry, ids | What a new workflow starts with: its id and its root step's, the first free name, and every component with the actions its type accepts. Changes nothing: `addWorkflow` adds the workflow once its first step is complete. Synchronous |
 | `NewWorkload` | ids | The input for `addWorkload`: a new id. The command names the workload and gives it the editor's defaults. Synchronous |
 | `NewGroup` | ids | The input for `makeGroup`: a new id. The command names the group with the first free "Group N". Synchronous |
+| `NewAccountGroup` | ids | The input for `makeAccountGroup`: a new id. The command names the account with the first free "Account N". Synchronous |
 
 Most are a single call on a port. The ones with logic:
 

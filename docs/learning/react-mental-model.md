@@ -71,3 +71,11 @@ Functions and objects written inside a component are recreated on every render, 
 **Fix:** wrap the function in `useCallback` (or the object in `useMemo`) with the values it depends on, or define it outside the component.
 **In Wind Tunnel:** `useLoad(load)` runs `load` when it changes, so each screen wraps `load` in `useCallback`; without it, a screen would reload on every render ([UI guide](../architecture/user-interface.md#patterns-youll-see)).
 **Source:** [`useCallback`](https://react.dev/reference/react/useCallback)
+
+### A ref callback runs again whenever it's a new function
+
+`ref` takes a function as well as a ref object. React calls it with the DOM node when the element mounts, which makes it a simple way to focus something as it appears, with no effect. In SolidJS, `ref={fn}` runs once, when the element is created, and nothing re-runs it. In React, if the function is a new one on a render, React calls the old one with `null` (or runs the cleanup it returned) and then calls the new one with the node again. An inline `ref={(el) => el?.focus()}` therefore takes the focus back on every render, even while the user is moving through a menu with the arrow keys.
+
+**Fix:** use a function defined outside the component, or wrap it in `useCallback`, so it stays the same function and runs only when the element mounts and unmounts.
+**In Wind Tunnel:** the settings menu and a box's Account menu pass `focusChecked` (`src/ui/shared/menu-keys.ts`), a module-level function, so the checked item takes the focus once, as the menu opens.
+**Source:** [`ref` callback function](https://react.dev/reference/react-dom/components/common#ref-callback)

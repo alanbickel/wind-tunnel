@@ -30,6 +30,7 @@ function renderDetails(selection: Selection) {
         onClose={vi.fn()}
         onRemove={vi.fn()}
         groupEdits={{ make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() }}
+        accountEdits={{ make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() }}
         onSelect={onSelect}
         stepRows={{ buttons: () => () => undefined, after }}
         takeFocus={() => false}

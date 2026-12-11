@@ -7,13 +7,17 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ProjectRecord } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
-import { revealButton } from "./testing/canvas-panels";
+import { pressUndo, revealButton } from "./testing/canvas-panels";
 import {
+  clickRun,
   detailsHeading,
   renderOpenedProject,
+  savedRecord,
+  statusRegions,
 } from "./testing/render-opened-project";
 
 // The sample has Backend (Function, Table) as a visual group; API is in
@@ -191,4 +195,212 @@ describe("OpenedProject's accounts", () => {
 
     expect(screen.getByText(/^3 components, 1 workflow/)).toBeTruthy();
   });
+});
+
+// Moving a box between accounts, from its Account menu (UX §4, "Moving a
+// box"). TWO adds acct-2, of Table alone, beside prod. A new account's id
+// is "account-1".
+
+const TWO = projectWithAccounts([["api", "fn"], ["table"]]);
+
+/** The account groups the saved record has, as their names and members. */
+function accountsOf(record: ProjectRecord): [string, readonly string[]][] {
+  return record.project.architecture.accountGroups.map((g) => [
+    g.name,
+    g.componentIds,
+  ]);
+}
+
+/** The selected box's Account menu button. */
+function accountButton(): HTMLElement {
+  return within(details()).getByRole("button", { name: /^Account: / });
+}
+
+/** The open Account menu's items, radio or not. */
+function items(): HTMLElement[] {
+  const menu = within(details()).getByRole("menu", { name: "Account" });
+  return [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+}
+
+/** An item's text, without its check mark. */
+function itemText(item: HTMLElement): string {
+  return item.textContent.replace("✓", "");
+}
+
+/** The open Account menu's items, by their text, the checked one marked. */
+function menuItems(): string[] {
+  return items().map((item) => {
+    const checked = item.getAttribute("aria-checked") === "true";
+    return `${checked ? "✓ " : ""}${itemText(item)}`;
+  });
+}
+
+/** The open Account menu's item, by its text. */
+function menuItem(name: string): HTMLElement {
+  const found = items().find((item) => itemText(item) === name);
+  if (found === undefined) throw new Error(`No menu item ${name}`);
+  return found;
+}
+
+/** Details' polite region, which says what an edit in it did. */
+function detailsRegion(): HTMLElement {
+  const region = detailsHeading()
+    .closest("div[class]")
+    ?.parentElement?.querySelector(':scope > [role="status"]');
+  if (!(region instanceof HTMLElement)) throw new Error("No Details region");
+  return region;
+}
+
+/** The top bar's Undo, named for the step it would undo. */
+function undoText(): string | null {
+  return within(screen.getByRole("banner")).getByRole("button", {
+    name: /^Undo\b/,
+  }).textContent;
+}
+
+/** Presses a key on whatever has the focus. */
+function key(name: string): void {
+  if (document.activeElement === null) throw new Error("Nothing focused");
+  fireEvent.keyDown(document.activeElement, { key: name });
+}
+
+describe("OpenedProject's Account menu", () => {
+  beforeEach(stubDiagramBrowserApis);
+  afterEach(cleanup);
+
+  // Fails if the menu doesn't list the accounts in order, then the default
+  // account, the box's own checked, then New account; or New account
+  // doesn't save one step that takes API out of prod, select the new
+  // account with the focus on its heading, and name its undo step.
+  it("makes a new account of a box, with the mouse", async () => {
+    const { projects } = renderOpenedProject({ project: TWO });
+    select("API (API Gateway)");
+    expect(accountButton().textContent).toContain("prod");
+
+    fireEvent.click(accountButton());
+    expect(menuItems()).toEqual([
+      "✓ prod",
+      "acct-2",
+      "The default account",
+      "New account",
+    ]);
+    fireEvent.click(menuItem("New account"));
+
+    const saved = await savedRecord(
+      projects,
+      (r) => accountsOf(r).length === 3,
+    );
+    expect(accountsOf(saved)).toEqual([
+      ["prod", ["fn"]],
+      ["acct-2", ["table"]],
+      ["Account 1", ["api"]],
+    ]);
+    expect(detailsHeading().textContent).toBe("Account 1 · Account");
+    expect(document.activeElement).toBe(detailsHeading());
+    expect(undoText()).toBe("Undo make Account 1 with API");
+  });
+
+  // Fails if Down doesn't open the menu on the checked item, the arrows,
+  // Home, and End don't move, picking another account doesn't move the box
+  // in one named step, or the focus doesn't go back to the menu button.
+  it("moves a box to another account, from the keyboard alone", async () => {
+    const { projects } = renderOpenedProject({ project: TWO });
+    select("Function (Lambda)");
+    accountButton().focus();
+
+    key("ArrowDown");
+    expect(document.activeElement).toBe(menuItem("prod"));
+    key("End");
+    expect(document.activeElement).toBe(menuItem("New account"));
+    key("Home");
+    key("ArrowDown");
+    expect(document.activeElement).toBe(menuItem("acct-2"));
+    press(menuItem("acct-2"));
+
+    const saved = await savedRecord(projects, (r) =>
+      accountsOf(r).some(([, ids]) => ids.includes("fn") && ids.length === 2),
+    );
+    expect(accountsOf(saved)).toEqual([
+      ["prod", ["api"]],
+      ["acct-2", ["table", "fn"]],
+    ]);
+    expect(detailsRegion().textContent).toBe(
+      "Moved Function to acct-2, from prod.",
+    );
+    expect(document.activeElement).toBe(accountButton());
+    expect(accountButton().textContent).toContain("acct-2");
+    expect(undoText()).toBe("Undo move Function to acct-2");
+  });
+
+  // Fails if Escape doesn't close the menu with the focus on its button,
+  // or lets the inspector clear the selection; or picking the checked
+  // account saves anything.
+  it("closes on Escape, and on the checked account, changing nothing", () => {
+    renderOpenedProject({ project: TWO });
+    select("Function (Lambda)");
+    press(accountButton());
+
+    key("Escape");
+    expect(within(details()).queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(accountButton());
+    expect(detailsHeading().textContent).toContain("Function");
+
+    press(accountButton());
+    press(menuItem("prod"));
+    expect(within(details()).queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(accountButton());
+    expect(detailsRegion().textContent).toBe("");
+  });
+
+  // Fails if New account is offered for a box alone in its account, or
+  // moving that box out doesn't remove the account and say so, or the move
+  // to the default account isn't named for it.
+  it("moves a box alone in its account to the default account, which takes the account away", async () => {
+    const { projects } = renderOpenedProject({ project: TWO });
+    select("Table (DynamoDB)");
+    press(accountButton());
+    expect(menuItems()).toEqual(["prod", "✓ acct-2", "The default account"]);
+
+    press(menuItem("The default account"));
+
+    const saved = await savedRecord(
+      projects,
+      (r) => accountsOf(r).length === 1,
+    );
+    expect(accountsOf(saved)).toEqual([["prod", ["api", "fn"]]]);
+    expect(detailsRegion().textContent).toBe(
+      "Moved Table to the default account, from acct-2. acct-2 is gone: it had no other boxes.",
+    );
+    expect(accountButton().textContent).toContain("The default account");
+    expect(document.activeElement).toBe(accountButton());
+    expect(undoText()).toBe("Undo move Table to the default account");
+  });
+
+  // Fails if an account edit doesn't change the project, so the run stays
+  // current, or Undo doesn't put back the project that ran, so it stays out
+  // of date.
+  it.each([
+    ["New account", "API"],
+    ["acct-2", "Function"],
+    ["The default account", "Function"],
+  ])(
+    "marks a run out of date after %s, and current again after Undo",
+    async (item, box) => {
+      const { runner } = renderOpenedProject({ project: TWO });
+      clickRun();
+      await runner.finish();
+      select(new RegExp(`^${box} \\(`));
+      press(accountButton());
+
+      press(menuItem(item));
+
+      await waitFor(() => {
+        expect(statusRegions()[1].textContent).toBe("Out of date");
+      });
+      pressUndo();
+      await waitFor(() => {
+        expect(statusRegions()[1].textContent).toBe("");
+      });
+    },
+  );
 });

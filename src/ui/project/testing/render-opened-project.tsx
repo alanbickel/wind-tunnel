@@ -12,6 +12,7 @@ import {
   awsChangeStep,
   awsNewCall,
   awsNewWorkflow,
+  newAccountGroup,
   newGroup,
   newWorkload,
 } from "../../../application/testing/aws-component-types";
@@ -130,6 +131,7 @@ function buildUseCases({
     newWorkflow: awsNewWorkflow(),
     newWorkload: newWorkload(),
     newGroup: newGroup(),
+    newAccountGroup: newAccountGroup(),
     saveProject: input.saveProject ?? awsSaveProject(projects),
     ...input.useCases,
   });

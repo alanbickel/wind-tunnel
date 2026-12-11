@@ -6,7 +6,7 @@ import { valueAt } from "./config-value";
 import { connectTargets } from "./connect-targets";
 import type { ComponentDetails, SettingDetails } from "./details";
 import type { ConfigFieldDescriptor, TypeFields } from "./field-descriptor";
-import { componentGroups } from "./group-details";
+import { componentAccounts, componentGroups } from "./group-details";
 import { removalText } from "./removal-text";
 import { defaultNote, settingValueText } from "./setting-text";
 
@@ -27,8 +27,9 @@ export interface ComponentDetailsInput {
 /**
  * A component's details: its name and type, each setting as its descriptor
  * reads it, with the type's default, the workflows that call it, what
- * removing it would take, the components it can connect to, and the
- * visual group it's in, with the ones it could move to. A
+ * removing it would take, the components it can connect to, the
+ * visual group it's in, with the ones it could move to, and its account,
+ * with every account. A
  * setting with no descriptor is still listed, by its key, so none is hidden.
  */
 export function componentDetails(
@@ -50,6 +51,7 @@ export function componentDetails(
       displayNameOf,
     }),
     ...componentGroups(layout, component.id),
+    ...componentAccounts(project.architecture, component.id),
   };
 }
 

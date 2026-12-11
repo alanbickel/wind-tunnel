@@ -35,13 +35,15 @@ export interface ButtonProps {
   readonly expanded?: boolean;
   /** The ID of what the button shows and hides, while it's shown. */
   readonly controls?: string | undefined;
+  /** For a menu button: `"menu"`, as `aria-haspopup`. */
+  readonly popup?: "menu";
   readonly ref?: Ref<HTMLButtonElement>;
 }
 
 /** A button styled from the tokens, in one of four looks. */
 export function Button(props: ButtonProps) {
   const { children, onClick, variant = "secondary", usable = true } = props;
-  const { label, title, describedBy, expanded, controls, ref } = props;
+  const { label, title, describedBy, expanded, controls, popup, ref } = props;
   return (
     <button
       ref={ref}
@@ -53,6 +55,7 @@ export function Button(props: ButtonProps) {
       aria-describedby={describedBy}
       aria-expanded={expanded}
       aria-controls={controls}
+      aria-haspopup={popup}
       onClick={() => {
         if (usable) onClick();
       }}

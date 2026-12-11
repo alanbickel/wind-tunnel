@@ -38,7 +38,15 @@ import {
   useFocusAfterRedraw,
   type FocusAfterRedraw,
 } from "./useFocusAfterRedraw";
-import { useGroupEdits, type GroupEdits } from "./useGroupEdits";
+import {
+  useAccountGroupEdits,
+  type AccountGroupEdits,
+} from "./useAccountGroupEdits";
+import {
+  useGroupEdits,
+  type GroupEdits,
+  type GroupEditsInput,
+} from "./useGroupEdits";
 import { useProjectEdits, type ProjectEdits } from "./useProjectEdits";
 import { useSelection, type ProjectSelection } from "./useSelection";
 import { useUndoRedo, type UndoRedo } from "./useUndoRedo";
@@ -173,6 +181,7 @@ function overlayPropsOf(screen: ProjectScreen): OverlayProps {
     stepRows: screen.stepRows,
     announcement: changes.announcement,
     groupEdits: screen.groupEdits,
+    accountEdits: screen.accountEdits,
   };
 }
 
@@ -205,6 +214,8 @@ interface ProjectScreen {
   readonly stepRows: FocusAfterRedraw;
   /** Making a group, and moving components in and out of one. */
   readonly groupEdits: GroupEdits;
+  /** Making an account, and moving a component between accounts. */
+  readonly accountEdits: AccountGroupEdits;
   readonly architecture: ReactNode;
 }
 
@@ -234,7 +245,7 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
   const move = useMove(moveInput);
   const groupMove = useGroupMove(moveInput);
   const remove = usePickingRemove({ changes, edits, projectRun });
-  const groupEdits = useGroupEdits({ edits, selecting, changes });
+  const groupings = useGroupings({ edits, selecting, changes });
   const dockChanges = useDockChanges(changes);
   // The screen's, so its layout effect runs after the outline's has drawn.
   const stepRows = useFocusAfterRedraw();
@@ -247,7 +258,17 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
     badges: projectRun.badges,
   });
   const held = { edits, projectRun, selecting, undoRedo, stepRows };
-  return { ...held, remove, changes: dockChanges, groupEdits, architecture };
+  return { ...held, ...groupings, remove, changes: dockChanges, architecture };
+}
+
+/** A screen's group edits and account edits. */
+type Groupings = Pick<ProjectScreen, "groupEdits" | "accountEdits">;
+
+/** The visual group edits and the account edits of a project screen. */
+function useGroupings(input: GroupEditsInput): Groupings {
+  const groupEdits = useGroupEdits(input);
+  const accountEdits = useAccountGroupEdits(input);
+  return { groupEdits, accountEdits };
 }
 
 /**

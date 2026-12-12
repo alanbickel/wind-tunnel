@@ -132,7 +132,9 @@ describe("OpenedProject's account inspector", () => {
   });
 
   // Fails if Add a component offers a box already in the account, doesn't
-  // add one from the default account, or isn't announced and named.
+  // add one from the default account, isn't announced and named, or, with
+  // the last candidate gone and the picker with it, drops the focus to
+  // <body> instead of the added box's Remove from account.
   it("adds a box from the default account", async () => {
     const { projects } = renderOpenedProject({ project: PROD });
     select(/^prod: /);
@@ -155,6 +157,9 @@ describe("OpenedProject's account inspector", () => {
     expect(
       within(details()).getByText("Every component is in this account."),
     ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      detailsButton("Remove Table from prod"),
+    );
     expect(undoText()).toBe("Undo move Table to prod");
   });
 

@@ -130,8 +130,10 @@ function MemberLine(props: MemberLineProps) {
 /**
  * "Add a component": every component not in the account, each saying the
  * account it's in, and Add, which moves it here as one undo step, keeping
- * the focus on Add. A line says so when every component is in the account
- * already; after a Remove from account there's always one to add.
+ * the focus on Add, or, when it was the last one, sending it to that box's
+ * Remove from account as the picker goes. A line says so when every
+ * component is in the account already; after a Remove from account there's
+ * always one to add.
  */
 function AddComponent(props: FocusingProps) {
   const { details, accountEdits, announce, focus } = props;
@@ -146,7 +148,11 @@ function AddComponent(props: FocusingProps) {
       selectRef={focus.target(PICKER)}
       onAdd={(componentId) => {
         const said = accountEdits.add({ groupId, componentId });
-        if (said !== undefined) announce(said);
+        if (said === undefined) return;
+        // The last candidate takes the picker away with it: the focus goes
+        // to the added box's Remove from account, not to <body>.
+        if (candidates.length === 1) focus.after(componentId);
+        announce(said);
       }}
     />
   );

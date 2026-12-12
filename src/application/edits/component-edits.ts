@@ -62,16 +62,34 @@ export interface ResetComponentSettingInput {
 }
 
 /**
- * Sets a component's setting to its type's default. Unchanged if the
- * defaults have no such setting.
+ * Sets a component's setting to its type's default. A setting the defaults
+ * don't have is unset by default (an optional one), so its key is dropped.
  */
 export function resetComponentSetting(
   record: ProjectRecord,
   { componentId, key, defaultConfig }: ResetComponentSettingInput,
 ): ProjectRecord {
   const value = valueAt(defaultConfig, key);
-  if (value === undefined) return record;
-  return setComponentSetting(record, { componentId, key, value });
+  if (value !== undefined) {
+    return setComponentSetting(record, { componentId, key, value });
+  }
+  return changeComponent(record, {
+    componentId,
+    change: (component) =>
+      Object.hasOwn(component.config, key)
+        ? { ...component, config: withoutKey(component.config, key) }
+        : component,
+  });
+}
+
+/** The config without `key`. */
+function withoutKey(
+  config: Component["config"],
+  key: string,
+): Component["config"] {
+  return Object.fromEntries(
+    Object.entries(config).filter(([name]) => name !== key),
+  );
 }
 
 /** A new component: its id, its type, and the type's defaults. */
@@ -163,16 +181,19 @@ interface ChangeComponentInput {
   readonly change: (component: Component) => Component;
 }
 
-/** The record with one component changed, or as it was if there's no such component. */
+/** The record with one component changed, or as it was if there's no such component or the change leaves it as it was. */
 function changeComponent(
   record: ProjectRecord,
   { componentId, change }: ChangeComponentInput,
 ): ProjectRecord {
   const { project } = record;
   const { architecture } = project;
-  if (!architecture.components.some((c) => c.id === componentId)) return record;
+  const target = architecture.components.find((c) => c.id === componentId);
+  if (target === undefined) return record;
+  const changed = change(target);
+  if (changed === target) return record;
   const components = architecture.components.map((component) =>
-    component.id === componentId ? change(component) : component,
+    component === target ? changed : component,
   );
   return {
     ...record,

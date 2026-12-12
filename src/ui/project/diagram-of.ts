@@ -2,6 +2,7 @@ import type {
   Layout,
   ProjectRecord,
 } from "../../application/ports/project-record";
+import type { AccountIssueView } from "../../application/run-checks/account-issue-views";
 import { STATUS_WORDS } from "../../application/run-analysis/component-status";
 import type { Architecture, Component } from "../../domain/model/project";
 import type { RunBadges } from "../run/run-badges";
@@ -23,6 +24,8 @@ export interface DiagramOfOptions {
   readonly displayNameOf: (type: string) => string;
   /** The run on screen's status badges; none to draw none. */
   readonly badges?: RunBadges | undefined;
+  /** The accounts' problems; an account with one says so on its band. */
+  readonly accountIssues?: readonly AccountIssueView[] | undefined;
 }
 
 /**
@@ -54,15 +57,28 @@ export function diagramOf(
       }),
     ),
     edges: edges.map(({ id, from, to }) => ({ id, source: from, target: to })),
-    groups: groupsOf(project.architecture, layout),
+    groups: groupsOf({
+      architecture: project.architecture,
+      layout,
+      accountIssues: options.accountIssues ?? [],
+    }),
   };
 }
 
+/** What the diagram's groups are drawn from. */
+interface GroupsOfInput {
+  readonly architecture: Architecture;
+  readonly layout: Layout;
+  readonly accountIssues: readonly AccountIssueView[];
+}
+
 /** The layout's visual groups, then the architecture's accounts, as the diagram draws them. */
-function groupsOf(
-  { accountGroups }: Architecture,
-  layout: Layout,
-): DiagramGroup[] {
+function groupsOf({
+  architecture: { accountGroups },
+  layout,
+  accountIssues,
+}: GroupsOfInput): DiagramGroup[] {
+  const over = new Set(accountIssues.map((issue) => issue.accountId));
   const visual = layout.groups.map(({ id, name, componentIds }) => ({
     id,
     label: name,
@@ -73,6 +89,7 @@ function groupsOf(
     id,
     label: name,
     kind: "account" as const,
+    overReserved: over.has(id) ? (true as const) : undefined,
     nodeIds: componentIds,
   }));
   return [...visual, ...accounts];

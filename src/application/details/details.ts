@@ -1,5 +1,6 @@
 import type { EdgeSettings } from "../../domain/model/edge-settings";
 import type { StepAction } from "../../domain/model/project";
+import type { AccountIssueView } from "../run-checks/account-issue-views";
 import type {
   NumberFieldDescriptor,
   SettingFieldDescriptor,
@@ -46,6 +47,17 @@ export interface SettingDetails {
    * has no known type.
    */
   readonly editor: SettingEditor | undefined;
+  /**
+   * A line under the field about what the value does to its account, e.g.
+   * "Leaves 900 of prod's 1,000 for its other function."; left out for most
+   * settings.
+   */
+  readonly note?: string | undefined;
+  /**
+   * The account issue this setting is part of, shown in warning style under
+   * its field; left out when it's part of none.
+   */
+  readonly issue?: AccountIssueView | undefined;
 }
 
 /** An editable setting: its descriptor, its value, and its default. */
@@ -181,6 +193,10 @@ export interface QuotaLine {
   readonly valueText: string;
   /** The default with its unit, for "Reset to 10,000/s". */
   readonly defaultText: string;
+  /** What the account's members do with it, under its field: "Reserved: fn-a 100. Leaves 900 for fn-b."; left out for most quotas. */
+  readonly note?: string | undefined;
+  /** The account issue it's part of, shown in warning style under its field. */
+  readonly issue?: AccountIssueView | undefined;
 }
 
 /** One quota a box takes from its account (UX design §4, "A box shows what it takes"). */
@@ -194,6 +210,8 @@ export interface AccountLimitLine {
   readonly text: string;
   /** The text up to the account's name, which the screen draws as a link. */
   readonly lead: string;
+  /** The text after the account's name: "'s 1,000"; empty for most lines. */
+  readonly tail: string;
   /** The quota's type, e.g. `"lambda"`, for Change… to focus its field. */
   readonly type: string;
 }

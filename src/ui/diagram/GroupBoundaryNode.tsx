@@ -9,6 +9,8 @@ interface GroupBoundaryData extends Record<string, unknown> {
   readonly groupId: string;
   readonly label: string;
   readonly kind: DiagramGroupKind;
+  /** Whether an account's band says "▲ over-reserved". */
+  readonly overReserved: boolean;
   /** Undefined for a boundary that can't be selected (a read-only diagram's). */
   readonly description: string | undefined;
 }
@@ -36,15 +38,24 @@ function CloudIcon() {
 }
 
 /** The band's contents: a visual group's name, or an account's icon, name, and "Account". */
-const BANDS: Record<DiagramGroupKind, (label: string) => ReactNode> = {
-  visual: (label) => label,
-  account: (label) => (
-    <>
-      <CloudIcon />
-      {label} <span className={styles.accountKind}>· Account</span>
-    </>
-  ),
-};
+const BANDS: Record<DiagramGroupKind, (data: GroupBoundaryData) => ReactNode> =
+  {
+    visual: ({ label }) => label,
+    account: ({ label, overReserved }) => (
+      <>
+        <CloudIcon />
+        {label} <span className={styles.accountKind}>· Account</span>
+        {overReserved && (
+          <>
+            {" "}
+            <span className={styles.overReserved}>
+              <span aria-hidden="true">▲ </span>over-reserved
+            </span>
+          </>
+        )}
+      </>
+    ),
+  };
 
 /** The class each kind's boundary adds to the base one. */
 const KIND_CLASSES: Record<DiagramGroupKind, string> = {
@@ -72,7 +83,7 @@ export function GroupBoundaryNode({ data }: NodeProps<GroupBoundaryFlowNode>) {
       data-kind={data.kind}
     >
       <div className={[styles.name, BAND_CLASSES[data.kind]].join(" ")}>
-        {BANDS[data.kind](data.label)}
+        {BANDS[data.kind](data)}
       </div>
       {data.description !== undefined && (
         <span hidden id={groupDescriptionIdOf(data.groupId)}>

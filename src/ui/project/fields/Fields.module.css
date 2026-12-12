@@ -47,6 +47,14 @@
   color: var(--color-status-error);
 }
 
+/* A problem on the account that the saved value causes: in words, with a
+   marker, not by color alone. */
+.warning {
+  max-width: var(--prose-max-width);
+  margin: var(--space-1) 0 0;
+  color: var(--color-status-warn);
+}
+
 .field:has([aria-invalid="true"]) input {
   border-color: var(--color-status-error);
   border-width: var(--line-width-thick);

@@ -35,6 +35,8 @@ describe("workloadRunChecks", () => {
       issues: [],
       reasons: [],
       summary: "",
+      ownSummary: "",
+      accountIssues: [],
     });
     expect(checks.get("write-rush")).toEqual({
       workloadId: "write-rush",
@@ -54,6 +56,9 @@ describe("workloadRunChecks", () => {
       ],
       summary:
         "Write rush can't run yet: Write item calls a component that isn't in the architecture any more.",
+      ownSummary:
+        "Write rush can't run yet: Write item calls a component that isn't in the architecture any more.",
+      accountIssues: [],
     });
   });
 
@@ -244,6 +249,37 @@ describe("workloadRunChecks", () => {
       expect(checksOf(reserving(401, [group])).get("steady")?.reasons).toEqual([
         "In Prod, the Lambda functions reserve 401 in all, but at most 400 can be reserved: AWS keeps 100 unreserved.",
       ]);
+    });
+
+    // Fails if an account's reason leaks into a workload's own summary, which
+    // would list the workload in the overview's problems beside the account
+    // issue, or if the issue stays out of the workload's account issues.
+    it("keeps an account's reason out of the workload's own summary", () => {
+      const check = checksOf(reserving(950)).get("steady");
+
+      expect(check?.canRun).toBe(false);
+      expect(check?.summary).toContain("reserve 950 in all");
+      expect(check?.ownSummary).toBe("");
+      expect(check?.accountIssues.map((i) => i.reasonText)).toEqual([
+        "the default account's functions reserve too much",
+      ]);
+    });
+
+    // Fails if a workload with a problem of its own loses it from its own
+    // summary when an account issue is there too, or says the account's in it.
+    it("lists a workload's own reasons only, beside an account issue", () => {
+      const project = reserving(950);
+      const broken = {
+        ...project,
+        workloads: project.workloads.map((w) => ({ ...w, mix: [] })),
+      };
+
+      const check = checksOf(broken).get("steady");
+
+      expect(check?.ownSummary).toBe(
+        "Steady can't run yet: The mix has no workflows.",
+      );
+      expect(check?.accountIssues).toHaveLength(1);
     });
 
     // Fails if a quota that doesn't parse makes the check throw, as it would

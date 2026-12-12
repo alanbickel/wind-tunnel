@@ -25,6 +25,16 @@ export const lambdaFields: TypeFields = {
       evidence: { level: "observed", fidelityId: "LMB-5" },
     },
     {
+      key: "reservedConcurrency",
+      label: "Reserved concurrency",
+      unit: undefined,
+      kind: "whole-number",
+      range: { min: 0, minExclusive: false, max: undefined },
+      help: "Concurrency set aside for this function alone, which also caps it. 0 throttles every invocation. Leave it empty to share what the account leaves unreserved.",
+      evidence: { level: "documented", fidelityId: undefined },
+      optional: { placeholder: "Unreserved" },
+    },
+    {
       key: "computeTime",
       label: "Compute time",
       unit: "ms",

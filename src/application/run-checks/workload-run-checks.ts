@@ -10,6 +10,7 @@ import type {
   WorkloadIssue,
 } from "../../domain/model/run-issue";
 import type { ValidationIssue } from "../../domain/model/validation-issue";
+import { accountIssueView, type AccountIssueView } from "./account-issue-views";
 import { problemCount } from "./problem-count";
 import {
   accountIssueText,
@@ -49,6 +50,14 @@ export interface WorkloadRunCheck {
    * Empty when it can run.
    */
   readonly summary: string;
+  /**
+   * The summary with only the workload's own reasons, its workflows' too,
+   * and none of the accounts': the overview lists each account issue once,
+   * on its own. Empty when it has no reason of its own.
+   */
+  readonly ownSummary: string;
+  /** The account issues that stop it, as screens show them; they stop every workload. */
+  readonly accountIssues: readonly AccountIssueView[];
 }
 
 /** Each workload's check, by workload ID. */
@@ -111,30 +120,52 @@ function checkOf(at: CheckInput, names: RunIssueNames): WorkloadRunCheck {
   const own = runIssues.workloads.get(workload.id) ?? [];
   const steps = mixStepIssues(at);
   const ownIssues = own.map((issue) => ownIssue(issue, names));
+  const accounts = accountIssues(runIssues);
   const issues = [
     ...ownIssues,
     ...steps.map((owned) => stepIssue(owned, names)),
-    ...accountIssues(runIssues).map((issue) => accountIssue(issue, names)),
+    ...accounts.map((issue) => accountIssue(issue, names)),
   ];
+  const ownReasons = ownReasonsOf({ own, steps }, names);
   const reasons = [
-    ...own.map((issue) => workloadIssueText(issue, names)),
-    ...groupByIssue(steps, names).map((group) => stepIssueText(group, names)),
-    ...accountIssues(runIssues).map((i) => accountIssueText(i, names)),
+    ...ownReasons,
+    ...accounts.map((i) => accountIssueText(i, names)),
   ];
   const canRun = issues.length === 0;
-  const summary = canRun
-    ? ""
-    : `${workload.name} can't run yet: ${reasons.join(" ")}`;
-  const problems = problemCount(ownIssues.length);
   return {
     workloadId: workload.id,
     canRun,
     ownIssues,
-    problems,
+    problems: problemCount(ownIssues.length),
     issues,
     reasons,
-    summary,
+    summary: canRun ? "" : summaryOf(workload, reasons),
+    ownSummary: summaryOf(workload, ownReasons),
+    accountIssues: accounts.map((issue) => accountIssueView(issue, names)),
   };
+}
+
+/** A workload's own issues, and the step issues of the workflows in its mix. */
+interface OwnReasonsInput {
+  readonly own: readonly WorkloadIssue[];
+  readonly steps: readonly OwnedStepIssue[];
+}
+
+/** The reasons that are the workload's or its workflows', not an account's. */
+function ownReasonsOf(
+  { own, steps }: OwnReasonsInput,
+  names: RunIssueNames,
+): string[] {
+  return [
+    ...own.map((issue) => workloadIssueText(issue, names)),
+    ...groupByIssue(steps, names).map((group) => stepIssueText(group, names)),
+  ];
+}
+
+/** "Lunch rush can't run yet: ...", or nothing when there are no reasons. */
+function summaryOf(workload: Workload, reasons: readonly string[]): string {
+  if (reasons.length === 0) return "";
+  return `${workload.name} can't run yet: ${reasons.join(" ")}`;
 }
 
 /** The step issues of each workflow in the mix, once each, in mix order. */

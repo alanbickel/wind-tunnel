@@ -3,6 +3,7 @@ import type { NumberFieldDescriptor } from "../../../application/details/field-d
 import {
   checkNumberDraft,
   numberDraft,
+  type DraftCheck,
   settingRule,
 } from "../../../application/details/number-draft";
 import type { FieldProps } from "./field-parts";
@@ -26,17 +27,12 @@ export interface NumberFieldProps extends FieldProps {
  * message, and is announced as the focus leaves.
  */
 export function NumberField(props: NumberFieldProps) {
-  const { field, value, helpId, inputRef, save, announce } = props;
+  const { field, value, helpId, inputRef } = props;
   const draft = useDraft(numberDraft(value));
+  const clearing = field.optional !== undefined && draft.value.trim() === "";
   const check = checkNumberDraft(draft.value, settingRule(field));
-
   const commit = () => {
-    if (check.status === "fails") {
-      announce(check.message);
-      return;
-    }
-    if (check.value === value) return;
-    save(check.value);
+    commitNumber({ ...props, check: clearing ? CLEARED : check });
   };
 
   return (
@@ -45,12 +41,32 @@ export function NumberField(props: NumberFieldProps) {
       unit={field.unit}
       inputMode={INPUT_MODES[field.kind]}
       draft={draft}
-      message={check.status === "fails" ? check.message : undefined}
+      placeholder={field.optional?.placeholder}
+      message={
+        check.status === "fails" && !clearing ? check.message : undefined
+      }
       onCommit={commit}
       helpId={helpId}
       inputRef={inputRef}
     />
   );
+}
+
+/** What an optional field's empty draft stands for: no value. */
+const CLEARED: DraftCheck<undefined> = { status: "passes", value: undefined };
+
+interface CommitNumberInput extends NumberFieldProps {
+  readonly check: DraftCheck<number | undefined>;
+}
+
+/** Saves a passing draft that changed the value, or says what's wrong with a failing one. */
+function commitNumber({ check, value, save, announce }: CommitNumberInput) {
+  if (check.status === "fails") {
+    announce(check.message);
+    return;
+  }
+  if (check.value === value) return;
+  save(check.value);
 }
 
 /** The keyboard a phone shows for each kind of number. */

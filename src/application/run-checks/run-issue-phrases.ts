@@ -112,10 +112,43 @@ export function accountIssueText(
   issue: AccountIssue,
   names: RunIssueNames,
 ): string {
+  return sentenceText(accountIssueParts(issue, names));
+}
+
+/**
+ * A sentence with an account's name in it, in three parts so a screen can
+ * draw the name as a link that selects the account.
+ */
+export interface AccountSentence {
+  /** What comes before the name. */
+  readonly lead: string;
+  /** The account's name, or "the default account". */
+  readonly accountName: string;
+  /** What comes after it. */
+  readonly tail: string;
+}
+
+/** The sentence as one string. */
+export function sentenceText({
+  lead,
+  accountName,
+  tail,
+}: AccountSentence): string {
+  return `${lead}${accountName}${tail}`;
+}
+
+/** An account's issue as `accountIssueText` says it, with the account's name apart. */
+export function accountIssueParts(
+  issue: AccountIssue,
+  names: RunIssueNames,
+): AccountSentence {
   const { accountId, componentType, reserved, allowed, minUnreserved } = issue;
-  const where = names.account(accountId);
   const what = names.typeName(componentType);
-  return `In ${where}, the ${what} functions reserve ${String(reserved)} in all, but at most ${String(allowed)} can be reserved: AWS keeps ${String(minUnreserved)} unreserved.`;
+  return {
+    lead: "In ",
+    accountName: names.account(accountId),
+    tail: `, the ${what} functions reserve ${String(reserved)} in all, but at most ${String(allowed)} can be reserved: AWS keeps ${String(minUnreserved)} unreserved.`,
+  };
 }
 
 /** What a step issue's sentence starts with: its workflows, or the step. */

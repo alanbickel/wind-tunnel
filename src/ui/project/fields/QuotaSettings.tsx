@@ -13,6 +13,7 @@ import type { Edit } from "../useProjectEdits";
 import { quotaFocusTarget, type ProjectSelection } from "../useSelection";
 import type { FieldProps } from "./field-parts";
 import fieldStyles from "./Fields.module.css";
+import { NoteAndIssue, type NoteAndIssueIds } from "./AccountIssueNote";
 import { NumberField } from "./NumberField";
 
 export interface QuotaSettingsProps {
@@ -20,6 +21,8 @@ export interface QuotaSettingsProps {
   /** Saves a change to a quota, or its reset to AWS's default. */
   readonly onEdit: (edit: Edit) => void;
   readonly announce: FieldProps["announce"];
+  /** Selects an account from the link in an issue under a quota. */
+  readonly onSelect: ProjectSelection["selectWithin"];
   /** Whether a quota's field takes the focus, as Change… on a box asks. */
   readonly takeFocus: ProjectSelection["takeFocus"];
 }
@@ -70,7 +73,7 @@ interface QuotaRowProps extends TypeQuotasProps {
 /** One quota: its field, "AWS default" or Reset, and its help behind an info control. */
 function QuotaRow(props: QuotaRowProps) {
   const { line } = props;
-  const helpId = useId();
+  const ids = useQuotaIds();
   const inputRef = useFocusWhenAsked(props);
   const { save, reset } = useQuotaCommands(props);
   return (
@@ -81,7 +84,7 @@ function QuotaRow(props: QuotaRowProps) {
             <NumberField
               field={line.field}
               value={line.value}
-              helpId={helpId}
+              helpId={describedByQuota(line, ids)}
               inputRef={inputRef}
               save={save}
               announce={props.announce}
@@ -91,12 +94,45 @@ function QuotaRow(props: QuotaRowProps) {
         }
         subject={line.field.label}
       >
-        <p id={helpId} className={fieldStyles.help}>
-          {line.field.help}
-        </p>
+        <QuotaHelp line={line} id={ids.helpId} />
       </Explained>
+      <NoteAndIssue about={line} ids={ids} onSelect={props.onSelect} />
     </div>
   );
+}
+
+interface QuotaHelpProps {
+  readonly line: QuotaLine;
+  readonly id: string;
+}
+
+/** What a quota's info control opens. */
+function QuotaHelp({ line, id }: QuotaHelpProps) {
+  return (
+    <p id={id} className={fieldStyles.help}>
+      {line.field.help}
+    </p>
+  );
+}
+
+/** The ids of what describes a quota's field. */
+interface QuotaIds extends NoteAndIssueIds {
+  readonly helpId: string;
+}
+
+function useQuotaIds(): QuotaIds {
+  return { helpId: useId(), noteId: useId(), issueId: useId() };
+}
+
+/** Its help, then its note and its issue, if it has them: what describes a quota's field. */
+function describedByQuota(line: QuotaLine, ids: QuotaIds): string {
+  return [
+    ids.helpId,
+    line.note === undefined ? undefined : ids.noteId,
+    line.issue === undefined ? undefined : ids.issueId,
+  ]
+    .filter((id) => id !== undefined)
+    .join(" ");
 }
 
 /**

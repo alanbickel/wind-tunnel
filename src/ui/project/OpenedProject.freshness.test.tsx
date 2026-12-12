@@ -265,6 +265,8 @@ describe("OpenedProject's run when the project changes", () => {
           problems: undefined,
           reasons,
           summary: "",
+          ownSummary: "",
+          accountIssues: [],
         };
         return Promise.resolve({
           status: "cant-run" as const,

@@ -9,6 +9,7 @@ import {
 import type { Project } from "../../../domain/model/project";
 import { inSentence } from "../../shared/in-sentence";
 import type { Edit } from "../useProjectEdits";
+import type { ProjectSelection } from "../useSelection";
 import type { FieldProps } from "./field-parts";
 import styles from "./Fields.module.css";
 import { NameField, type NameFieldProps } from "./NameField";
@@ -20,6 +21,8 @@ export interface ComponentSettingsProps {
   /** Saves a change: a setting, a rename, or a reset to the default. */
   readonly onEdit: (edit: Edit) => void;
   readonly announce: FieldProps["announce"];
+  /** Selects an account from the link in an issue under a setting. */
+  readonly onSelect: ProjectSelection["selectWithin"];
   /** Whether the name field takes the focus, as it does for a new component. */
   readonly takeFocus: NameFieldProps["takeFocus"];
 }
@@ -30,7 +33,7 @@ export interface ComponentSettingsProps {
  * come from its type's descriptors, so a new type brings its own.
  */
 export function ComponentSettings(props: ComponentSettingsProps) {
-  const { project, details, onEdit, announce, takeFocus } = props;
+  const { project, details, onEdit, announce, takeFocus, onSelect } = props;
   return (
     <div className={styles.settings}>
       <NameField
@@ -45,6 +48,7 @@ export function ComponentSettings(props: ComponentSettingsProps) {
           key={setting.key}
           setting={setting}
           announce={announce}
+          onSelectAccount={onSelect}
           {...settingCommands({ details, setting, onEdit })}
         />
       ))}
@@ -76,10 +80,14 @@ function settingCommands({
   const what = `${details.name}'s ${inSentence(setting.label)}`;
   return {
     save: (value) => {
+      // An optional field saves "unset" as undefined: the key is dropped.
+      const unset = value === undefined;
       onEdit({
         command: (record) =>
-          setComponentSetting(record, { componentId, key, value }),
-        describe: () => `Change ${what}`,
+          unset
+            ? resetComponentSetting(record, { componentId, key, defaultConfig })
+            : setComponentSetting(record, { componentId, key, value }),
+        describe: () => `${unset ? "Clear" : "Change"} ${what}`,
       });
     },
     reset: () => {

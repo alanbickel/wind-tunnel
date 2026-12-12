@@ -219,6 +219,9 @@ function Overview({
       onSelectRun={() => {
         selecting.select({ kind: "run" });
       }}
+      onSelectAccount={(selection) => {
+        selecting.select(selection);
+      }}
       takeFocus={takeFocus}
     />
   );

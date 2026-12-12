@@ -28,6 +28,10 @@ import { findStep } from "../edits/step-search";
 import type { Selection } from "../details/selection";
 import { stepDetails } from "../details/step-details";
 import { workflowDetails } from "../details/workflow-details";
+import {
+  accountIssueViews,
+  type AccountIssueView,
+} from "../run-checks/account-issue-views";
 import { workflowRunChecks } from "../run-checks/workflow-run-checks";
 import { workloadRunCheck } from "../run-checks/workload-run-checks";
 import { workloadDetails } from "../details/workload-details";
@@ -84,9 +88,8 @@ export class DescribeSelection {
         this.describeComponent({ project, layout, id: componentId }),
       edge: ({ edgeId }) => this.describeEdge({ project, id: edgeId }),
       group: ({ groupId }) =>
-        describeGroup({ project, layout, id: groupId }, this.quotaContext()),
-      "default-account": () =>
-        defaultAccountDetails(project, this.quotaContext()),
+        this.describeGroup({ project, layout, id: groupId }),
+      "default-account": () => this.describeDefaultAccount(project),
       workflow: ({ workflowId }) =>
         describeWorkflow({ project, registry, id: workflowId }),
       step: ({ workflowId, stepId }) =>
@@ -112,6 +115,21 @@ export class DescribeSelection {
     return catalogContext(this.deps.registry, this.deps.fields);
   }
 
+  private accountIssues(project: Project): AccountIssueView[] {
+    return accountIssueViews({ project, registry: this.deps.registry });
+  }
+
+  /** An account's or a visual group's details, with the project's account issues shown under the quotas they're about. */
+  private describeGroup(input: LaidOutItemInput): Details | undefined {
+    const issues = this.accountIssues(input.project);
+    return describeGroup({ ...input, issues }, this.quotaContext());
+  }
+
+  private describeDefaultAccount(project: Project): Details {
+    const issues = this.accountIssues(project);
+    return defaultAccountDetails(project, { ...this.quotaContext(), issues });
+  }
+
   private describeComponent({
     project,
     layout,
@@ -128,6 +146,7 @@ export class DescribeSelection {
       type: registry.get(type),
       fields: fields.get(type),
       displayNameOf: (other) => registry.get(other)?.displayName ?? other,
+      accountIssues: this.accountIssues(project),
     });
   }
 
@@ -173,16 +192,21 @@ interface LaidOutItemInput extends ItemInput {
   readonly layout: Layout;
 }
 
+/** A selected group, which may be an account that shows the project's account issues. */
+interface GroupItemInput extends LaidOutItemInput {
+  readonly issues: readonly AccountIssueView[];
+}
+
 /** The group's details, an account's or a visual group's; undefined if neither home has it. */
 function describeGroup(
-  input: LaidOutItemInput,
+  input: GroupItemInput,
   quotas: QuotaSectionsContext,
 ): Details | undefined {
-  const { project, layout, id } = input;
+  const { project, layout, id, issues } = input;
   const found = findGroup({ project, layout }, id);
   if (found === undefined) return undefined;
   if (found.kind === "account") {
-    return accountDetails({ project, group: found.group }, quotas);
+    return accountDetails({ project, group: found.group, issues }, quotas);
   }
   return groupDetails({ project, layout, group: found.group });
 }

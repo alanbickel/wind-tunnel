@@ -13,6 +13,7 @@ import {
 import { dockRegion } from "./testing/canvas-panels";
 import {
   cantRunRegion,
+  clickRun,
   overview,
   renderOpenedProject,
   savedRecord,
@@ -82,11 +83,15 @@ describe("OpenedProject's reserved concurrency", () => {
   afterEach(cleanup);
 
   // Fails if the field has no placeholder while unset, shows a default note
-  // or Reset for a setting whose default is unset, or doesn't say what a
-  // reservation leaves once set.
+  // or Reset for a setting whose default is unset, doesn't say what a
+  // reservation leaves once set, or setting it leaves the run's out-of-date
+  // mark off.
   it("sets a reservation and shows what it leaves, with the field empty and no Reset while unset", async () => {
-    const { projects } = renderOpenedProject({ project: NONE });
+    const { projects, runner } = renderOpenedProject({ project: NONE });
+    clickRun();
+    await runner.finish();
     select(/^Function \(Lambda\)/);
+    expect(statusRegions()[1].textContent).not.toBe("Out of date");
 
     expect(reservedField().value).toBe("");
     expect(reservedField().placeholder).toBe("Unreserved");
@@ -107,6 +112,7 @@ describe("OpenedProject's reserved concurrency", () => {
       saved.project.architecture.components.find((c) => c.id === "fn")?.config,
     ).toMatchObject({ reservedConcurrency: 100 });
     expect(undoText()).toBe("Undo change Function's reserved concurrency");
+    expect(statusRegions()[1].textContent).toBe("Out of date");
     expect(described(reservedField())).toContain(
       "Leaves 900 of prod's 1,000 for its other function.",
     );
@@ -117,9 +123,12 @@ describe("OpenedProject's reserved concurrency", () => {
   // run's out-of-date mark off.
   it("clears a reservation by emptying the field, which stores no key", async () => {
     const reserved = withReservations({ fn: 100 });
-    const { projects } = renderOpenedProject({ project: reserved });
+    const { projects, runner } = renderOpenedProject({ project: reserved });
+    clickRun();
+    await runner.finish();
     select(/^Function \(Lambda\)/);
     expect(reservedField().value).toBe("100");
+    expect(statusRegions()[1].textContent).not.toBe("Out of date");
 
     typeAndLeave(reservedField(), "");
 
@@ -133,6 +142,7 @@ describe("OpenedProject's reserved concurrency", () => {
     const fn = saved.project.architecture.components.find((c) => c.id === "fn");
     expect(Object.hasOwn(fn?.config ?? {}, "reservedConcurrency")).toBe(false);
     expect(undoText()).toBe("Undo clear Function's reserved concurrency");
+    expect(statusRegions()[1].textContent).toBe("Out of date");
     expect(reservedField().value).toBe("");
   });
 
@@ -192,11 +202,11 @@ describe("OpenedProject's reserving too much", () => {
   // while the reservations fit.
   it("marks the account's band", () => {
     const { change } = renderOpenedProject({ project: NONE });
-    expect(screen.queryByText("▲ over-reserved")).toBeNull();
+    expect(screen.queryByText("over-reserved")).toBeNull();
 
     change(OVER);
 
-    expect(screen.getAllByText("▲ over-reserved").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("over-reserved").length).toBeGreaterThan(0);
   });
 
   // Fails if the reserving function's field isn't tied to the sentence by
@@ -277,7 +287,7 @@ describe("OpenedProject's reserving too much", () => {
 
     change(withReservations({ fn: 100 }));
 
-    expect(screen.queryByText("▲ over-reserved")).toBeNull();
+    expect(screen.queryByText("over-reserved")).toBeNull();
     expect(cantRunRegion().textContent).toBe("");
     expect(within(overview()).queryByText(/reserve 950/)).toBeNull();
     expect(
@@ -301,7 +311,7 @@ describe("OpenedProject's reserving too much", () => {
 
     change(raised);
 
-    expect(screen.queryByText("▲ over-reserved")).toBeNull();
+    expect(screen.queryByText("over-reserved")).toBeNull();
     expect(cantRunRegion().textContent).toBe("");
   });
 

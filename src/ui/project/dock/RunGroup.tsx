@@ -116,6 +116,7 @@ function CantRunReason({
   return (
     <p id={id} role="status" className={styles.cantRun}>
       {check?.ownSummary}
+      {check?.ownSummary && check.accountIssues.length > 0 ? " " : null}
       {check?.accountIssues.map((issue) => (
         <AccountReason
           key={`${issue.accountId}:${issue.componentType}`}

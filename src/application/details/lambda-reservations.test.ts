@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { lambdaDefinition } from "../../domain/components/aws/lambda";
 import type { Component } from "../../domain/model/project";
 import {
   accountReservationsText,
@@ -52,6 +53,40 @@ describe("lambdaReservations", () => {
     expect(overReserves(inProd(fn("a", 900)))).toBe(false);
     expect(overReserves(inProd(fn("a", 901)))).toBe(true);
     expect(overReserves(inProd(fn("a")))).toBe(false);
+  });
+
+  // Fails if the notes' idea of "over-reserved" drifts from the domain's
+  // findOverReservation, which is what stops the run: a note beside a number
+  // that is over the limit, or none beside a fitting one.
+  it("agrees with the domain's findOverReservation on the same inputs", () => {
+    const cases = [
+      { concurrency: 1_000, reserved: [900] },
+      { concurrency: 1_000, reserved: [400, 501] },
+      { concurrency: 1_000, reserved: [] },
+      { concurrency: 100, reserved: [1] },
+      { concurrency: 50, reserved: [1] },
+      { concurrency: 0, reserved: [0] },
+      { concurrency: 500, reserved: [400] },
+      { concurrency: 500, reserved: [401] },
+    ];
+    for (const { concurrency, reserved } of cases) {
+      const members = reserved.map((r, i) => fn(`f${String(i)}`, r));
+      const domain = lambdaDefinition.accountLimits?.findOverReservation?.({
+        quotas: { concurrency },
+        configs: members.map((m) =>
+          lambdaDefinition.configSchema.parse({
+            ...lambdaDefinition.defaultConfig,
+            ...m.config,
+          }),
+        ),
+      });
+      const mine = overReserves(
+        lambdaReservations({ members, concurrency, accountName: "prod" }),
+      );
+      expect(mine, JSON.stringify({ concurrency, reserved })).toBe(
+        domain !== undefined,
+      );
+    }
   });
 });
 

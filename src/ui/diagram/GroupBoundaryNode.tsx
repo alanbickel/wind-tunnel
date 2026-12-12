@@ -48,7 +48,9 @@ const BANDS: Record<DiagramGroupKind, (data: GroupBoundaryData) => ReactNode> =
         {overReserved && (
           <>
             {" "}
-            <span className={styles.overReserved}>▲ over-reserved</span>
+            <span className={styles.overReserved}>
+              <span aria-hidden="true">▲ </span>over-reserved
+            </span>
           </>
         )}
       </>

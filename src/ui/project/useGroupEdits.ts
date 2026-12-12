@@ -176,8 +176,11 @@ function goneText({ before, after }: RecordChange): string {
   });
 }
 
-/** Whether the selection is a group the record no longer has. */
-function tookAway(
+/**
+ * Whether the selection is a group, of either kind, the record no longer
+ * has. Account edits ask it too.
+ */
+export function tookAway(
   selection: Selection | undefined,
   record: ProjectRecord,
 ): boolean {

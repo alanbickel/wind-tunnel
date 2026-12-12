@@ -124,8 +124,9 @@ export interface GroupDetails {
 }
 
 /**
- * An account (UX design §4, "Accounts"): its name and its components. Its
- * edits and quotas come in later parts, so there's no more to it yet.
+ * An account (UX design §4, "Accounts"): its name, its components, and the
+ * ones it can add. Removing it asks nothing, since its components only go
+ * back to the default account, so it has no removal text.
  */
 export interface AccountDetails {
   readonly kind: "account";
@@ -133,6 +134,11 @@ export interface AccountDetails {
   readonly name: string;
   /** Its components, in the account's order. */
   readonly members: readonly GroupMember[];
+  /**
+   * The components "Add a component…" offers: every one not in this
+   * account, in project order, each saying which other account it's in.
+   */
+  readonly candidates: readonly GroupCandidate[];
 }
 
 /**

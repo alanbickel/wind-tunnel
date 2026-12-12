@@ -4,7 +4,13 @@ import type { Layout } from "../ports/project-record";
 import { workflowsCalling } from "./called-by";
 import { valueAt } from "./config-value";
 import { connectTargets } from "./connect-targets";
-import type { ComponentDetails, SettingDetails } from "./details";
+import { accountGroupOf } from "../edits/account-group-edits";
+import { accountLimitLines } from "./account-quotas";
+import type {
+  AccountLimitLine,
+  ComponentDetails,
+  SettingDetails,
+} from "./details";
 import type { ConfigFieldDescriptor, TypeFields } from "./field-descriptor";
 import { componentAccounts, componentGroups } from "./group-details";
 import { removalText } from "./removal-text";
@@ -52,7 +58,22 @@ export function componentDetails(
     }),
     ...componentGroups(layout, component.id),
     ...componentAccounts(project.architecture, component.id),
+    accountLimits: boxAccountLimits(input),
   };
+}
+
+/** The quotas the component's type takes from its account, one line each. */
+function boxAccountLimits(input: ComponentDetailsInput): AccountLimitLine[] {
+  const { project, component, type, fields } = input;
+  const group = accountGroupOf(project.architecture, component.id);
+  return accountLimitLines(
+    {
+      type: component.type,
+      account: group && { groupId: group.id, name: group.name },
+      quotas: group?.quotas ?? {},
+    },
+    { typeOf: () => type, fieldsOf: () => fields },
+  );
 }
 
 function describedSettings(input: ComponentDetailsInput): SettingDetails[] {

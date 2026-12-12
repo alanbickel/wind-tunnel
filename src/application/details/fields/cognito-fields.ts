@@ -24,4 +24,18 @@ export const cognitoFields: TypeFields = {
     },
   ],
   edgeEvidence: ASSUMED_EDGE_EVIDENCE,
+  quotaFields: {
+    memberNoun: { one: "user pool", other: "user pools" },
+    fields: [
+      {
+        key: "userAuthenticationPerSec",
+        label: "Sign-in rate",
+        unit: "/s",
+        kind: "number",
+        range: { min: 0, minExclusive: true, max: undefined },
+        help: "Sign-ins and token refreshes a second, together, before Cognito answers TooManyRequestsException: its UserAuthentication quota. The account's user pools share it (COG-2). AWS's default is 120.",
+        evidence: { level: "documented", fidelityId: "COG-2" },
+      },
+    ],
+  },
 };

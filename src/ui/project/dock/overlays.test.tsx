@@ -95,7 +95,12 @@ function propsOf(
     stepRows: { buttons: () => () => undefined, after: vi.fn() },
     announcement: "",
     groupEdits: { make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() },
-    accountEdits: { make: vi.fn(), add: vi.fn(), removeFrom: vi.fn() },
+    accountEdits: {
+      make: vi.fn(),
+      makeOfDefault: vi.fn(),
+      add: vi.fn(),
+      removeFrom: vi.fn(),
+    },
   };
 }
 

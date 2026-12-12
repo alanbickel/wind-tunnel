@@ -34,4 +34,18 @@ export const lambdaFields: TypeFields = {
     },
   ],
   edgeEvidence: ASSUMED_EDGE_EVIDENCE,
+  quotaFields: {
+    memberNoun: { one: "function", other: "functions" },
+    fields: [
+      {
+        key: "concurrency",
+        label: "Concurrency",
+        unit: undefined,
+        kind: "whole-number",
+        range: { min: 0, minExclusive: false, max: undefined },
+        help: "How many invocations can run at once across the account. Its Lambda functions share it, reservations included, and at least 100 stay unreserved. 0 throttles every invocation. AWS's default is 1,000.",
+        evidence: { level: "documented", fidelityId: undefined },
+      },
+    ],
+  },
 };

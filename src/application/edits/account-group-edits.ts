@@ -75,6 +75,44 @@ export function makeAccountGroup(
   });
 }
 
+/** The new account group that takes the implicit account's components. */
+export interface MakeAccountOfDefaultInput {
+  /** A new id, from the `IdGenerator` port, as `makeAccountGroup` takes. */
+  readonly groupId: string;
+}
+
+/**
+ * Moves every component in the implicit account into one new account group,
+ * named with the first free "Account N", with no quotas, in one step. The
+ * members still share every quota at its default, so a run of the project
+ * gives the same result. Unchanged if the implicit account is empty, or the
+ * ID is the implicit account's.
+ */
+export function makeAccountOfDefault(
+  record: ProjectRecord,
+  { groupId }: MakeAccountOfDefaultInput,
+): ProjectRecord {
+  const { architecture } = record.project;
+  if (groupId === IMPLICIT_ACCOUNT_ID) return record;
+  const componentIds = architecture.components
+    .map((c) => c.id)
+    .filter((id) => accountGroupOf(architecture, id) === undefined);
+  if (componentIds.length === 0) return record;
+  const group: AccountGroup = {
+    id: groupId,
+    name: firstFreeGroupName({
+      label: "Account",
+      groups: architecture.accountGroups,
+    }),
+    componentIds,
+    quotas: {},
+  };
+  return withArchitecture(record, {
+    ...architecture,
+    accountGroups: [...architecture.accountGroups, group],
+  });
+}
+
 /** An account group, and its new name. */
 export interface RenameAccountGroupInput {
   readonly groupId: string;

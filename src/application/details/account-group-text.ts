@@ -3,7 +3,8 @@ import type {
   RemoveAccountGroupInput,
   RemoveFromAccountGroupInput,
 } from "../edits/account-group-edits";
-import { accountGroupById } from "../edits/account-group-edits";
+import { accountGroupById, accountGroupOf } from "../edits/account-group-edits";
+import { firstFreeGroupName } from "../edits/group-edits";
 import { accountName, accountNameOf } from "../edits/account-group-step-names";
 import type { ProjectRecord } from "../ports/project-record";
 import { DEFAULT_ACCOUNT_LABEL } from "../run-analysis/limit-peaks";
@@ -26,6 +27,21 @@ export function addedToAccountText(
   const to = accountName(record, groupId);
   const from = accountNameOf(record, componentId);
   return `Moved ${component} to ${to}, from ${from}.`;
+}
+
+/**
+ * "Made Account 1 from the default account's 3 components.", or "…'s
+ * component." for one; worded from the record before the edit.
+ */
+export function madeAccountOfDefaultText(record: ProjectRecord): string {
+  const { architecture } = record.project;
+  const groups = architecture.accountGroups;
+  const count = architecture.components.filter(
+    (c) => accountGroupOf(architecture, c.id) === undefined,
+  ).length;
+  const name = firstFreeGroupName({ label: "Account", groups });
+  const members = count === 1 ? "component" : `${String(count)} components`;
+  return `Made ${name} from ${DEFAULT_ACCOUNT_LABEL}'s ${members}.`;
 }
 
 /** "Moved fn-orders to the default account, from prod." */

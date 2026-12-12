@@ -27,6 +27,13 @@ export function makeAccountGroupName(
   return `Make ${name} with ${nameOf(record.project, componentId)}`;
 }
 
+/** "Make Account 1 from the default account". */
+export function makeAccountOfDefaultName(record: ProjectRecord): string {
+  const groups = record.project.architecture.accountGroups;
+  const name = firstFreeGroupName({ label: "Account", groups });
+  return `Make ${name} from ${DEFAULT_ACCOUNT_LABEL}`;
+}
+
 /** "Move fn-orders to prod". */
 export function addToAccountGroupName(
   record: ProjectRecord,

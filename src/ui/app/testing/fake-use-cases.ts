@@ -3,6 +3,7 @@ import { awsCheckWorkloads } from "../../../application/testing/aws-check-worklo
 import {
   awsChangeStep,
   awsListComponentTypes,
+  awsSetAccountQuota,
   awsSetStepSetting,
 } from "../../../application/testing/aws-component-types";
 import { awsNameComponents } from "../../../application/testing/aws-name-components";
@@ -15,6 +16,18 @@ const unexpected = (name: string) => () =>
 const throwsUnexpected = (name: string) => (): never => {
   throw new Error(`${name} wasn't expected in this test.`);
 };
+
+/** The use cases that start a group or an account, each throwing as `throwsUnexpected` does. */
+function unexpectedGroupUseCases(): Pick<
+  UseCases,
+  "newGroup" | "newAccountGroup" | "newAccountOfDefault"
+> {
+  return {
+    newGroup: { execute: throwsUnexpected("newGroup") },
+    newAccountGroup: { execute: throwsUnexpected("newAccountGroup") },
+    newAccountOfDefault: { execute: throwsUnexpected("newAccountOfDefault") },
+  };
+}
 
 /**
  * `UseCases` whose every call rejects (or throws, for the synchronous
@@ -50,8 +63,8 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     newEdge: { execute: throwsUnexpected("newEdge") },
     newWorkflow: { execute: throwsUnexpected("newWorkflow") },
     newWorkload: { execute: throwsUnexpected("newWorkload") },
-    newGroup: { execute: throwsUnexpected("newGroup") },
-    newAccountGroup: { execute: throwsUnexpected("newAccountGroup") },
+    ...unexpectedGroupUseCases(),
+    setAccountQuota: awsSetAccountQuota(),
     storagePersistence: { request: unexpected("storagePersistence") },
     ...overrides,
   };

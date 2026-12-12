@@ -16,6 +16,7 @@ import {
   accountGroupOf,
   addToAccountGroup,
   makeAccountGroup,
+  makeAccountOfDefault,
   removeAccountGroup,
   removeFromAccountGroup,
   renameAccountGroup,
@@ -57,6 +58,65 @@ const copyOf = (record: ProjectRecord): ProjectRecord =>
 const expectValid = (record: ProjectRecord) => {
   expect(findArchitectureIssues(record.project, registry)).toEqual([]);
 };
+
+describe("makeAccountOfDefault", () => {
+  // Fails if a component of the implicit account is left behind, one in
+  // another account is taken, or the group has quotas or the wrong name.
+  it("moves every component in no account into one new group, with no quotas", () => {
+    const record = recordWith(accountGroup("g1", ["a"]));
+    const before = copyOf(record);
+
+    const next = makeAccountOfDefault(record, { groupId: "g2" });
+
+    expect(groupsOf(next)).toEqual([
+      accountGroup("g1", ["a"]),
+      { id: "g2", name: "Account 1", componentIds: ["b", "q"], quotas: {} },
+    ]);
+    expectValid(next);
+    expect(record).toEqual(before);
+  });
+
+  // Fails if "Account 1" is taken again instead of the first free name.
+  it("names it with the first free Account N", () => {
+    const taken = { ...accountGroup("g1", ["a"]), name: "Account 1" };
+
+    const next = makeAccountOfDefault(recordWith(taken), { groupId: "g2" });
+
+    expect(groupsOf(next)[1]?.name).toBe("Account 2");
+  });
+
+  // Fails if an empty implicit account still makes a group, which would be empty.
+  it("changes nothing when every component is in an account", () => {
+    const record = recordWith(accountGroup("g1", ["a", "b", "q"]));
+
+    expect(makeAccountOfDefault(record, { groupId: "g2" })).toBe(record);
+  });
+
+  // Fails if the implicit account's own id can be given to a group.
+  it("refuses the implicit account's id", () => {
+    const record = recordWith();
+
+    expect(makeAccountOfDefault(record, { groupId: IMPLICIT_ACCOUNT_ID })).toBe(
+      record,
+    );
+  });
+
+  // Fails if the change leaves the run looking current, though accounts are
+  // in the architecture.
+  it("makes a run out of date", () => {
+    const start = recordWith();
+
+    const next = makeAccountOfDefault(start, { groupId: "g" });
+
+    expect(
+      runIsCurrent({
+        ran: start.project,
+        workloadId: "none",
+        project: next.project,
+      }),
+    ).toBe(false);
+  });
+});
 
 describe("makeAccountGroup", () => {
   // Fails if the group isn't named "Account 1", doesn't hold only the

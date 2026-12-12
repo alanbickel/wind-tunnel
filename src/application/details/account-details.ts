@@ -11,7 +11,14 @@ import type {
   GroupCandidate,
   GroupMember,
 } from "./details";
+import { quotaSections, type QuotaSectionsContext } from "./account-quotas";
 import { nameOf } from "./name-of";
+
+/** An account group, in its project. */
+export interface AccountDetailsInput {
+  readonly project: Project;
+  readonly group: AccountGroup;
+}
 
 /**
  * An account's details (UX design §4, "Accounts"): its name, its components
@@ -20,8 +27,8 @@ import { nameOf } from "./name-of";
  * moves it from there.
  */
 export function accountDetails(
-  project: Project,
-  group: AccountGroup,
+  { project, group }: AccountDetailsInput,
+  context: QuotaSectionsContext,
 ): AccountDetails {
   const { architecture } = project;
   const candidates = architecture.components
@@ -33,6 +40,10 @@ export function accountDetails(
     name: group.name,
     members: group.componentIds.map((id) => memberOf(project, id)),
     candidates,
+    quotaSections: quotaSections(
+      { project, componentIds: group.componentIds, quotas: group.quotas },
+      context,
+    ),
   };
 }
 
@@ -53,10 +64,18 @@ function candidate(
  * The default account's details: the components in no account, by name, in
  * project order. None when every component is in an account.
  */
-export function defaultAccountDetails(project: Project): DefaultAccountDetails {
+export function defaultAccountDetails(
+  project: Project,
+  context: QuotaSectionsContext,
+): DefaultAccountDetails {
+  const ids = defaultAccountIds(project);
   return {
     kind: "default-account",
-    members: defaultAccountIds(project).map((id) => memberOf(project, id)),
+    members: ids.map((id) => memberOf(project, id)),
+    quotaSections: quotaSections(
+      { project, componentIds: ids, quotas: {} },
+      context,
+    ),
   };
 }
 

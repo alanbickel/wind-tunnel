@@ -17,7 +17,21 @@ import {
  * "none" asks for nothing, for a selection that places the focus itself:
  * a step's remove moves it to the step's caller in the outline.
  */
-export type FocusTarget = "heading" | "name" | "none";
+export type FocusTarget = "heading" | "name" | "none" | QuotaFocusTarget;
+
+/** An account's quota field, which Change… on a box focuses once the account is made. */
+export type QuotaFocusTarget = `quota:${string}`;
+
+/** One quota: its type and its key in the type's quota schema. */
+export interface QuotaFocus {
+  readonly type: string;
+  readonly key: string;
+}
+
+/** The focus target for a quota's field. */
+export function quotaFocusTarget({ type, key }: QuotaFocus): QuotaFocusTarget {
+  return `quota:${type}:${key}`;
+}
 
 /** The project screen's one selection, and what selecting does to the screen. */
 export interface ProjectSelection {

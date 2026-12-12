@@ -26,6 +26,7 @@ import { useUseCases } from "../app/useUseCases";
 import { Button } from "../shared/Button";
 import { dispatchKind } from "../shared/kind-dispatch";
 import { useAnnouncement } from "../shared/useAnnouncement";
+import { AccountLimits } from "./AccountLimits";
 import { ComponentGroup } from "./ComponentGroup";
 import { ConnectTo } from "./ConnectTo";
 import { DetailsHeading } from "./DetailsHeading";
@@ -454,6 +455,7 @@ const BODIES: KindHandlers<ThingDetails, Body> = {
   component: (details: ComponentDetails) => (context) => (
     <div key={details.componentId}>
       <ComponentSettings details={details} {...context} />
+      <AccountLimits details={details} {...context} />
       <ComponentGroup details={details} {...context} />
       <ConnectTo details={details} {...context} />
     </div>

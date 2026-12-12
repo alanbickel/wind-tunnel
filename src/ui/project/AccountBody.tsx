@@ -8,6 +8,7 @@ import type { Layout } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
 import { Button } from "../shared/Button";
 import { GroupNameField } from "./fields/GroupNameField";
+import { QuotaSettings } from "./fields/QuotaSettings";
 import styles from "./GroupSections.module.css";
 import { PickAndAdd } from "./PickAndAdd";
 import type { AccountGroupEdits } from "./useAccountGroupEdits";
@@ -32,8 +33,8 @@ export interface AccountBodyProps {
 /**
  * An account's inspector, under its heading and Remove (UX design §4,
  * "Accounts"): its name field; its components, each of which selects its
- * box, with its own Remove from account; then Add a component. Its quotas
- * come in a later part.
+ * box, with its own Remove from account; then Add a component, then its
+ * Quotas.
  */
 export function AccountBody(props: AccountBodyProps) {
   const { details, project, layout, onEdit, announce, takeFocus } = props;
@@ -49,6 +50,12 @@ export function AccountBody(props: AccountBodyProps) {
       />
       <Members {...props} focus={focus} />
       <AddComponent {...props} focus={focus} />
+      <QuotaSettings
+        details={details}
+        onEdit={onEdit}
+        announce={announce}
+        takeFocus={takeFocus}
+      />
     </div>
   );
 }
@@ -161,6 +168,7 @@ function AddComponent(props: FocusingProps) {
 /** What the default account's inspector needs. */
 interface DefaultAccountBodyProps {
   readonly details: DefaultAccountDetails;
+  readonly accountEdits: AccountGroupEdits;
   /** Selects a component, from its name, without moving the opener. */
   readonly onSelect: ProjectSelection["selectWithin"];
 }
@@ -168,10 +176,13 @@ interface DefaultAccountBodyProps {
 /**
  * The default account's inspector (UX design §4, "Accounts"): what it is,
  * and the components in it, each of which selects its box; or a line that
- * says every component is in an account.
+ * says every component is in an account. Then its quotas, read-only at
+ * AWS's defaults, and Make it an account, which moves its components into a
+ * new account where the quotas can change.
  */
 export function DefaultAccountBody({
   details,
+  accountEdits,
   onSelect,
 }: DefaultAccountBodyProps) {
   return (
@@ -180,9 +191,70 @@ export function DefaultAccountBody({
       {details.members.length === 0 ? (
         <p className={styles.line}>Every component is in an account.</p>
       ) : (
-        <DefaultMembers members={details.members} onSelect={onSelect} />
+        <>
+          <DefaultMembers members={details.members} onSelect={onSelect} />
+          <DefaultQuotas details={details} />
+          <MakeAccount details={details} accountEdits={accountEdits} />
+        </>
       )}
     </div>
+  );
+}
+
+interface DefaultDetailsProps {
+  readonly details: DefaultAccountDetails;
+}
+
+/** "Quotas · AWS defaults": each type's quotas as plain text, no fields. */
+function DefaultQuotas({ details }: DefaultDetailsProps) {
+  const headingId = useId();
+  if (details.quotaSections.length === 0) return null;
+  return (
+    <section aria-labelledby={headingId} className={styles.section}>
+      <h5 id={headingId} className={styles.heading}>
+        Quotas · AWS defaults
+      </h5>
+      {details.quotaSections.map((section) => (
+        <div key={section.type} role="group" aria-label={section.heading}>
+          <h6 className={styles.subheading}>{section.heading}</h6>
+          <ul className={styles.members}>
+            {section.lines.map((line) => (
+              <li key={line.key}>
+                {line.field.label} {line.valueText}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+interface MakeAccountProps extends DefaultDetailsProps {
+  readonly accountEdits: AccountGroupEdits;
+}
+
+/**
+ * "Make it an account", and what it does: it moves every component here
+ * into a new account, selected with its name field focused.
+ */
+function MakeAccount({ details, accountEdits }: MakeAccountProps) {
+  const count = details.members.length;
+  const noun = count === 1 ? "component" : "components";
+  return (
+    <section className={styles.section}>
+      <Button
+        onClick={() => {
+          accountEdits.makeOfDefault();
+        }}
+      >
+        Make it an account
+      </Button>
+      <p className={styles.line}>
+        Moves its {count === 1 ? "" : `${String(count)} `}
+        {noun} into a new account, where you can change its quotas.
+      </p>
+    </section>
   );
 }
 

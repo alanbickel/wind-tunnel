@@ -111,6 +111,20 @@
         "timeoutMs": 5000,
         "retry": { "maxAttempts": 1, "backoff": "none", "baseDelayMs": 0 }
       }
+    ],
+    "accountGroups": [
+      {
+        "id": "prod-account",
+        "name": "prod",
+        "componentIds": [
+          "api",
+          "fn-api",
+          "orders-read",
+          "orders-queue",
+          "fn-writer",
+          "orders-db"
+        ]
+      }
     ]
   },
   "workflows": [

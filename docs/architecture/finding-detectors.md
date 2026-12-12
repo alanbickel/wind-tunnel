@@ -179,7 +179,7 @@ A detector that reads a limit holds a `LimitRef` ([`limit-ref.ts`](../../src/app
 
 The reason still belongs to the component that refused. limit-refused looks for the cause's reason among the component's own limits and the limits its account shares for its type, so one refusal can name an account's limit. For that limit the finding names the account and each member's share of the seconds with the failures, and recovery, no-headroom, and the verdict's closest-to-failing line say the account too:
 
-> fn-api was refused at the default account's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
+> fn-api was refused at prod's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
 
 The account is "the default account" for the components in no group, or the group's name; the type is the component type's ID, as the findings layer has no registry to look up a display name in. A limit of a component reads exactly as before. The detectors about one component's own state (waiting-holds-limit, bucket-drained, backlog) read `componentLimits`, the components' limits alone: an account's limit isn't a component's, and the refusals it causes are told at the account's limit by limit-refused.
 

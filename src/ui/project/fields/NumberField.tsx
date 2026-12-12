@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { NumberFieldDescriptor } from "../../../application/details/field-descriptor";
 import {
   checkNumberDraft,
@@ -14,6 +15,8 @@ export interface NumberFieldProps extends FieldProps {
   readonly value: unknown;
   /** The id of the setting's help, which also describes the field. */
   readonly helpId: string;
+  /** The input, for a field that takes the focus when it's made. */
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -23,7 +26,7 @@ export interface NumberFieldProps extends FieldProps {
  * message, and is announced as the focus leaves.
  */
 export function NumberField(props: NumberFieldProps) {
-  const { field, value, helpId, save, announce } = props;
+  const { field, value, helpId, inputRef, save, announce } = props;
   const draft = useDraft(numberDraft(value));
   const check = checkNumberDraft(draft.value, settingRule(field));
 
@@ -45,6 +48,7 @@ export function NumberField(props: NumberFieldProps) {
       message={check.status === "fails" ? check.message : undefined}
       onCommit={commit}
       helpId={helpId}
+      inputRef={inputRef}
     />
   );
 }

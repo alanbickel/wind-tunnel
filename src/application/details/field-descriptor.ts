@@ -175,6 +175,27 @@ export interface TypeFields {
    * whose actions take none.
    */
   readonly requestFields?: RequestFields;
+  /**
+   * The account-level quotas an account group holds for the type, in the
+   * order its Quotas section lists them: a field for every key of the type's
+   * quota schema. Left out by a type that declares no `accountLimits`.
+   */
+  readonly quotaFields?: QuotaFields;
+}
+
+/** What one member of a type is called in an account's Quotas heading. */
+export interface MemberNoun {
+  /** "function", for one. */
+  readonly one: string;
+  /** "functions", for any other number. */
+  readonly other: string;
+}
+
+/** A type's account quotas: a number field each, and what its members are called. */
+export interface QuotaFields {
+  /** "API", "APIs": the heading says "API Gateway · 2 APIs". */
+  readonly memberNoun: MemberNoun;
+  readonly fields: readonly NumberFieldDescriptor[];
 }
 
 /** Every type's settings, keyed by type. */

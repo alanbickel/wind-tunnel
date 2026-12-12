@@ -10,6 +10,11 @@
   margin: 0 0 var(--space-2);
 }
 
+/* A type's quotas in an account: "Lambda · 2 functions". */
+.subheading {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
 /* "In auth" with Remove from group, or a line that says why there's
    nothing to pick. */
 .line {

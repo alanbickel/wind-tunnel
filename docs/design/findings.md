@@ -131,7 +131,7 @@ Not a shipped workload. It's the case [#69](https://github.com/alanbickel/wind-t
 
 > **Healthy.** All 65,966 answered requests succeeded; 8 were still in progress when the run ended.
 > No headroom: orders-db connections ran out in 39 seconds from 14 s to 54 s, and orders-db refused 90 attempts; no request failed with its rejections.
-> Closest to failing: the default account's lambda concurrency, at most 116 of 1,000 (11.6%) from 27 s to 28 s, while fn-api had 5 cold starts; at most 111 of 1,000 (11.1%) in the seconds without cold starts.
+> Closest to failing: prod's lambda concurrency, at most 116 of 1,000 (11.6%) from 27 s to 28 s, while fn-api had 5 cold starts; at most 111 of 1,000 (11.1%) in the seconds without cold starts.
 
 Lambda's concurrency and request rate are the account's, shared by fn-api and fn-writer, so the line names the account's limit ([#365](https://github.com/alanbickel/wind-tunnel/issues/365) part 3), not fn-api's: 116 is the most held by both functions together.
 

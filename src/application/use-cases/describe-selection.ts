@@ -17,6 +17,10 @@ import {
   accountDetails,
   defaultAccountDetails,
 } from "../details/account-details";
+import {
+  catalogContext,
+  type QuotaSectionsContext,
+} from "../details/account-quotas";
 import { findGroup } from "../edits/find-group";
 import type { Layout } from "../ports/project-record";
 import { requestSettingDetails } from "../details/request-setting-details";
@@ -79,8 +83,10 @@ export class DescribeSelection {
       component: ({ componentId }) =>
         this.describeComponent({ project, layout, id: componentId }),
       edge: ({ edgeId }) => this.describeEdge({ project, id: edgeId }),
-      group: ({ groupId }) => describeGroup({ project, layout, id: groupId }),
-      "default-account": () => defaultAccountDetails(project),
+      group: ({ groupId }) =>
+        describeGroup({ project, layout, id: groupId }, this.quotaContext()),
+      "default-account": () =>
+        defaultAccountDetails(project, this.quotaContext()),
       workflow: ({ workflowId }) =>
         describeWorkflow({ project, registry, id: workflowId }),
       step: ({ workflowId, stepId }) =>
@@ -100,6 +106,10 @@ export class DescribeSelection {
       // A finding has no Details: it marks its component on the diagram.
       finding: () => undefined,
     };
+  }
+
+  private quotaContext(): QuotaSectionsContext {
+    return catalogContext(this.deps.registry, this.deps.fields);
   }
 
   private describeComponent({
@@ -164,11 +174,16 @@ interface LaidOutItemInput extends ItemInput {
 }
 
 /** The group's details, an account's or a visual group's; undefined if neither home has it. */
-function describeGroup(input: LaidOutItemInput): Details | undefined {
+function describeGroup(
+  input: LaidOutItemInput,
+  quotas: QuotaSectionsContext,
+): Details | undefined {
   const { project, layout, id } = input;
   const found = findGroup({ project, layout }, id);
   if (found === undefined) return undefined;
-  if (found.kind === "account") return accountDetails(project, found.group);
+  if (found.kind === "account") {
+    return accountDetails({ project, group: found.group }, quotas);
+  }
   return groupDetails({ project, layout, group: found.group });
 }
 

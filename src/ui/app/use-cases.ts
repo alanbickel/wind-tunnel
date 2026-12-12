@@ -12,6 +12,8 @@ import type { NameComponents } from "../../application/use-cases/name-components
 import type { NewComponent } from "../../application/use-cases/new-component";
 import type { NewEdge } from "../../application/use-cases/new-edge";
 import type { NewAccountGroup } from "../../application/use-cases/new-account-group";
+import type { NewAccountOfDefault } from "../../application/use-cases/new-account-of-default";
+import type { SetAccountQuota } from "../../application/use-cases/set-account-quota";
 import type { NewGroup } from "../../application/use-cases/new-group";
 import type { ChangeStep } from "../../application/use-cases/change-step";
 import type { NewCall } from "../../application/use-cases/new-call";
@@ -60,6 +62,8 @@ export interface UseCases {
   readonly newWorkload: UseCase<NewWorkload>;
   readonly newGroup: UseCase<NewGroup>;
   readonly newAccountGroup: UseCase<NewAccountGroup>;
+  readonly newAccountOfDefault: UseCase<NewAccountOfDefault>;
+  readonly setAccountQuota: UseCase<SetAccountQuota>;
   /**
    * The one port the UI calls directly: when to ask for persistent storage
    * is a UI decision (after the first project is created), not a use case.

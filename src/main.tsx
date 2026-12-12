@@ -23,6 +23,8 @@ import { NameComponents } from "./application/use-cases/name-components";
 import { NewComponent } from "./application/use-cases/new-component";
 import { NewEdge } from "./application/use-cases/new-edge";
 import { NewAccountGroup } from "./application/use-cases/new-account-group";
+import { NewAccountOfDefault } from "./application/use-cases/new-account-of-default";
+import { SetAccountQuota } from "./application/use-cases/set-account-quota";
 import { NewGroup } from "./application/use-cases/new-group";
 import type { IdGenerator } from "./application/ports/id-generator";
 import { ChangeStep } from "./application/use-cases/change-step";
@@ -98,6 +100,7 @@ function createUseCases(database: ProjectDatabase): UseCases {
     deleteProject: new DeleteProject({ projects }),
     runSimulation: new RunSimulation({ runner, registry }),
     setStepSetting: new SetStepSetting({ registry }),
+    setAccountQuota: new SetAccountQuota({ registry }),
     ...createStarters({ registry, ids }),
     ...createProjectReaders(registry),
     storagePersistence: new BrowserStoragePersistence({
@@ -126,6 +129,7 @@ function createStarters({
   | "newWorkload"
   | "newGroup"
   | "newAccountGroup"
+  | "newAccountOfDefault"
 > {
   return {
     newComponent: new NewComponent({ registry, ids }),
@@ -136,6 +140,7 @@ function createStarters({
     newWorkload: new NewWorkload({ ids }),
     newGroup: new NewGroup({ ids }),
     newAccountGroup: new NewAccountGroup({ ids }),
+    newAccountOfDefault: new NewAccountOfDefault({ ids }),
   };
 }
 

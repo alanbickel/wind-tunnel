@@ -1,6 +1,9 @@
 import type { EdgeSettings } from "../../domain/model/edge-settings";
 import type { StepAction } from "../../domain/model/project";
-import type { SettingFieldDescriptor } from "./field-descriptor";
+import type {
+  NumberFieldDescriptor,
+  SettingFieldDescriptor,
+} from "./field-descriptor";
 import type { ProfileLine } from "./profile-line";
 
 /**
@@ -97,6 +100,8 @@ export interface ComponentDetails {
    * its account, where a new account would change nothing.
    */
   readonly offersNewAccount: boolean;
+  /** The quotas its type takes from its account, one line each; none for a type without account limits. */
+  readonly accountLimits: readonly AccountLimitLine[];
 }
 
 /** A group, by its id and its name, as a component's details name it. */
@@ -139,6 +144,8 @@ export interface AccountDetails {
    * account, in project order, each saying which other account it's in.
    */
   readonly candidates: readonly GroupCandidate[];
+  /** Its Quotas: a section for each type it has members of that has account limits. */
+  readonly quotaSections: readonly QuotaSection[];
 }
 
 /**
@@ -149,6 +156,46 @@ export interface DefaultAccountDetails {
   readonly kind: "default-account";
   /** In project order. */
   readonly members: readonly GroupMember[];
+  /** Its Quotas, all at AWS's defaults, read-only. */
+  readonly quotaSections: readonly QuotaSection[];
+}
+
+/** An account's quotas for one type: "Lambda · 2 functions", and a line for each quota. */
+export interface QuotaSection {
+  /** The component type, e.g. `"lambda"`. */
+  readonly type: string;
+  readonly heading: string;
+  readonly lines: readonly QuotaLine[];
+}
+
+/** One quota: its descriptor, its value, and its default. */
+export interface QuotaLine {
+  /** The quota's key in the type's quota schema. */
+  readonly key: string;
+  readonly field: NumberFieldDescriptor;
+  readonly value: unknown;
+  readonly defaultValue: unknown;
+  /** True if the account doesn't set it: "AWS default". */
+  readonly isDefault: boolean;
+  /** The value with its unit, e.g. "10,000/s". */
+  readonly valueText: string;
+  /** The default with its unit, for "Reset to 10,000/s". */
+  readonly defaultText: string;
+}
+
+/** One quota a box takes from its account (UX design §4, "A box shows what it takes"). */
+export interface AccountLimitLine {
+  readonly key: string;
+  readonly label: string;
+  readonly valueText: string;
+  /** The account that shares it; undefined for the default account. */
+  readonly account: GroupName | undefined;
+  /** "Concurrency 1,000 · shared in prod", without the account in the default one. */
+  readonly text: string;
+  /** The text up to the account's name, which the screen draws as a link. */
+  readonly lead: string;
+  /** The quota's type, e.g. `"lambda"`, for Change… to focus its field. */
+  readonly type: string;
 }
 
 /** A component in a group. */

@@ -207,7 +207,7 @@ export const LONG_RUSH_10_CONNECTIONS: FindingsCase = {
     // this line was "fn-api concurrency, at most 104 of 1,000 (10.4%) from
     // 70 s to 71 s, while fn-api had 3 cold starts; at most 99 of 1,000
     // (9.9%) in the seconds without cold starts" when each had its own.
-    "Closest to failing: the default account's lambda concurrency, at most 119 of 1,000 (11.9%) from 70 s to 71 s, while fn-api had 3 cold starts; at most 113 of 1,000 (11.3%) in the seconds without cold starts.",
+    "Closest to failing: prod's lambda concurrency, at most 119 of 1,000 (11.9%) from 70 s to 71 s, while fn-api had 3 cold starts; at most 113 of 1,000 (11.3%) in the seconds without cold starts.",
   ].join("\n"),
   findings: [
     {

@@ -2,22 +2,26 @@ import { useCallback } from "react";
 import {
   addedToAccountText,
   goneAccountsText,
+  madeAccountOfDefaultText,
   removedFromAccountText,
 } from "../../application/details/account-group-text";
 import {
   addToAccountGroup,
   makeAccountGroup,
+  makeAccountOfDefault,
   removeFromAccountGroup,
   type AddToAccountGroupInput,
 } from "../../application/edits/account-group-edits";
 import {
   addToAccountGroupName,
   makeAccountGroupName,
+  makeAccountOfDefaultName,
   removeFromAccountGroupName,
 } from "../../application/edits/account-group-step-names";
 import { useUseCases } from "../app/useUseCases";
 import { focusInDock } from "./dock/focus-in-dock";
 import { editGroups, tookAway, type GroupEditsInput } from "./useGroupEdits";
+import { quotaFocusTarget, type QuotaFocus } from "./useSelection";
 
 /**
  * Making an account and moving a component between accounts, from the
@@ -34,6 +38,14 @@ export interface AccountGroupEdits {
    * new account with its name field focused, since naming it is next.
    */
   readonly make: (componentId: string) => void;
+  /**
+   * Makes one account of every component in the default account, as one
+   * undo step, and selects it. `focus` says where the focus goes: its name
+   * field, as for any new account, or the field of one quota, when Change…
+   * on a box began it. Announces "Made Account 1 from the default account's
+   * 3 components." Nothing if the default account is empty.
+   */
+  readonly makeOfDefault: (focus?: QuotaFocus) => void;
   /**
    * Moves the component to the account. Returns what to announce: "Moved
    * fn-orders to prod, from staging.", and, if that left staging empty,
@@ -59,9 +71,38 @@ export function useAccountGroupEdits(
   input: AccountGroupEditsInput,
 ): AccountGroupEdits {
   const make = useMake(input);
+  const makeOfDefault = useMakeOfDefault(input);
   const add = useAddToAccount(input);
   const removeFrom = useRemoveFromAccount(input);
-  return { make, add, removeFrom };
+  return { make, makeOfDefault, add, removeFrom };
+}
+
+/** Make of the default account, as `AccountGroupEdits` describes it. */
+function useMakeOfDefault({
+  edits,
+  selecting,
+  changes,
+}: AccountGroupEditsInput): AccountGroupEdits["makeOfDefault"] {
+  const { newAccountOfDefault } = useUseCases();
+  const { edit } = edits;
+  const { selectWithin } = selecting;
+  const { announce } = changes;
+  return useCallback(
+    (focus?: QuotaFocus) => {
+      const input = newAccountOfDefault.execute();
+      const change = editGroups(edit, {
+        command: (record) => makeAccountOfDefault(record, input),
+        name: (record) => makeAccountOfDefaultName(record),
+      });
+      if (change === undefined) return;
+      selectWithin(
+        { kind: "group", groupId: input.groupId },
+        focus === undefined ? "name" : quotaFocusTarget(focus),
+      );
+      announce(madeAccountOfDefaultText(change.before));
+    },
+    [newAccountOfDefault, edit, selectWithin, announce],
+  );
 }
 
 /** Make, as `AccountGroupEdits` describes it. */

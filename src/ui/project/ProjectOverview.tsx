@@ -1,5 +1,8 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import type { Selection } from "../../application/details/selection";
 import type { Layout } from "../../application/ports/project-record";
+import type { AccountIssueView } from "../../application/run-checks/account-issue-views";
+import { Button } from "../shared/Button";
 import type { WorkloadRunChecks } from "../../application/run-checks/workload-run-checks";
 import type { Project } from "../../domain/model/project";
 import type { ProjectRun } from "../run/useProjectRun";
@@ -15,6 +18,8 @@ export interface ProjectOverviewProps {
   readonly projectRun: ProjectRun;
   /** Selects the run, as the verdict beside Run does. */
   readonly onSelectRun: () => void;
+  /** Selects an account, from its name in a problem. */
+  readonly onSelectAccount: (selection: Selection) => void;
   /**
    * Whether the heading should take the focus as it shows: true once,
    * after a close whose opener has gone, such as this overview's verdict.
@@ -29,7 +34,8 @@ export interface ProjectOverviewProps {
  * explanation: that shows only with the run, or a finding, selected.
  */
 export function ProjectOverview(props: ProjectOverviewProps) {
-  const { project, layout, projectRun, onSelectRun, takeFocus } = props;
+  const { project, layout, projectRun, onSelectRun, onSelectAccount } = props;
+  const { takeFocus } = props;
   const headingRef = useRef<HTMLHeadingElement>(null);
   // A layout effect, so the focus moves in the commit that shows it.
   useLayoutEffect(() => {
@@ -45,7 +51,12 @@ export function ProjectOverview(props: ProjectOverviewProps) {
       )}
       <p className={styles.muted}>{holdings(project, layout)}</p>
       <NothingSelected />
-      <Problems checks={projectRun.checks} project={project} />
+      <Problems
+        checks={projectRun.checks}
+        accountIssues={projectRun.accountIssues}
+        onSelectAccount={onSelectAccount}
+        project={project}
+      />
       <LatestRun projectRun={projectRun} onSelectRun={onSelectRun} />
     </section>
   );
@@ -85,29 +96,73 @@ function counted(n: number, noun: string): string {
 interface ProblemsProps {
   readonly project: Project;
   readonly checks: WorkloadRunChecks;
+  readonly accountIssues: readonly AccountIssueView[];
+  readonly onSelectAccount: ProjectOverviewProps["onSelectAccount"];
 }
 
 /**
- * Why each workload that can't run can't, in the project's order: the
- * problems that stop something, which show where they are as well.
- * Nothing when every workload can run.
+ * What stops a run, once each: first each account's problem, as a sentence
+ * whose account name selects the account; then why each workload that can't
+ * run can't, in the project's order, by its own reasons only, so a workload
+ * whose only reason is an account's isn't listed too. The problems show where
+ * they are as well. Nothing when every workload can run.
  */
-function Problems({ project, checks }: ProblemsProps) {
+function Problems({
+  project,
+  checks,
+  accountIssues,
+  onSelectAccount,
+}: ProblemsProps) {
   const headingId = useId();
   // Keyed by the workload, since two workloads can give the same summary.
   const problems = project.workloads
-    .map(({ id }) => ({ id, summary: checks.get(id)?.summary ?? "" }))
+    .map(({ id }) => ({ id, summary: checks.get(id)?.ownSummary ?? "" }))
     .filter(({ summary }) => summary !== "");
-  if (problems.length === 0) return null;
+  if (problems.length === 0 && accountIssues.length === 0) return null;
   return (
     <section aria-labelledby={headingId}>
       <h4 id={headingId}>Problems</h4>
       <ul>
+        {accountIssues.map((issue) => (
+          <li key={`${issue.accountId}:${issue.componentType}`}>
+            <AccountIssueSentence
+              issue={issue}
+              onSelectAccount={onSelectAccount}
+            />
+          </li>
+        ))}
         {problems.map(({ id, summary }) => (
           <li key={id}>{summary}</li>
         ))}
       </ul>
     </section>
+  );
+}
+
+interface AccountIssueSentenceProps {
+  readonly issue: AccountIssueView;
+  readonly onSelectAccount: ProjectOverviewProps["onSelectAccount"];
+}
+
+/** An account's issue, with the account's name as a button that selects it. */
+function AccountIssueSentence({
+  issue,
+  onSelectAccount,
+}: AccountIssueSentenceProps) {
+  const { lead, accountName, tail } = issue.sentence;
+  return (
+    <>
+      {lead}
+      <Button
+        variant="link"
+        onClick={() => {
+          onSelectAccount(issue.selection);
+        }}
+      >
+        {accountName}
+      </Button>
+      {tail}
+    </>
   );
 }
 

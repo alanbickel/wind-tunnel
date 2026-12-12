@@ -118,6 +118,7 @@ function accessOf({ group, memberCount, description }: GroupFit): GroupAccess {
     groupId: group.id,
     label: group.label,
     kind: group.kind,
+    overReserved: group.overReserved === true,
     description,
   };
   if (description === undefined) {

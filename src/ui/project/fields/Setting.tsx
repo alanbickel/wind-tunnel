@@ -12,6 +12,7 @@ import type { KindHandlers } from "../../../domain/shared/kind-handlers";
 import { Button } from "../../shared/Button";
 import { Explained } from "../../shared/Explained";
 import { dispatchKind } from "../../shared/kind-dispatch";
+import { NoteAndIssue, type AccountIssueNoteProps } from "./AccountIssueNote";
 import { ChoiceField } from "./ChoiceField";
 import { DistributionField } from "./DistributionField";
 import type { FieldProps } from "./field-parts";
@@ -23,6 +24,8 @@ export interface SettingProps extends FieldProps {
   readonly setting: SettingDetails;
   /** Puts the setting's default back: "Reset to default". */
   readonly reset: () => void;
+  /** Selects the account an issue names, from its link; left out, the name is plain text. */
+  readonly onSelectAccount?: AccountIssueNoteProps["onSelect"];
 }
 
 /**
@@ -35,11 +38,9 @@ export interface SettingProps extends FieldProps {
  * `reset`, so it serves a component's settings and an edge's alike.
  */
 export function Setting(props: SettingProps) {
-  const { setting, reset, ...fieldProps } = props;
-  const helpId = useId();
-  const defaultId = useId();
-  const markId = useId();
-  const describedBy = describedByOf(setting, { helpId, defaultId, markId });
+  const { setting, reset, onSelectAccount, ...fieldProps } = props;
+  const ids = useSettingIds();
+  const describedBy = describedByOf(setting, ids);
   return (
     <div className={styles.setting}>
       <Explained
@@ -51,18 +52,44 @@ export function Setting(props: SettingProps) {
               {...fieldProps}
             />
             <ResetButton setting={setting} reset={reset} />
-            <DefaultMark id={markId} setting={setting} />
+            <DefaultMark id={ids.markId} setting={setting} />
           </>
         }
         subject={setting.label}
       >
-        <p id={helpId} className={styles.help}>
-          {setting.help}
-        </p>
-        <DefaultNote id={defaultId} setting={setting} />
+        <SettingHelp setting={setting} ids={ids} />
       </Explained>
+      <NoteAndIssue about={setting} ids={ids} onSelect={onSelectAccount} />
     </div>
   );
+}
+
+interface SettingHelpProps {
+  readonly setting: SettingDetails;
+  readonly ids: SettingIds;
+}
+
+/** What the info control opens: the setting's help, then its default note. */
+function SettingHelp({ setting, ids }: SettingHelpProps) {
+  return (
+    <>
+      <p id={ids.helpId} className={styles.help}>
+        {setting.help}
+      </p>
+      <DefaultNote id={ids.defaultId} setting={setting} />
+    </>
+  );
+}
+
+/** A setting's ids, one for each part that describes its field. */
+function useSettingIds(): SettingIds {
+  return {
+    helpId: useId(),
+    defaultId: useId(),
+    markId: useId(),
+    noteId: useId(),
+    issueId: useId(),
+  };
 }
 
 /** The ids of what describes a setting's field. */
@@ -70,14 +97,18 @@ interface SettingIds {
   readonly helpId: string;
   readonly defaultId: string;
   readonly markId: string;
+  readonly noteId: string;
+  readonly issueId: string;
 }
 
-/** Its help, then its default note and its default mark, if it has them. */
+/** Its help, then its default note, default mark, note, and issue, if it has them. */
 function describedByOf(setting: SettingDetails, ids: SettingIds): string {
   return [
     ids.helpId,
     setting.defaultNote === undefined ? undefined : ids.defaultId,
     setting.defaultMark === undefined ? undefined : ids.markId,
+    setting.note === undefined ? undefined : ids.noteId,
+    setting.issue === undefined ? undefined : ids.issueId,
   ]
     .filter((id) => id !== undefined)
     .join(" ");

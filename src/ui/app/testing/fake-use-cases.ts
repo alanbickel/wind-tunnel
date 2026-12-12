@@ -1,4 +1,5 @@
 import { awsCheckWorkflows } from "../../../application/testing/aws-check-workflows";
+import { awsCheckAccounts } from "../../../application/testing/aws-check-accounts";
 import { awsCheckWorkloads } from "../../../application/testing/aws-check-workloads";
 import {
   awsChangeStep,
@@ -29,6 +30,18 @@ function unexpectedGroupUseCases(): Pick<
   };
 }
 
+/** The real checks of a project's workloads, accounts, and workflows, over the AWS types. */
+function awsCheckUseCases(): Pick<
+  UseCases,
+  "checkWorkloads" | "checkAccounts" | "checkWorkflows"
+> {
+  return {
+    checkWorkloads: awsCheckWorkloads(),
+    checkAccounts: awsCheckAccounts(),
+    checkWorkflows: awsCheckWorkflows(),
+  };
+}
+
 /**
  * `UseCases` whose every call rejects (or throws, for the synchronous
  * `describeSelection`, `newComponent`, `newCall`, `newEdge`,
@@ -53,8 +66,7 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     runSimulation: { execute: unexpected("runSimulation") },
     describeSelection: { execute: throwsUnexpected("describeSelection") },
     nameComponents: awsNameComponents(),
-    checkWorkloads: awsCheckWorkloads(),
-    checkWorkflows: awsCheckWorkflows(),
+    ...awsCheckUseCases(),
     listComponentTypes: awsListComponentTypes(),
     newComponent: { execute: throwsUnexpected("newComponent") },
     newCall: { execute: throwsUnexpected("newCall") },

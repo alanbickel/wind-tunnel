@@ -18,6 +18,7 @@ import { createFieldCatalog } from "./application/details/create-field-catalog";
 import { CreateBlankProject } from "./application/use-cases/create-blank-project";
 import { CreateProjectFromTemplate } from "./application/use-cases/create-project-from-template";
 import { CheckWorkflows } from "./application/use-cases/check-workflows";
+import { CheckAccounts } from "./application/use-cases/check-accounts";
 import { CheckWorkloads } from "./application/use-cases/check-workloads";
 import { NameComponents } from "./application/use-cases/name-components";
 import { NewComponent } from "./application/use-cases/new-component";
@@ -152,6 +153,7 @@ function createProjectReaders(
   | "describeSelection"
   | "nameComponents"
   | "checkWorkloads"
+  | "checkAccounts"
   | "checkWorkflows"
   | "listComponentTypes"
 > {
@@ -160,6 +162,7 @@ function createProjectReaders(
     describeSelection: new DescribeSelection({ registry, fields }),
     nameComponents: new NameComponents({ registry }),
     checkWorkloads: new CheckWorkloads({ registry }),
+    checkAccounts: new CheckAccounts({ registry }),
     checkWorkflows: new CheckWorkflows({ registry }),
     listComponentTypes: new ListComponentTypes({ registry, fields }),
   };

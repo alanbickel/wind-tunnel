@@ -424,8 +424,20 @@ function expectComponentDetails(component: Component): void {
   );
   const described = fields.get(component.type)?.fields ?? [];
   expect(settingLabels()).toEqual(described.map((f) => f.label));
-  for (const { label, kind } of described) {
+  for (const setting of described) {
+    const { label, kind } = setting;
     const element = kind === "distribution" ? group(label) : field(label);
+    const optional = "optional" in setting ? setting.optional : undefined;
+    if (optional !== undefined) {
+      // Unset is its default: empty, with its placeholder, and no default note.
+      expect(element, label).toHaveProperty("value", "");
+      expect(element, label).toHaveProperty(
+        "placeholder",
+        optional.placeholder,
+      );
+      expect(description(element), label).toContain(setting.help);
+      continue;
+    }
     if (element instanceof HTMLInputElement) {
       expect(element.value, label).not.toBe("");
     }

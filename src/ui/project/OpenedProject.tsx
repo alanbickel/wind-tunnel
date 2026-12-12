@@ -33,6 +33,7 @@ import {
 } from "./ProjectFrame";
 import { ProjectName } from "./ProjectName";
 import { SaveFailure } from "./SaveFailure";
+import { useAccountIssueAnnouncements } from "./useAccountIssueAnnouncements";
 import { useAddAndRemove, type AddAndRemove } from "./useAddAndRemove";
 import {
   useFocusAfterRedraw,
@@ -102,6 +103,9 @@ function runGroupOf({ edits, projectRun, selecting }: ProjectScreen) {
       onRunStart={selecting.showRun}
       onSelectRun={() => {
         selecting.select({ kind: "run" });
+      }}
+      onSelectAccount={(selection) => {
+        selecting.select(selection);
       }}
     />
   );
@@ -235,15 +239,10 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
   const { pickedWorkloadId: pickedId, pick } = selecting;
   const projectRun = useProjectRun(edits.record.project, { pickedId, pick });
   const changes = useAddAndRemove(edits, selecting);
+  useAccountIssueAnnouncements(projectRun.accountIssues, changes.announce);
   const undoRedo = useUndoRedo(edits, selecting);
   useUndoShortcuts(undoRedo);
-  const moveInput = {
-    edit: edits.edit,
-    project: edits.record.project,
-    announce: changes.announce,
-  };
-  const move = useMove(moveInput);
-  const groupMove = useGroupMove(moveInput);
+  const { move, groupMove } = useMoves({ edits, changes });
   const remove = usePickingRemove({ changes, edits, projectRun });
   const groupings = useGroupings({ edits, selecting, changes });
   const dockChanges = useDockChanges(changes);
@@ -256,9 +255,26 @@ function useProjectScreen(input: ProjectScreenInput): ProjectScreen {
     move,
     groupMove,
     badges: projectRun.badges,
+    accountIssues: projectRun.accountIssues,
   });
   const held = { edits, projectRun, selecting, undoRedo, stepRows };
   return { ...held, ...groupings, remove, changes: dockChanges, architecture };
+}
+
+/** What the screen's moves save through, and where they're said. */
+interface MovesInput {
+  readonly edits: ProjectEdits;
+  readonly changes: AddAndRemove;
+}
+
+/** Moving a component, and moving a group with its components. */
+function useMoves({ edits, changes }: MovesInput) {
+  const moveInput = {
+    edit: edits.edit,
+    project: edits.record.project,
+    announce: changes.announce,
+  };
+  return { move: useMove(moveInput), groupMove: useGroupMove(moveInput) };
 }
 
 /** A screen's group edits and account edits. */
@@ -282,6 +298,7 @@ const MemoArchitectureView = memo(ArchitectureView);
 /** The architecture, from what the screen holds. */
 function useArchitecture(input: ArchitectureInput) {
   const { edits, selecting, changes, move, groupMove, badges } = input;
+  const { accountIssues } = input;
   const { selection, select, clear } = selecting;
   const offering = useOffering({ edits, selecting, changes });
   return (
@@ -294,6 +311,7 @@ function useArchitecture(input: ArchitectureInput) {
       onMove={move}
       onGroupMove={groupMove}
       badges={badges}
+      accountIssues={accountIssues}
       offering={offering}
     />
   );
@@ -347,6 +365,7 @@ interface ArchitectureInput {
   readonly move: Move;
   readonly groupMove: GroupMove;
   readonly badges: ProjectRun["badges"];
+  readonly accountIssues: ProjectRun["accountIssues"];
 }
 
 /** Moves a component on the diagram. */

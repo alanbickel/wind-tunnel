@@ -108,6 +108,31 @@ describe("component edit commands", () => {
     expect(changed).toEqual(before);
   });
 
+  // Fails if clearing an optional setting (which has no default) stores a
+  // value, such as undefined, instead of dropping its key, or changes its
+  // input or the component's other settings.
+  it("drops a setting that has no default, such as a reservation", () => {
+    const reserved = setComponentSetting(sampleRecord, {
+      componentId: "fn",
+      key: "reservedConcurrency",
+      value: 100,
+    });
+    const before = copyOf(reserved);
+
+    const next = resetComponentSetting(reserved, {
+      componentId: "fn",
+      key: "reservedConcurrency",
+      defaultConfig: lambdaDefinition.defaultConfig,
+    });
+
+    const { config } = componentIn(next, "fn");
+    expect(Object.hasOwn(config, "reservedConcurrency")).toBe(false);
+    expect(config["idleTimeoutSec"]).toBe(
+      componentIn(reserved, "fn").config["idleTimeoutSec"],
+    );
+    expect(reserved).toEqual(before);
+  });
+
   // Fails if addComponent takes another type's defaults, ignores the id
   // it's given, names the component other than by the lowest free number,
   // or changes its input.

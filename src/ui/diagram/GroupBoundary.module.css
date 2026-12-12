@@ -34,6 +34,11 @@
   font-weight: 400;
 }
 
+/* Words with a marker, not color alone. */
+.overReserved {
+  color: var(--color-status-warn);
+}
+
 .cloud {
   flex: none;
   width: var(--icon-size);

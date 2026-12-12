@@ -10,6 +10,8 @@ export interface TextFieldProps {
   /** The keyboard a phone shows; text unless given. */
   readonly inputMode?: "numeric" | "decimal";
   readonly draft: Draft<string>;
+  /** Shown while the input is empty. */
+  readonly placeholder?: string | undefined;
   /** What's wrong with the draft; undefined while it passes. */
   readonly message: string | undefined;
   /** On Enter, and on leaving the field. */
@@ -70,6 +72,7 @@ function DraftInput(props: DraftInputProps) {
       inputMode={inputMode}
       className={inputMode === undefined ? styles.text : styles.number}
       value={draft.value}
+      placeholder={props.placeholder}
       aria-invalid={message !== undefined}
       aria-describedby={ids}
       onChange={(event) => {

@@ -396,7 +396,10 @@ describe("every setting of the templates", () => {
     async (_name, project) => {
       for (const component of project.architecture.components) {
         const { projects, unmount } = openAndSelect(project, component.name);
-        for (const descriptor of catalog.get(component.type)?.fields ?? []) {
+        const described = catalog.get(component.type)?.fields ?? [];
+        // An optional setting is unset by default, with no Reset: its own
+        // test sets and clears it (OpenedProject.reserved-concurrency).
+        for (const descriptor of described.filter((d) => !("optional" in d))) {
           await editAndReset({
             project,
             component,

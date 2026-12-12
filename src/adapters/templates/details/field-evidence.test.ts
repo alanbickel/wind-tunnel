@@ -95,7 +95,11 @@ describe("the setting descriptors", () => {
   it("describe every setting of every registered type, and nothing else", () => {
     for (const type of registry.list()) {
       const keys = Object.keys(type.defaultConfig as object);
-      const described = catalog.get(type.type)?.fields.map((f) => f.key);
+      // An optional setting is unset by default, so the defaults lack its key.
+      const described = catalog
+        .get(type.type)
+        ?.fields.filter((f) => !("optional" in f))
+        .map((f) => f.key);
       expect(described, type.type).toEqual(keys);
     }
     expect([...catalog.keys()].sort()).toEqual(

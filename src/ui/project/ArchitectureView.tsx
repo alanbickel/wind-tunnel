@@ -11,6 +11,7 @@ import {
   type SelectionOnArchitecture,
 } from "../../application/details/selection-on-architecture";
 import { callNumbersOf } from "../../application/details/call-numbers";
+import type { AccountIssueView } from "../../application/run-checks/account-issue-views";
 import type { RunBadges } from "../run/run-badges";
 import { Diagram } from "../diagram/Diagram";
 import type {
@@ -40,6 +41,8 @@ export interface ArchitectureViewProps {
   readonly onGroupMove: (move: MoveGroupInput) => void;
   /** The run on screen's status badges, drawn on the boxes; none before the first run. */
   readonly badges?: RunBadges | undefined;
+  /** The accounts' problems, which mark each account's band. */
+  readonly accountIssues?: readonly AccountIssueView[] | undefined;
   /**
    * What a "+" on an arrow saves through, selects with, and says: it adds a
    * call to the selected workflow along that arrow.
@@ -69,10 +72,10 @@ export interface ArchitectureViewProps {
  */
 export function ArchitectureView(props: ArchitectureViewProps) {
   const displayNameOf = useDisplayNames();
-  const { record, badges } = props;
+  const { record, badges, accountIssues } = props;
   const content = useMemo(
-    () => diagramOf(record, { displayNameOf, badges }),
-    [record, displayNameOf, badges],
+    () => diagramOf(record, { displayNameOf, badges, accountIssues }),
+    [record, displayNameOf, badges, accountIssues],
   );
   const headingId = useId();
   const selecting = useDiagramSelection(props);

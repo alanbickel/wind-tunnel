@@ -67,6 +67,7 @@ function LimitLine(props: LimitLineProps) {
       >
         {account.name}
       </Button>
+      {line.tail}
     </span>
   );
 }

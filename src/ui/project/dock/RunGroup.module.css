@@ -16,3 +16,6 @@
   max-width: var(--prose-max-width);
   color: var(--color-status-warn);
 }
+.accountReason {
+  display: block;
+}

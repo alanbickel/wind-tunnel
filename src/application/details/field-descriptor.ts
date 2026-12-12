@@ -88,6 +88,18 @@ export interface RangedFieldDescriptor extends FieldDescriptor {
 /** A setting that's one number, such as a limit or a rate. */
 export interface NumberFieldDescriptor extends RangedFieldDescriptor {
   readonly evidence: DefaultEvidence;
+  /**
+   * Present for a setting that can be unset, which is its default: clearing
+   * the field drops the key, and the field shows the placeholder while it's
+   * empty. Such a setting has no default value, so no default note or Reset.
+   */
+  readonly optional?: OptionalSetting;
+}
+
+/** What an optional number field shows while it's unset. */
+export interface OptionalSetting {
+  /** E.g. "Unreserved". */
+  readonly placeholder: string;
 }
 
 /** A setting that's a duration distribution, such as a service time. */

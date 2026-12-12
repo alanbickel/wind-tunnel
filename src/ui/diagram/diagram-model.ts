@@ -74,6 +74,8 @@ export interface DiagramGroup {
   /** The name in the band along the boundary's top. */
   readonly label: string;
   readonly kind: DiagramGroupKind;
+  /** True for an account whose members reserve too much: its band says "▲ over-reserved". */
+  readonly overReserved?: true | undefined;
   /** The boxes in the group, by node id. */
   readonly nodeIds: readonly string[];
 }

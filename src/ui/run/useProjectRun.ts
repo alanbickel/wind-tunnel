@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { runIsCurrent } from "../../application/run-analysis/run-freshness";
+import type { AccountIssueView } from "../../application/run-checks/account-issue-views";
 import type { WorkloadRunChecks } from "../../application/run-checks/workload-run-checks";
 import type { Project, Workload } from "../../domain/model/project";
 import { useUseCases } from "../app/useUseCases";
@@ -30,6 +31,8 @@ export interface ProjectRun {
   readonly pick: (workload: Workload) => void;
   /** Which of the project's workloads can run, and why not, by ID. */
   readonly checks: WorkloadRunChecks;
+  /** The accounts' problems, which stop every run: for their bands, the overview, and the reason beside Run. */
+  readonly accountIssues: readonly AccountIssueView[];
   /** The workload the latest run ran, if there has been one. */
   readonly ran: Workload | undefined;
   /** What the latest run means so far; undefined before the first. */
@@ -63,6 +66,7 @@ export interface Picking {
 export function useProjectRun(project: Project, picking: Picking): ProjectRun {
   const run = useSimulationRun(project);
   const checks = useWorkloadChecks(project);
+  const accountIssues = useAccountIssues(project);
   const [picked, pick] = usePickedWorkload(project, picking);
   const ranModel = ranModelOf(run.phase);
   const meaning = useRunFindings({ ran: ranModel, received: run });
@@ -80,6 +84,7 @@ export function useProjectRun(project: Project, picking: Picking): ProjectRun {
     picked,
     pick,
     checks,
+    accountIssues,
     ran,
     meaning,
     status,
@@ -130,6 +135,15 @@ function useWorkloadChecks(project: Project): WorkloadRunChecks {
   return useMemo(
     () => checkWorkloads.execute({ project }),
     [checkWorkloads, project],
+  );
+}
+
+/** The problems on the project's accounts. */
+function useAccountIssues(project: Project): readonly AccountIssueView[] {
+  const { checkAccounts } = useUseCases();
+  return useMemo(
+    () => checkAccounts.execute({ project }),
+    [checkAccounts, project],
   );
 }
 

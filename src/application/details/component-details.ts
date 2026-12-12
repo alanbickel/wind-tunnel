@@ -6,6 +6,8 @@ import { valueAt } from "./config-value";
 import { connectTargets } from "./connect-targets";
 import { accountGroupOf } from "../edits/account-group-edits";
 import { accountLimitLines } from "./account-quotas";
+import { accountSharing, withReservationNotes } from "./account-sharing";
+import type { AccountIssueView } from "../run-checks/account-issue-views";
 import type {
   AccountLimitLine,
   ComponentDetails,
@@ -28,6 +30,11 @@ export interface ComponentDetailsInput {
   readonly fields: TypeFields | undefined;
   /** A type's display name, for the components "Connect to…" offers. */
   readonly displayNameOf: (type: string) => string;
+  /**
+   * The project's account issues, to show on the settings that cause them;
+   * none if left out.
+   */
+  readonly accountIssues?: readonly AccountIssueView[];
 }
 
 /**
@@ -64,25 +71,37 @@ export function componentDetails(
 
 /** The quotas the component's type takes from its account, one line each. */
 function boxAccountLimits(input: ComponentDetailsInput): AccountLimitLine[] {
-  const { project, component, type, fields } = input;
+  const { project, component, type, fields, accountIssues = [] } = input;
   const group = accountGroupOf(project.architecture, component.id);
+  const sharing = accountSharing({
+    architecture: project.architecture,
+    group,
+    issues: accountIssues,
+  });
   return accountLimitLines(
     {
       type: component.type,
       account: group && { groupId: group.id, name: group.name },
       quotas: group?.quotas ?? {},
+      reserving: { ...sharing, componentId: component.id },
     },
     { typeOf: () => type, fieldsOf: () => fields },
   );
 }
 
 function describedSettings(input: ComponentDetailsInput): SettingDetails[] {
-  const { component, type, fields } = input;
+  const { component, type, fields, project, accountIssues = [] } = input;
   return (fields?.fields ?? []).map((field) =>
-    describedSetting({
-      field,
-      value: valueAt(component.config, field.key),
-      defaultValue: valueAt(type?.defaultConfig, field.key),
+    withReservationNotes({
+      setting: describedSetting({
+        field,
+        value: valueAt(component.config, field.key),
+        defaultValue: valueAt(type?.defaultConfig, field.key),
+      }),
+      componentId: component.id,
+      type,
+      architecture: project.architecture,
+      issues: accountIssues,
     }),
   );
 }
@@ -101,7 +120,7 @@ function describedSetting({
   return {
     key: field.key,
     label: field.label,
-    value: settingValueText(field, value),
+    value: value === undefined ? "not set" : settingValueText(field, value),
     help: field.help,
     defaultMark: undefined,
     defaultNote:

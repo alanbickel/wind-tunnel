@@ -50,10 +50,10 @@ type ListsProps = Pick<OverlayProps, "record" | "projectRun" | "selecting">;
 /** The lists, or the line that says there's nothing to list. */
 function Lists({ record, projectRun, selecting }: ListsProps) {
   const displayNameOf = useDisplayNames();
-  const { badges } = projectRun;
+  const { badges, accountIssues } = projectRun;
   const content = useMemo(
-    () => diagramOf(record, { displayNameOf, badges }),
-    [record, displayNameOf, badges],
+    () => diagramOf(record, { displayNameOf, badges, accountIssues }),
+    [record, displayNameOf, badges, accountIssues],
   );
   if (content.nodes.length === 0) return <EmptyList />;
   return <AllLists record={record} content={content} selecting={selecting} />;

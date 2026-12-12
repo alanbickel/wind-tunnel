@@ -3,10 +3,12 @@ import type {
   AccountDetails,
   DefaultAccountDetails,
   GroupMember,
+  QuotaLine,
 } from "../../application/details/details";
 import type { Layout } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
 import { Button } from "../shared/Button";
+import { AccountIssueNote } from "./fields/AccountIssueNote";
 import { GroupNameField } from "./fields/GroupNameField";
 import { QuotaSettings } from "./fields/QuotaSettings";
 import styles from "./GroupSections.module.css";
@@ -54,6 +56,7 @@ export function AccountBody(props: AccountBodyProps) {
         details={details}
         onEdit={onEdit}
         announce={announce}
+        onSelect={props.onSelect}
         takeFocus={takeFocus}
       />
     </div>
@@ -193,7 +196,7 @@ export function DefaultAccountBody({
       ) : (
         <>
           <DefaultMembers members={details.members} onSelect={onSelect} />
-          <DefaultQuotas details={details} />
+          <DefaultQuotas details={details} onSelect={onSelect} />
           <MakeAccount details={details} accountEdits={accountEdits} />
         </>
       )}
@@ -205,8 +208,12 @@ interface DefaultDetailsProps {
   readonly details: DefaultAccountDetails;
 }
 
+interface DefaultQuotasProps extends DefaultDetailsProps {
+  readonly onSelect: ProjectSelection["selectWithin"];
+}
+
 /** "Quotas · AWS defaults": each type's quotas as plain text, no fields. */
-function DefaultQuotas({ details }: DefaultDetailsProps) {
+function DefaultQuotas({ details, ...rest }: DefaultQuotasProps) {
   const headingId = useId();
   if (details.quotaSections.length === 0) return null;
   return (
@@ -219,14 +226,31 @@ function DefaultQuotas({ details }: DefaultDetailsProps) {
           <h6 className={styles.subheading}>{section.heading}</h6>
           <ul className={styles.members}>
             {section.lines.map((line) => (
-              <li key={line.key}>
-                {line.field.label} {line.valueText}
-              </li>
+              <DefaultQuotaLine key={line.key} line={line} {...rest} />
             ))}
           </ul>
         </div>
       ))}
     </section>
+  );
+}
+
+interface DefaultQuotaLineProps {
+  readonly line: QuotaLine;
+  readonly onSelect: ProjectSelection["selectWithin"];
+}
+
+/** A default-account quota as text, with what its members reserve and any issue under it. */
+function DefaultQuotaLine({ line, onSelect }: DefaultQuotaLineProps) {
+  const issueId = useId();
+  return (
+    <li>
+      {line.field.label} {line.valueText}
+      {line.note !== undefined && <p className={styles.line}>{line.note}</p>}
+      {line.issue !== undefined && (
+        <AccountIssueNote id={issueId} issue={line.issue} onSelect={onSelect} />
+      )}
+    </li>
   );
 }
 

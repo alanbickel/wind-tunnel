@@ -7,7 +7,8 @@ import {
 import type { WhenFull } from "../../../domain/components/component-behavior";
 import { accountLabel, type LimitPeak } from "../limit-peaks";
 import type { RunSoFar } from "../run-so-far";
-import { count, say, type Message } from "./message";
+import { account, count, say, type Message } from "./message";
+import type { Vocabulary } from "./vocabulary";
 import type {
   LimitUse,
   MetricsSnapshot,
@@ -146,16 +147,43 @@ export function reportedLimits(run: RunSoFar): ReportedLimit[] {
 }
 
 /**
- * Names an account's limit for a reader: "the default account's lambda
+ * Names an account's limit in evidence: "the default account's lambda
  * concurrency", or the group's name for a group. The type is as the
- * component definition names it (`lambda`), as the findings layer has no
- * registry to look up a display name in.
+ * component definition names it (`lambda`); a sentence uses the display
+ * name (`accountLimitMessage`).
  */
 export function accountLimitLabel(
   project: RunSoFar["project"],
   { accountId, type, name }: AccountLimitRef,
 ): string {
   return `${accountLabel(project, accountId)}'s ${type} ${name}`;
+}
+
+/**
+ * An account's limit as a statement carries it: the reference, and the name
+ * the account has in the run's project, so a phrase can word it and link it.
+ */
+export interface AccountLimitName extends AccountLimitRef {
+  readonly accountName: string;
+}
+
+/** The statement's copy of an account's limit. */
+export function accountLimitName(
+  project: RunSoFar["project"],
+  ref: AccountLimitRef,
+): AccountLimitName {
+  return { ...ref, accountName: accountLabel(project, ref.accountId) };
+}
+
+/**
+ * "prod's Lambda concurrency", with the account as a part the panel can
+ * link, and the type as its display name.
+ */
+export function accountLimitMessage(
+  { accountId, accountName, type, name }: AccountLimitName,
+  v: Vocabulary,
+): Message {
+  return say`${account(accountId, accountName)}'s ${v.typeName(type)} ${name}`;
 }
 
 /** Whether waiting work holds nothing: a backlog, not a held limit. */

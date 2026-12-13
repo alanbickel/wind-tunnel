@@ -19,6 +19,8 @@ export interface CreatePhrasebookInput {
   readonly detectors: readonly Detector[];
   /** The words each component type registers for its own IDs. */
   readonly catalog?: FindingsCatalog;
+  /** A component type's display name; a type's key if omitted. */
+  readonly typeNameOf?: (type: string) => string;
 }
 
 /**
@@ -27,7 +29,12 @@ export interface CreatePhrasebookInput {
  * failed-requests and failed-deliveries do for limit-refused's.
  */
 export function createPhrasebook(input: CreatePhrasebookInput): Phrasebook {
-  const { project, detectors, catalog = createFindingsCatalog() } = input;
+  const {
+    project,
+    detectors,
+    catalog = createFindingsCatalog(),
+    typeNameOf = (type) => type,
+  } = input;
   const phrases = phrasesOf([
     VERDICT_PHRASES,
     ...detectors.map((d) => d.phrases),
@@ -42,11 +49,18 @@ export function createPhrasebook(input: CreatePhrasebookInput): Phrasebook {
     },
   };
   const quote = (statement: Statement) => phrasebook.word(statement, "short");
-  const vocabularies: Readonly<Record<Length, Vocabulary>> = {
-    long: vocabularyOf({ project, catalog, length: "long", quote }),
-    short: vocabularyOf({ project, catalog, length: "short", quote }),
-  };
+  const vocabularies = vocabulariesOf({ project, catalog, quote, typeNameOf });
   return phrasebook;
+}
+
+/** Each length's vocabulary, over the same words. */
+function vocabulariesOf(
+  input: Omit<VocabularyInput, "length">,
+): Readonly<Record<Length, Vocabulary>> {
+  return {
+    long: vocabularyOf({ ...input, length: "long" }),
+    short: vocabularyOf({ ...input, length: "short" }),
+  };
 }
 
 /** Every table's phrases by kind; throws if two differ for one kind. */
@@ -73,6 +87,7 @@ interface VocabularyInput {
   readonly catalog: FindingsCatalog;
   readonly length: Length;
   readonly quote: Vocabulary["quote"];
+  readonly typeNameOf: Vocabulary["typeName"];
 }
 
 function vocabularyOf(input: VocabularyInput): Vocabulary {
@@ -81,6 +96,7 @@ function vocabularyOf(input: VocabularyInput): Vocabulary {
     reason: (word) => typeWord(input, { word, entries: (w) => w.reasons }),
     limit: (word) => typeWord(input, { word, entries: (w) => w.limits }),
     workflow: (id) => names.get(id) ?? id,
+    typeName: input.typeNameOf,
     quote: input.quote,
   };
 }

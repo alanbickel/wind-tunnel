@@ -88,6 +88,7 @@ describe("selectionOnArchitecture", () => {
     const keyAt = (componentId: string) => ({
       kind: "finding" as const,
       key: { kind: "k", componentId, reason: undefined, limitName: undefined },
+      accounts: { accountIds: [], memberIds: [] },
     });
 
     expect(selectionOnArchitecture(project, keyAt("db"))).toEqual({
@@ -96,6 +97,42 @@ describe("selectionOnArchitecture", () => {
     });
     expect(selectionOnArchitecture(project, keyAt("gone")).ringed).toEqual(
       NONE,
+    );
+  });
+
+  // Fails if a finding at an account's limit leaves out the account's group
+  // or the members it names, marks the default account (which has no
+  // boundary), or marks a group the project no longer has.
+  it("rings a finding's account group and members, if the project has them", () => {
+    const withGroup: Project = {
+      ...project,
+      architecture: {
+        ...project.architecture,
+        accountGroups: [
+          { id: "prod", name: "prod", componentIds: ["fn"], quotas: {} },
+        ],
+      },
+    };
+    const at = (accountId: string) => ({
+      kind: "finding" as const,
+      key: {
+        kind: "k",
+        componentId: "fn",
+        reason: undefined,
+        limitName: undefined,
+      },
+      accounts: { accountIds: [accountId], memberIds: ["fn", "writer"] },
+    });
+
+    expect(selectionOnArchitecture(withGroup, at("prod")).ringed).toEqual({
+      componentIds: ["fn", "writer"],
+      edgeIds: [],
+      groupIds: ["prod"],
+    });
+    expect(selectionOnArchitecture(withGroup, at("implicit-account")).ringed)
+      .toEqual({ componentIds: ["fn", "writer"], edgeIds: [], groupIds: [] });
+    expect(selectionOnArchitecture(project, at("prod")).ringed.groupIds).toEqual(
+      [],
     );
   });
 

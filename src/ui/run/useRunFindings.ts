@@ -10,6 +10,7 @@ import type { RunSoFar } from "../../application/run-analysis/run-so-far";
 import type { Project, Workload } from "../../domain/model/project";
 import type { UseCases } from "../app/use-cases";
 import { useUseCases } from "../app/useUseCases";
+import { useDisplayNames } from "../project/useDisplayNames";
 import type { RanModel, RunReceived } from "./useSimulationRun";
 
 /** Pure and stateless, so every run panel shares them. */
@@ -70,10 +71,12 @@ export function useRunFindings({
   // another.
   const shown = useDeferredValue(received);
   const { nameComponents } = useUseCases();
+  const typeNameOf = useDisplayNames();
   const wording = useMemo(
     () =>
-      shown.project && wordingOf({ project: shown.project, nameComponents }),
-    [shown.project, nameComponents],
+      shown.project &&
+      wordingOf({ project: shown.project, nameComponents, typeNameOf }),
+    [shown.project, nameComponents, typeNameOf],
   );
   const analysis = useMemo(() => analyze(shown), [shown]);
   const current = shown.runId === runId;
@@ -88,15 +91,18 @@ export function useRunFindings({
 interface WordingOfInput {
   readonly project: Project;
   readonly nameComponents: UseCases["nameComponents"];
+  /** A component type's display name. */
+  readonly typeNameOf: (type: string) => string;
 }
 
 /** How the findings of a run of `project` are worded. */
 function wordingOf({
   project,
   nameComponents,
+  typeNameOf,
 }: WordingOfInput): FindingsWording {
   return {
-    phrasebook: createPhrasebook({ project, detectors }),
+    phrasebook: createPhrasebook({ project, detectors, typeNameOf }),
     nameOf: nameComponents.execute({ project }),
   };
 }

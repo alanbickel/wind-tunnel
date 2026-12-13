@@ -94,18 +94,30 @@ const ON_ARCHITECTURE: KindHandlers<
   "new-workflow": () => () => NOTHING_SHOWN,
   // The run marks nothing: its badges are on every box, as always.
   run: () => () => NOTHING_SHOWN,
-  // A finding rings its component, if the project still has it: the
-  // finding is worded from the run's copy, which may have had more.
+  // A finding rings its component and the members it names, if the project
+  // still has them, and, at an account's limit, that account's boundary if
+  // it's a group still in the project: the finding is worded from the run's
+  // copy, which may have had more. The default account has no boundary.
   finding:
-    ({ key }) =>
+    ({ key, accounts }) =>
     (project) => ({
       ringed: {
         ...NO_PARTS,
-        componentIds: componentsIn(project, [key.componentId]),
+        componentIds: componentsIn(project, [
+          key.componentId,
+          ...accounts.memberIds,
+        ]),
+        groupIds: groupsIn(project, accounts.accountIds),
       },
       path: NO_PARTS,
     }),
 };
+
+/** Those of `ids` that are account groups of the project, each once. */
+function groupsIn(project: Project, ids: readonly string[]): string[] {
+  const present = new Set(project.architecture.accountGroups.map((g) => g.id));
+  return [...new Set(ids)].filter((id) => present.has(id));
+}
 
 /** A step rings its component and the edge its call arrives on, on its workflow's path. */
 function stepOn(

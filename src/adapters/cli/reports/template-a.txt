@@ -69,9 +69,9 @@ component           limit         peak      of  unit          peak %  exhausted 
 ------------------  ------------  ----  ------  ------------  ------  ---------  ---------------------
 orders-db           connections     90      90  slots held    100.0%  yes        -
 orders-db           queryWorkers    16      16  slots held    100.0%  yes        -
-prod's api-gateway  requestRate      5   5,000  tokens drawn    0.0%  -          2,076 of 10,000 per s
-prod's lambda       concurrency    175   1,000  slots held     17.5%  -          -
-prod's lambda       requestRate      4  10,000  tokens drawn    0.0%  -          2,077 of 10,000 per s
+prod's API Gateway  requestRate      5   5,000  tokens drawn    0.0%  -          2,076 of 10,000 per s
+prod's Lambda       concurrency    175   1,000  slots held     17.5%  -          -
+prod's Lambda       requestRate      4  10,000  tokens drawn    0.0%  -          2,077 of 10,000 per s
 
 "peak" is the most used at once during the run, against the limit in "of": slots held, or tokens drawn out of a full bucket.
 "peak %" rounds down. "exhausted" means the limit ran out: every slot held, or a request refused for want of tokens in the bucket, so a request arriving then waited or was rejected (see "peak queue" and "rejected" in Components).
@@ -147,7 +147,7 @@ Each row covers the second ending at t. "started" counts requests that arrived i
 
 Components per second
 =====================
-t (s)  API Gateway busy  fn-orders busy  orders-db connections  orders-db queryWorkers  orders-db queue  prod's api-gateway requestRate  prod's lambda concurrency  prod's lambda requestRate
+t (s)  API Gateway busy  fn-orders busy  orders-db connections  orders-db queryWorkers  orders-db queue  prod's API Gateway requestRate  prod's Lambda concurrency  prod's Lambda requestRate
 -----  ----------------  --------------  ---------------------  ----------------------  ---------------  ------------------------------  -------------------------  -------------------------
     1                72              68                     16                      16                0                               2                         68                          2
     2                21              15                      9                       9                0                               1                         15                          2

@@ -76,6 +76,8 @@ export interface DiagramGroup {
   readonly kind: DiagramGroupKind;
   /** True for an account whose members reserve too much: its band says "▲ over-reserved". */
   readonly overReserved?: true | undefined;
+  /** How the account did in the run on screen, as its band's badge; none for a visual group, or an account with no status. */
+  readonly status?: DiagramStatus | undefined;
   /** The boxes in the group, by node id. */
   readonly nodeIds: readonly string[];
 }

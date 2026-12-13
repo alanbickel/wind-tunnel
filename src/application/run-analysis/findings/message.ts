@@ -7,7 +7,12 @@
  */
 export type Message = readonly MessagePart[];
 
-export type MessagePart = TextPart | NumberPart | ComponentPart | TimePart;
+export type MessagePart =
+  | TextPart
+  | NumberPart
+  | ComponentPart
+  | AccountPart
+  | TimePart;
 
 export interface TextPart {
   readonly kind: "text";
@@ -35,6 +40,17 @@ export interface ComponentPart {
   readonly componentId: string;
 }
 
+/**
+ * An account of the project, by ID, with the name the run knew it by. The
+ * panel turns it into a link that selects the account, while the project
+ * still has it.
+ */
+export interface AccountPart {
+  readonly kind: "account";
+  readonly accountId: string;
+  readonly name: string;
+}
+
 /** A moment in the run, from its start. */
 export interface TimePart {
   readonly kind: "time";
@@ -55,6 +71,10 @@ export function duration(valueMs: number): NumberPart {
 
 export function component(componentId: string): ComponentPart {
   return { kind: "component", componentId };
+}
+
+export function account(accountId: string, name: string): AccountPart {
+  return { kind: "account", accountId, name };
 }
 
 export function at(atMs: number): TimePart {

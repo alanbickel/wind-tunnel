@@ -12,6 +12,7 @@ import {
 } from "../account-members";
 import {
   accountLimitLabel,
+  accountLimitName,
   exhaustedIn,
   isAccountRef,
   type LimitRef,
@@ -182,7 +183,7 @@ function exhaustedStatement(
     return {
       kind: handleKind(ACCOUNT_EXHAUSTED_KINDS, e.use),
       componentId: cause.componentId,
-      account: accountLimitLabel(run.project, e.ref),
+      account: accountLimitName(run.project, e.ref),
       limit: e.use.limit,
       coverage,
       members: membersOf({ run, owner: e.ref, seconds: cause.seconds }),

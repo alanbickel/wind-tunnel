@@ -43,6 +43,10 @@ const PARTS: KindHandlers<MessagePart, (nameOf: ComponentNames) => string> = {
     ({ componentId }) =>
     (nameOf) =>
       nameOf(componentId),
+  account:
+    ({ name }) =>
+    () =>
+      name,
   time:
     ({ atMs }) =>
     () =>

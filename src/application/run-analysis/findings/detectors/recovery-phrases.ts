@@ -1,12 +1,12 @@
-import type { LimitSize } from "../limit-ref";
-import { amountOf } from "../limit-ref";
+import type { AccountLimitName, LimitSize } from "../limit-ref";
+import { accountLimitMessage, amountOf } from "../limit-ref";
 import { at, component, duration, say, type Message } from "../message";
 import type { Phrases, Statement } from "../phrase";
 import type { Vocabulary } from "../vocabulary";
 
 /** What the peak belongs to: the account's limit, or the component's own. */
 function whose(s: LimitPeakedAfterStatement, v: Vocabulary): Message {
-  if (s.account !== undefined) return say`${s.account}`;
+  if (s.account !== undefined) return accountLimitMessage(s.account, v);
   return say`${component(s.componentId)}'s ${v.limit({ componentId: s.componentId, id: s.limitName })}`;
 }
 
@@ -28,10 +28,10 @@ export interface LimitPeakedAfterStatement extends Statement {
   readonly componentId: string;
   readonly limitName: string;
   /**
-   * The account's limit, e.g. "the default account's lambda concurrency",
-   * when the limit is the component's account's and not its own.
+   * The account's limit, worded "prod's Lambda concurrency", when the limit
+   * is the component's account's and not its own.
    */
-  readonly account?: string | undefined;
+  readonly account?: AccountLimitName | undefined;
   readonly limit: LimitSize;
   readonly peak: number;
 }

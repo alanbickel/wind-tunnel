@@ -74,7 +74,12 @@ describe("limit-refused's phrases", () => {
             statement: {
               kind: "account-limit-held-all",
               componentId: "fn-api",
-              account: "the default account's lambda concurrency",
+              account: {
+                accountId: "implicit-account",
+                accountName: "the default account",
+                type: "lambda",
+                name: "concurrency",
+              },
               limit: 100,
               coverage: { secondsOut: 3, secondsFailing: 3 },
               members: [
@@ -91,7 +96,12 @@ describe("limit-refused's phrases", () => {
             statement: {
               kind: "account-bucket-ran-out",
               componentId: "fn-api",
-              account: "Prod's lambda requestRate",
+              account: {
+                accountId: "g1",
+                accountName: "Prod",
+                type: "lambda",
+                name: "requestRate",
+              },
               limit: 500,
               coverage: { secondsOut: 1, secondsFailing: 4 },
               members: [

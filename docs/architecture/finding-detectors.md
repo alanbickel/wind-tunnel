@@ -82,6 +82,8 @@ Every phrase has both forms, with no fallback, so the phrasebook never knows who
 
 A component part holds the component's ID, never its name, so a finding still points at the component after a rename, and the panel can select it. The phrasebook doesn't name components: whoever formats the message does, with the lookup `componentNames` builds once per project. It shows the component's name, and adds the type's display name only where components of two types share the name: "orders (Lambda)" and "orders (DynamoDB)". A name is unique among its type's components (`validateComponents`), so that tells apart any two components except in a contrived case: a component whose own name is another's shown name, such as an API named "orders (DynamoDB)". The CLI builds the lookup from its registry; the run panel gets it from the `nameComponents` use case.
 
+An account part holds the account's ID and the name the run knew it by, for the same reason: the panel makes it a button that selects the account while the project still has it, and plain text once the account is gone. A sentence names an account's limit as "prod's Lambda concurrency", with the type's display name from the `typeNameOf` that `createPhrasebook` takes; the CLI and the panel each pass their registry's.
+
 A phrase gets a `Vocabulary` along with its statement: the words a component's type registers in the catalog for its rejection reasons and limits, the workflows' names, and `quote`, which words another statement in its short form. The verdict's summary quotes a degraded run's top warning that way. An ID with no words prints as it is; today every type's words are its raw IDs, such as `too-many-connections` and `queryWorkers`. A phrase never branches on a component's type.
 
 Wording is code, not text loaded from files: every word comes from a phrase or a type's `wording`. Wording one statement goes like this:
@@ -179,7 +181,7 @@ A detector that reads a limit holds a `LimitRef` ([`limit-ref.ts`](../../src/app
 
 The reason still belongs to the component that refused. limit-refused looks for the cause's reason among the component's own limits and the limits its account shares for its type, so one refusal can name an account's limit. For that limit the finding names the account and each member's share of the seconds with the failures, and recovery, no-headroom, and the verdict's closest-to-failing line say the account too:
 
-> fn-api was refused at prod's lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
+> fn-api was refused at prod's Lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
 
 The account is "the default account" for the components in no group, or the group's name; the type is the component type's ID, as the findings layer has no registry to look up a display name in. A limit of a component reads exactly as before. The detectors about one component's own state (waiting-holds-limit, bucket-drained, backlog) read `componentLimits`, the components' limits alone: an account's limit isn't a component's, and the refusals it causes are told at the account's limit by limit-refused.
 

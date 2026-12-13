@@ -1,4 +1,5 @@
 import type { FindingKey } from "../run-analysis/findings/finding";
+import type { FindingAccounts } from "../run-analysis/findings/finding-accounts";
 
 /**
  * What the user has selected on a project screen (UX design §4.1). The
@@ -98,4 +99,6 @@ export interface RunSelection {
 export interface FindingSelection {
   readonly kind: "finding";
   readonly key: FindingKey;
+  /** The accounts it's at, and the members it names, if its limit is an account's. */
+  readonly accounts: FindingAccounts;
 }

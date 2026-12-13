@@ -1,6 +1,7 @@
 import { useCallback, useReducer, useRef } from "react";
 import type { Selection } from "../../application/details/selection";
-import type { FindingKey } from "../../application/run-analysis/findings/finding";
+import type { Finding } from "../../application/run-analysis/findings/finding";
+import { accountsOfFinding } from "../../application/run-analysis/findings/finding-accounts";
 import { focusInDock } from "./dock/focus-in-dock";
 import {
   INITIAL_SCREEN_STATE,
@@ -87,7 +88,7 @@ export interface ProjectSelection {
    * diagram and nothing more: the run's explanation stays, the focus stays
    * on the finding, and the opener isn't changed (UX design §5).
    */
-  readonly selectFinding: (key: FindingKey) => void;
+  readonly selectFinding: (finding: Finding) => void;
   /**
    * Clears the selection, so the inspector shows the project's overview,
    * leaving the focus where it is.
@@ -172,9 +173,16 @@ function useRunSelecting({
     dispatch({ kind: "run" });
   }, [request, dispatch]);
   const selectFinding = useCallback(
-    (key: FindingKey) => {
+    (finding: Finding) => {
       request(undefined);
-      dispatch({ kind: "select", selection: { kind: "finding", key } });
+      dispatch({
+        kind: "select",
+        selection: {
+          kind: "finding",
+          key: finding.key,
+          accounts: accountsOfFinding(finding),
+        },
+      });
     },
     [request, dispatch],
   );

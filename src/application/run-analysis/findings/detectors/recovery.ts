@@ -1,5 +1,5 @@
 import { runFinished, type RunSoFar } from "../../run-so-far";
-import { accountLimitLabel, isAccountRef, limitUseIn } from "../limit-ref";
+import { accountLimitName, isAccountRef, limitUseIn } from "../limit-ref";
 import type { FailureCause } from "./failure-causes";
 import type { RefusedLimit } from "./limit-refused";
 import type {
@@ -57,7 +57,7 @@ function peakAfter({
     componentId: cause.componentId,
     limitName: use.name,
     account: isAccountRef(ref)
-      ? accountLimitLabel(run.project, ref)
+      ? accountLimitName(run.project, ref)
       : undefined,
     limit: { kind: use.kind, limit: use.limit },
     peak,

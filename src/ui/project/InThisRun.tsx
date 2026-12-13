@@ -7,7 +7,14 @@ import {
 import type { Finding } from "../../application/run-analysis/findings/finding";
 import type { FindingsWording } from "../../application/run-analysis/findings/findings-wording";
 import { SEVERITY_LABELS } from "../../application/run-analysis/findings/message-format";
+import {
+  accountInRun,
+  sharedLimitsOf,
+} from "../../application/run-analysis/account-in-run";
 import { StatusBadge } from "../diagram/StatusBadge";
+import type { AccountLinks } from "../run/account-links";
+import { AccountGauges } from "./AccountGauges";
+import { useDisplayNames } from "./useDisplayNames";
 import { MessageText } from "../run/MessageText";
 import { RunColumn } from "../run/RunLines";
 import type { RunMeaning } from "../run/useRunFindings";
@@ -24,6 +31,8 @@ export interface ThisRun {
   readonly going: boolean;
   /** Selects the run, as the verdict does (UX design §5, rule 4). */
   readonly onSelectRun: () => void;
+  /** Selects an account the run names, if the project still has it. */
+  readonly accounts: AccountLinks;
 }
 
 export interface InThisRunProps {
@@ -53,6 +62,7 @@ export function InThisRun({ componentId, name, thisRun }: InThisRunProps) {
       <RunColumn outOfDate={outOfDate}>
         <div className={styles.body}>
           <Part part={part} name={name} {...thisRun} />
+          <SharedInAccount componentId={componentId} thisRun={thisRun} />
           <p className={styles.line}>
             <Button variant="link" onClick={onSelectRun}>
               See the run
@@ -61,6 +71,101 @@ export function InThisRun({ componentId, name, thisRun }: InThisRunProps) {
         </div>
       </RunColumn>
     </section>
+  );
+}
+
+interface AccountInThisRunProps {
+  /** The account's ID in the run: the group's, or the implicit account's. */
+  readonly accountId: string;
+  readonly thisRun: ThisRun;
+}
+
+/**
+ * An account's part of the run on screen, at the end of its inspector: the
+ * limits that refused, each shared limit's gauge, and "See the run". The
+ * default account's has the same.
+ */
+export function AccountInThisRun({
+  accountId,
+  thisRun,
+}: AccountInThisRunProps) {
+  const headingId = useId();
+  const { meaning, outOfDate, onSelectRun } = thisRun;
+  const typeNameOf = useDisplayNames();
+  const part = useMemo(
+    () =>
+      accountInRun(meaning.run, accountId, {
+        typeNameOf,
+        nameOf: meaning.wording.nameOf,
+      }),
+    [meaning, accountId, typeNameOf],
+  );
+  return (
+    <section aria-labelledby={headingId} className={styles.section}>
+      <h5 id={headingId} className={styles.heading}>
+        In this run
+      </h5>
+      <RunColumn outOfDate={outOfDate}>
+        <div className={styles.body}>
+          {part.refusals.map((line) => (
+            <p key={line} className={styles.line}>
+              <span aria-hidden="true">■ </span>
+              {line}
+            </p>
+          ))}
+          <AccountGauges limits={part.limits} />
+          <p className={styles.line}>
+            <Button variant="link" onClick={onSelectRun}>
+              See the run
+            </Button>
+          </p>
+        </div>
+      </RunColumn>
+    </section>
+  );
+}
+
+interface SharedInAccountProps {
+  readonly componentId: string;
+  readonly thisRun: ThisRun;
+}
+
+/**
+ * The gauges of the account limits a member takes from, headed "Shared in",
+ * with the account as a link; nothing for a component whose type shares
+ * none, or that the run didn't have.
+ */
+function SharedInAccount({ componentId, thisRun }: SharedInAccountProps) {
+  const { meaning, accounts } = thisRun;
+  const typeNameOf = useDisplayNames();
+  const shared = useMemo(
+    () =>
+      sharedLimitsOf(meaning.run, componentId, {
+        typeNameOf,
+        nameOf: meaning.wording.nameOf,
+      }),
+    [meaning, componentId, typeNameOf],
+  );
+  if (shared === undefined) return null;
+  return (
+    <div className={styles.shared}>
+      <p className={styles.line}>
+        Shared in{" "}
+        {accounts.has(shared.accountId) ? (
+          <Button
+            variant="link"
+            onClick={() => {
+              accounts.select(shared.accountId);
+            }}
+          >
+            {shared.accountName}
+          </Button>
+        ) : (
+          shared.accountName
+        )}
+      </p>
+      <AccountGauges limits={shared.limits} />
+    </div>
   );
 }
 

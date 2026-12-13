@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { Node, NodeProps } from "@xyflow/react";
 import styles from "./GroupBoundary.module.css";
-import type { DiagramGroupKind } from "./diagram-model";
+import type { DiagramGroupKind, DiagramStatus } from "./diagram-model";
+import { StatusBadge } from "./StatusBadge";
 import { GROUP_NODE_TYPE, groupDescriptionIdOf } from "./group-node";
 
 /** What a group's boundary carries: the group, its kind and name for the band, and what a screen reader is told to do with it. */
@@ -11,6 +12,8 @@ interface GroupBoundaryData extends Record<string, unknown> {
   readonly kind: DiagramGroupKind;
   /** Whether an account's band says "▲ over-reserved". */
   readonly overReserved: boolean;
+  /** An account's badge from the run on screen; undefined for none. */
+  readonly status: DiagramStatus | undefined;
   /** Undefined for a boundary that can't be selected (a read-only diagram's). */
   readonly description: string | undefined;
 }
@@ -41,10 +44,16 @@ function CloudIcon() {
 const BANDS: Record<DiagramGroupKind, (data: GroupBoundaryData) => ReactNode> =
   {
     visual: ({ label }) => label,
-    account: ({ label, overReserved }) => (
+    account: ({ label, overReserved, status }) => (
       <>
         <CloudIcon />
         {label} <span className={styles.accountKind}>· Account</span>
+        {status !== undefined && (
+          <>
+            {" "}
+            <StatusBadge status={status} />
+          </>
+        )}
         {overReserved && (
           <>
             {" "}

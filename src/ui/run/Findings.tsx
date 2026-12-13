@@ -9,6 +9,7 @@ import type { FindingText } from "./finding-text";
 import { FixList } from "./FindingDetails";
 import { FindingList } from "./FindingItem";
 import styles from "./Findings.module.css";
+import { AccountLinksContext } from "./account-links";
 import { MessageText } from "./MessageText";
 
 export interface FindingsProps {
@@ -30,21 +31,23 @@ export function Findings({ findings, wording, selecting }: FindingsProps) {
   const headingId = useId();
   const text = useFindingText(wording);
   return (
-    <section
-      aria-labelledby={headingId}
-      className={styles.findings}
-      onKeyDown={(event) => {
-        clearOnEscape(event, selecting);
-      }}
-    >
-      <VerdictLines
-        verdict={findings.verdict}
-        headingId={headingId}
-        text={text}
-      />
-      <Why findings={findings} text={text} selecting={selecting} />
-      <Try findings={findings} text={text} />
-    </section>
+    <AccountLinksContext value={selecting.accounts}>
+      <section
+        aria-labelledby={headingId}
+        className={styles.findings}
+        onKeyDown={(event) => {
+          clearOnEscape(event, selecting);
+        }}
+      >
+        <VerdictLines
+          verdict={findings.verdict}
+          headingId={headingId}
+          text={text}
+        />
+        <Why findings={findings} text={text} selecting={selecting} />
+        <Try findings={findings} text={text} />
+      </section>
+    </AccountLinksContext>
   );
 }
 

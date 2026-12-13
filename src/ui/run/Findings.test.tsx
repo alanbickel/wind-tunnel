@@ -167,7 +167,7 @@ describe("Findings", () => {
     const calls: string[] = [];
     const selecting: FindingSelecting = {
       selected: failure.key,
-      onSelect: (key) => calls.push(`select ${key.kind}`),
+      onSelect: ({ key }) => calls.push(`select ${key.kind}`),
       onClear: () => calls.push("clear"),
       isGone: () => false,
     };

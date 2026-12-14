@@ -45,18 +45,20 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
    - A ratio the rate and TTL can't reach (one key, and still below it) is capped there.
 
    The run reports the share it got next to the one set (decision 4), with the reason where they differ.
-5. **The cache is off when either setting is 0.** It does no lookups, and every call is made. A TTL of 0 turns the cache off in AWS too.
+5. **A cache does no lookups when either setting is 0, and every call is made.** The two zeros mean different things, and the run reports them differently:
+   - **A TTL of 0 disables the cache,** as it does in AWS. That's a setting AWS has, so the result is what AWS would do, and the run reports the cache as disabled.
+   - **A hit ratio of 0 means the application's hit share isn't set yet.** The cache is on in AWS, but the model doesn't know how often it hits, so it shows the worst case. The run reports that no hit ratio is set, so every call was made, and points to the setting.
 
 ### 3. TTLs default to AWS's; hit ratios default to 0
 
 1. **`ttlSeconds` defaults to the owner type's AWS default,** where AWS defines one: 300 s for API Gateway's Lambda authorizer, and CloudFront's default TTL. ElastiCache's default is the implementing issue's choice, marked as an Assumption, since its TTL is the application's.
-2. **`hitRatio` defaults to 0, for every type.** A hit ratio has no AWS default, and a guessed one would put a made-up number into every run. So a new cache is off until you set a ratio, and a run with the defaults shows the worst case, every call made. The settings panel says the TTL has no effect until a ratio is set, and the run says a cache with no ratio missed every call because no ratio is set, not because of the model.
+2. **`hitRatio` defaults to 0, for every type.** A hit ratio has no AWS default, and a guessed one would put a made-up number into every run. So a new cache makes every call until you set a ratio, and a run with the defaults shows the worst case. The settings panel says the TTL has no effect until a ratio is set. The run says every call was made because no ratio is set, not because the cache is disabled (decision 2.5), so the result isn't mistaken for what AWS would do.
 3. **The settings are stored only where they differ from the defaults,** on the guarded step, as request settings are (ADR-0024).
 
 ### 4. A run reports each cache's lookups, and hits plus misses add up to them
 
-1. **The engine emits a lookup event** for each lookup, with the guarded step, its owner, and whether it hit. A cache that's off emits none.
-2. **Each guarded call's cache reports, per tick and for the run:** lookups, hits, and misses, with hits + misses = lookups. It also reports its settings, the key count it worked out, and the hit share it got.
+1. **The engine emits a lookup event** for each lookup, with the guarded step, its owner, and whether it hit. A cache with either setting at 0 emits none.
+2. **Each guarded call's cache reports, per tick and for the run:** lookups, hits, and misses, with hits + misses = lookups. It also reports its settings, the key count it worked out, the hit share it got, and its state: caching, disabled (TTL 0), or no hit ratio set (decision 2.5).
 3. **Misses are the calls made.** A lookup happens once per call, before its first attempt, so the guarded component's arrivals from that call are its misses plus their retries. The reconciliation tests check both sums, per tick and over the run.
 4. **A hit isn't an arrival at the guarded component.** It never reaches it, so it isn't counted in its arrivals, and the component's own totals still reconcile. It's counted under the cache's owner.
 
@@ -74,5 +76,5 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 - **The calibration depends on the planned rate,** so changing the workload's profile or mix changes a cache's key count. That's honest (the same users calling more often do hit more), but it's another way an edit to the workload changes results that look unrelated to it.
 - **Uniform keys, calibration at the mean planned rate, no coalescing of concurrent misses, and an empty cache at the start** are simplifications. The implementing PR records them as fidelity entries on the [engine page](../design/fidelity/engine-and-edges.md), with whether each is Documented, Observed, or an Assumption.
 - **A new field on `Step`.** The guard belongs to the step itself, so it's one of the fields `withCalls`, `removeStep`, and `setStepSetting` must name when they rebuild a step (CONTRIBUTING's Gotchas). Saved projects need no migration: the field is optional.
-- **A hit ratio of 0 by default** means the auth-path template ([#430](https://github.com/alanbickel/wind-tunnel/issues/430)) sets its own ratio to show the cache as the fix. A project without one shows every call made, which is the worst case, never an optimistic one.
+- **A hit ratio of 0 by default** means the auth-path template ([#430](https://github.com/alanbickel/wind-tunnel/issues/430)) sets its own ratio to show the cache as the fix. A project without one shows every call made, which is the worst case, never an optimistic one, and says the ratio isn't set rather than that the cache is disabled.
 - **Follow-up work:** the primitive in the engine, its metrics, and its tests come next, used first by the authorizer cache ([#429](https://github.com/alanbickel/wind-tunnel/issues/429)). The UI shows a cache's settings and its results where the run's results design puts them.

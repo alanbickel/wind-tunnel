@@ -129,11 +129,12 @@ describe("selectionOnArchitecture", () => {
       edgeIds: [],
       groupIds: ["prod"],
     });
-    expect(selectionOnArchitecture(withGroup, at("implicit-account")).ringed)
-      .toEqual({ componentIds: ["fn", "writer"], edgeIds: [], groupIds: [] });
-    expect(selectionOnArchitecture(project, at("prod")).ringed.groupIds).toEqual(
-      [],
-    );
+    expect(
+      selectionOnArchitecture(withGroup, at("implicit-account")).ringed,
+    ).toEqual({ componentIds: ["fn", "writer"], edgeIds: [], groupIds: [] });
+    expect(
+      selectionOnArchitecture(project, at("prod")).ringed.groupIds,
+    ).toEqual([]);
   });
 
   // Fails if the path leaves out async work or a call's own calls, takes in

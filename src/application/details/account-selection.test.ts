@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  IMPLICIT_ACCOUNT_ID,
-  type Project,
-} from "../../domain/model/project";
+import { IMPLICIT_ACCOUNT_ID, type Project } from "../../domain/model/project";
 import { accountSelection } from "./account-selection";
 
 const project: Project = {
@@ -11,9 +8,7 @@ const project: Project = {
   architecture: {
     components: [],
     edges: [],
-    accountGroups: [
-      { id: "prod", name: "prod", componentIds: [], quotas: {} },
-    ],
+    accountGroups: [{ id: "prod", name: "prod", componentIds: [], quotas: {} }],
   },
   workflows: [],
   workloads: [],

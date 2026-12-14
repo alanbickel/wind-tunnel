@@ -176,7 +176,9 @@ export function limitTitle(
   const { owner, ownerLabel, name } = peak;
   if (owner.kind === "component") return `${ownerLabel} ${name}`;
   const account =
-    owner.accountId === IMPLICIT_ACCOUNT_ID ? DEFAULT_ACCOUNT_TITLE : ownerLabel;
+    owner.accountId === IMPLICIT_ACCOUNT_ID
+      ? DEFAULT_ACCOUNT_TITLE
+      : ownerLabel;
   return `${account} · ${typeNameOf(owner.type)} ${name}`;
 }
 

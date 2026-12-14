@@ -31,7 +31,10 @@ function atAccount(
   accountId: string,
   members: readonly AccountMember[],
 ): FindingAccounts {
-  return { accountIds: [accountId], memberIds: members.map((m) => m.componentId) };
+  return {
+    accountIds: [accountId],
+    memberIds: members.map((m) => m.componentId),
+  };
 }
 
 /** What each statement that can name an account's limit names. */
@@ -42,7 +45,9 @@ const ACCOUNTS_OF: KindHandlers<AccountStatement, FindingAccounts> = {
     s.account === undefined ? NONE : atAccount(s.account.accountId, []),
 };
 
-function isAccountStatement(statement: Statement): statement is AccountStatement {
+function isAccountStatement(
+  statement: Statement,
+): statement is AccountStatement {
   return Object.hasOwn(ACCOUNTS_OF, statement.kind);
 }
 

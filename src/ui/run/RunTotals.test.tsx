@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render as renderPlain, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render as renderPlain,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { UseCasesProvider } from "../app/UseCasesProvider";

@@ -56,9 +56,7 @@ function peakAfter({
     kind: "limit-peaked-after",
     componentId: cause.componentId,
     limitName: use.name,
-    account: isAccountRef(ref)
-      ? accountLimitName(run.project, ref)
-      : undefined,
+    account: isAccountRef(ref) ? accountLimitName(run.project, ref) : undefined,
     limit: { kind: use.kind, limit: use.limit },
     peak,
   };

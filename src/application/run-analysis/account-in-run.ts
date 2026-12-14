@@ -6,18 +6,9 @@ import {
   type AccountLimitPeak,
 } from "./limit-peaks";
 import type { RunSoFar } from "./run-so-far";
-import {
-  exhaustedIn,
-  refOfPeak,
-  limitUseIn,
-} from "./findings/limit-ref";
-import {
-  accountOf,
-  membersOf,
-  type AccountMember,
-} from "./findings/account-members";
+import { exhaustedIn, refOfPeak, limitUseIn } from "./findings/limit-ref";
+import { accountOf, membersOf } from "./findings/account-members";
 import { spanOf } from "./findings/time-window";
-import type { MetricsSnapshot } from "../../domain/metrics/metrics-snapshot";
 
 /** How an account did in the run so far, from its own limits only. */
 export type AccountStatus = "refused" | "waited" | undefined;
@@ -41,13 +32,21 @@ export interface AccountRunLimit {
    */
   readonly fullWindow: string | undefined;
   /**
-   * For a concurrency limit: each member's peak in progress in the second of
-   * the account's peak, largest first: "At the peak: fn-orders 870,
-   * fn-authorizer 130." Undefined for a bucket, which has no members' slots.
+   * For a concurrency limit: each member's slots at the end of the first
+   * second that ended with the account at its peak, largest first: "At the
+   * peak: fn-orders 870, fn-authorizer 130." Undefined for a bucket, which has
+   * no members' slots, or if no second ended at the peak.
    */
   readonly atThePeak: string | undefined;
-  /** The members' peaks the line quotes, in the order it does. */
-  readonly members: readonly AccountMember[];
+  /** The members' slots the line quotes, in its order; they add up to `peak`. */
+  readonly atPeak: readonly MemberAtPeak[];
+}
+
+/** One member's slots at the end of the second the account's limit ended at its peak. */
+export interface MemberAtPeak {
+  readonly componentId: string;
+  /** Its requests in progress at the second's end: one slot each. */
+  readonly inProgress: number;
 }
 
 /** What an account's inspector says of the run. */
@@ -67,22 +66,27 @@ export interface AccountWords {
   readonly nameOf: ComponentNames;
 }
 
+/** The run, and the account to describe. */
+export interface AccountInRunInput {
+  readonly run: RunSoFar;
+  readonly accountId: string;
+}
+
 /**
  * What the run did to one account's limits: its status, the limits that
  * refused, and each limit's gauge. Every account that the run reported has
  * one, the default account included.
  */
 export function accountInRun(
-  run: RunSoFar,
-  accountId: string,
+  { run, accountId }: AccountInRunInput,
   words: AccountWords,
 ): AccountInRun {
-  const refused = refusedByLimit(run, accountLimitPeaks(run), accountId);
+  const refused = refusedByLimit(run, peaksOf(run, accountId));
   return {
     status: statusOfPeaks(refused),
     refusals: refused
       .filter((r) => r.refused > 0)
-      .map(({ peak, refused: n }) => refusalLine(peak, n, words)),
+      .map((r) => refusalLine(r, words)),
     limits: refused.map(({ peak }) => limitOfPeak({ run, peak }, words)),
   };
 }
@@ -95,50 +99,68 @@ export interface SharedLimits {
   readonly limits: readonly AccountRunLimit[];
 }
 
+/** The run, and the component whose shared limits to show. */
+export interface SharedLimitsInput {
+  readonly run: RunSoFar;
+  readonly componentId: string;
+}
+
 /**
- * The gauges of the account limits a component's type shares in its account,
- * for its In this run; undefined if the component isn't in the run or its
- * type has no account limits.
+ * The gauges of the account limits a component takes from, for its In this
+ * run; undefined if it takes from none: it isn't in the run, its type has no
+ * account limits, or it has its own (a function with reserved concurrency).
  */
 export function sharedLimitsOf(
-  run: RunSoFar,
-  componentId: string,
+  { run, componentId }: SharedLimitsInput,
   words: AccountWords,
 ): SharedLimits | undefined {
-  const component = run.project.architecture.components.find(
-    (c) => c.id === componentId,
-  );
-  if (component === undefined) return undefined;
   const accountId = accountOf(run.project, componentId);
-  const limits = accountInRun(run, accountId, words).limits.filter(
-    (l) => l.type === component.type,
+  const takes = takenBy({ run, componentId });
+  const limits = accountInRun({ run, accountId }, words).limits.filter((l) =>
+    takes.has(l.id),
   );
   if (limits.length === 0) return undefined;
-  return { accountId, accountName: accountLabel(run.project, accountId), limits };
+  return {
+    accountId,
+    accountName: accountLabel(run.project, accountId),
+    limits,
+  };
+}
+
+/** The IDs of its account's limit peaks whose members include the component. */
+function takenBy({ run, componentId }: SharedLimitsInput): Set<string> {
+  const accountId = accountOf(run.project, componentId);
+  const latest = run.snapshots.at(-1)?.accounts[accountId]?.limits ?? [];
+  const types = new Set(
+    latest.filter((u) => u.memberIds.includes(componentId)).map((u) => u.type),
+  );
+  const peaks = peaksOf(run, accountId).filter((p) => types.has(p.owner.type));
+  return new Set(peaks.map((p) => p.id));
 }
 
 /** The status of every account that has one, by account ID. */
 export function accountStatuses(
   run: RunSoFar,
 ): ReadonlyMap<string, Exclude<AccountStatus, undefined>> {
-  const peaks = accountLimitPeaks(run);
-  const ids = new Set(peaks.map((p) => p.owner.accountId));
+  const ids = new Set(accountLimitPeaks(run).map((p) => p.owner.accountId));
   const statuses = [...ids].flatMap((id) => {
-    const status = statusOfPeaks(refusedByLimit(run, peaks, id));
+    const status = statusOfPeaks(refusedByLimit(run, peaksOf(run, id)));
     return status === undefined ? [] : [[id, status] as const];
   });
   return new Map(statuses);
 }
 
-/** Each of the account's limits with the requests it refused. */
+/** The account's limit peaks, in `limitPeaks`'s order. */
+function peaksOf(run: RunSoFar, accountId: string): AccountLimitPeak[] {
+  return accountLimitPeaks(run).filter((p) => p.owner.accountId === accountId);
+}
+
+/** Each limit with the requests it refused. */
 function refusedByLimit(
   run: RunSoFar,
   peaks: readonly AccountLimitPeak[],
-  accountId: string,
 ): PeakRefused[] {
-  return peaks
-    .filter((p) => p.owner.accountId === accountId)
-    .map((peak) => ({ peak, refused: refusedIn(run, peak) }));
+  return peaks.map((peak) => ({ peak, refused: refusedIn(run, peak) }));
 }
 
 /** A limit and the requests it refused over the run. */
@@ -170,8 +192,7 @@ function labelOf(peak: AccountLimitPeak, words: AccountWords): string {
 }
 
 function refusalLine(
-  peak: AccountLimitPeak,
-  refused: number,
+  { peak, refused }: PeakRefused,
   words: AccountWords,
 ): string {
   const noun = refused === 1 ? "request" : "requests";
@@ -191,7 +212,7 @@ function limitOfPeak(
   const share = peak.peakShare;
   const percent = share === undefined ? 0 : Math.floor(100 * share + 1e-9);
   const concurrent = peak.kind === "concurrency";
-  const members = concurrent ? membersAtPeak(run, peak) : [];
+  const atPeak = concurrent ? membersAtPeak(run, peak) : [];
   return {
     id: peak.id,
     type: peak.owner.type,
@@ -201,8 +222,8 @@ function limitOfPeak(
     readout: `${count(Math.round(peak.peak))} of ${count(peak.limit)} · ${String(percent)}%`,
     full: peak.limit > 0 && peak.peak >= peak.limit,
     fullWindow: concurrent ? fullWindowOf(run, peak) : undefined,
-    atThePeak: atThePeakOf(members, words),
-    members,
+    atThePeak: atThePeakOf(atPeak, words),
+    atPeak,
   };
 }
 
@@ -212,9 +233,7 @@ function fullWindowOf(
   peak: AccountLimitPeak,
 ): string | undefined {
   const ref = refOfPeak(peak);
-  const out = run.snapshots.flatMap((s, i) =>
-    exhaustedIn(s, ref) ? [i] : [],
-  );
+  const out = run.snapshots.flatMap((s, i) => (exhaustedIn(s, ref) ? [i] : []));
   const first = out[0];
   const last = out.at(-1);
   if (first === undefined || last === undefined) return undefined;
@@ -222,29 +241,35 @@ function fullWindowOf(
   return `All in use from ${seconds(fromMs)} s to ${seconds(toMs)} s.`;
 }
 
-/** The members' parts in the first second the limit was at its peak, largest first. */
-function membersAtPeak(
-  run: RunSoFar,
-  peak: AccountLimitPeak,
-): AccountMember[] {
+/**
+ * The members' slots at the end of the first second that ended with the
+ * account at its peak, largest first. A member's slots are its requests in
+ * progress, so they add up to the account's. The peak is the most held at
+ * once, which a second need not end at; then there's no such second, and none.
+ */
+function membersAtPeak(run: RunSoFar, peak: AccountLimitPeak): MemberAtPeak[] {
   const ref = refOfPeak(peak);
-  const index = run.snapshots.findIndex(
-    (s: MetricsSnapshot) => limitUseIn(s, ref)?.peak === peak.peak,
+  const second = run.snapshots.find(
+    (s) => limitUseIn(s, ref)?.current === peak.peak,
   );
-  if (index < 0) return [];
+  if (second === undefined) return [];
   const owner = { accountId: peak.owner.accountId, type: peak.owner.type };
-  return membersOf({ run, owner, seconds: [index] })
-    .filter((m) => m.peakInProgress > 0)
-    .sort((a, b) => b.peakInProgress - a.peakInProgress);
+  return membersOf({ run, owner })
+    .map(({ componentId }) => ({
+      componentId,
+      inProgress: second.components[componentId]?.inProgress ?? 0,
+    }))
+    .filter((m) => m.inProgress > 0)
+    .sort((a, b) => b.inProgress - a.inProgress);
 }
 
 function atThePeakOf(
-  members: readonly AccountMember[],
+  members: readonly MemberAtPeak[],
   { nameOf }: AccountWords,
 ): string | undefined {
   if (members.length === 0) return undefined;
   const parts = members.map(
-    (m) => `${nameOf(m.componentId)} ${count(Math.round(m.peakInProgress))}`,
+    (m) => `${nameOf(m.componentId)} ${count(m.inProgress)}`,
   );
   return `At the peak: ${parts.join(", ")}.`;
 }

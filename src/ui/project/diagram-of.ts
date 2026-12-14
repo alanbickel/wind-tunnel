@@ -57,7 +57,11 @@ export function diagramOf(
       }),
     ),
     edges: edges.map(({ id, from, to }) => ({ id, source: from, target: to })),
-    groups: groupsOf({ architecture: project.architecture, layout, ...options }),
+    groups: groupsOf({
+      architecture: project.architecture,
+      layout,
+      ...options,
+    }),
   };
 }
 

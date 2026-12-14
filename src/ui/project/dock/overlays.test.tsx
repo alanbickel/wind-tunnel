@@ -2,10 +2,11 @@
 import {
   cleanup,
   fireEvent,
-  render,
+  render as renderPlain,
   screen,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Selection } from "../../../application/details/selection";
 import type { RunSoFar } from "../../../application/run-analysis/run-so-far";
@@ -17,6 +18,15 @@ import type { ProjectSelection } from "../useSelection";
 import type { OverlayProps } from "./overlay";
 import { OVERLAY_KEYS, OVERLAYS } from "./overlays";
 import { RunOverlay } from "./RunOverlay";
+import { UseCasesProvider } from "../../app/UseCasesProvider";
+import { fakeUseCases } from "../../app/testing/fake-use-cases";
+
+/** Renders with the use cases that name a component type, as the run's limits do. */
+function render(ui: ReactNode) {
+  return renderPlain(
+    <UseCasesProvider useCases={fakeUseCases()}>{ui}</UseCasesProvider>,
+  );
+}
 
 const { project } = sampleRecord;
 const [steady] = project.workloads;

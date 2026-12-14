@@ -24,7 +24,11 @@ export function AccountGauges({ limits }: AccountGaugesProps) {
   );
 }
 
-function Gauge({ limit }: { readonly limit: AccountRunLimit }) {
+interface GaugeProps {
+  readonly limit: AccountRunLimit;
+}
+
+function Gauge({ limit }: GaugeProps) {
   const share = limit.limit === 0 ? 0 : Math.min(1, limit.peak / limit.limit);
   return (
     <>
@@ -50,7 +54,7 @@ function Gauge({ limit }: { readonly limit: AccountRunLimit }) {
   );
 }
 
-function GaugeNotes({ limit }: { readonly limit: AccountRunLimit }) {
+function GaugeNotes({ limit }: GaugeProps) {
   const notes = [limit.fullWindow, limit.atThePeak].filter(
     (note) => note !== undefined,
   );

@@ -8,11 +8,7 @@
 export type Message = readonly MessagePart[];
 
 export type MessagePart =
-  | TextPart
-  | NumberPart
-  | ComponentPart
-  | AccountPart
-  | TimePart;
+  TextPart | NumberPart | ComponentPart | AccountPart | TimePart;
 
 export interface TextPart {
   readonly kind: "text";

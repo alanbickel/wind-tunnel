@@ -183,7 +183,7 @@ The reason still belongs to the component that refused. limit-refused looks for 
 
 > fn-api was refused at prod's Lambda concurrency: all 1,000 slots were held in every second with these failures. In those seconds fn-api started 67,700 requests and peaked at 990 in progress and fn-writer started 10,892 requests and peaked at 15 in progress.
 
-The account is "the default account" for the components in no group, or the group's name; the type is the component type's ID, as the findings layer has no registry to look up a display name in. A limit of a component reads exactly as before. The detectors about one component's own state (waiting-holds-limit, bucket-drained, backlog) read `componentLimits`, the components' limits alone: an account's limit isn't a component's, and the refusals it causes are told at the account's limit by limit-refused.
+The account is "the default account" for the components in no group, or the group's name; the type is its display name, from the `typeNameOf` the phrasebook is given (the evidence label, `accountLimitLabel`, still uses the raw ID). A limit of a component reads exactly as before. The detectors about one component's own state (waiting-holds-limit, bucket-drained, backlog) read `componentLimits`, the components' limits alone: an account's limit isn't a component's, and the refusals it causes are told at the account's limit by limit-refused.
 
 ## Adding a detector
 

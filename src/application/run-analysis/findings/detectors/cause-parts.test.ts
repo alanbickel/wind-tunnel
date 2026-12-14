@@ -37,7 +37,12 @@ describe("cause-parts at an account's limit", () => {
     expect(refusalReasons(throttled, refusal)[0]).toEqual({
       kind: "account-limit-held-all",
       componentId: "fn",
-      account: "Prod's lambda concurrency",
+      account: {
+        accountId: "prod",
+        accountName: "Prod",
+        type: "lambda",
+        name: "concurrency",
+      },
       limit: 10,
       coverage: { secondsOut: 2, secondsFailing: 2 },
       members: [

@@ -11,11 +11,12 @@ import {
 } from "../../application/run-analysis/run-totals";
 import {
   limitPeaks,
-  ownerName,
+  limitTitle,
   type LimitPeak,
   type RateFlow,
 } from "../../application/run-analysis/limit-peaks";
 import type { LimitUse } from "../../domain/metrics/metrics-snapshot";
+import { useDisplayNames } from "../project/useDisplayNames";
 import styles from "./RunTotals.module.css";
 
 const WORKFLOW_COLUMNS: readonly CountsColumn<WorkflowTotals>[] = [
@@ -52,9 +53,12 @@ const LIMIT_COLUMNS: readonly CountsColumn<LimitRow>[] = [
   { header: "Busiest flow", value: (r) => flow(r.flow) },
 ];
 
-function limitRow(peak: LimitPeak): LimitRow {
+function limitRow(
+  peak: LimitPeak,
+  typeNameOf: (type: string) => string,
+): LimitRow {
   const unit = LIMIT_UNITS[peak.kind];
-  return { ...peak, label: `${ownerName(peak)} ${peak.name}${unit}` };
+  return { ...peak, label: `${limitTitle(peak, typeNameOf)}${unit}` };
 }
 
 function flow(rate: RateFlow | undefined): string {
@@ -174,7 +178,11 @@ function ComponentWork({ run }: RunTotalsProps) {
  */
 function LimitTotals({ run }: RunTotalsProps) {
   const headingId = useId();
-  const limits = useMemo(() => limitPeaks(run).map(limitRow), [run]);
+  const typeNameOf = useDisplayNames();
+  const limits = useMemo(
+    () => limitPeaks(run).map((peak) => limitRow(peak, typeNameOf)),
+    [run, typeNameOf],
+  );
   if (limits.length === 0) return null;
   return (
     <div>

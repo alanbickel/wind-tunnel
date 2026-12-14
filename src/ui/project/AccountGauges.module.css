@@ -1,0 +1,43 @@
+.gauges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--prose-max-width);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.name {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.readout,
+.note {
+  margin: 0;
+}
+
+/* The bar: the whole of the limit, filled to the peak. Full is the error
+   color; below it, the ok color. */
+.meter {
+  block-size: var(--space-2);
+  border: var(--line-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.fill {
+  block-size: 100%;
+  background: var(--color-status-ok);
+}
+
+.meter[data-full] .fill {
+  background: var(--color-status-error);
+}

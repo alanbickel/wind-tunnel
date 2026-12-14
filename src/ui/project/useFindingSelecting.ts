@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { accountSelection } from "../../application/details/account-selection";
 import type { Project } from "../../domain/model/project";
 import type { FindingSelecting } from "../run/finding-selecting";
 import type { ProjectSelection } from "./useSelection";
@@ -12,7 +13,7 @@ export function useFindingSelecting(
   project: Project,
   selecting: ProjectSelection,
 ): FindingSelecting {
-  const { selection, selectFinding, close: clear } = selecting;
+  const { selection, selectFinding, select, close: clear } = selecting;
   const selected = selection?.kind === "finding" ? selection.key : undefined;
   return useMemo(
     () => ({
@@ -21,7 +22,14 @@ export function useFindingSelecting(
       onClear: clear,
       isGone: ({ componentId }) =>
         !project.architecture.components.some((c) => c.id === componentId),
+      accounts: {
+        has: (id) => accountSelection(project, id) !== undefined,
+        select: (id) => {
+          const account = accountSelection(project, id);
+          if (account !== undefined) select(account);
+        },
+      },
     }),
-    [project, selected, selectFinding, clear],
+    [project, selected, selectFinding, select, clear],
   );
 }

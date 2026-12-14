@@ -3,6 +3,11 @@
   font-family: var(--font-family-mono);
 }
 
+/* An account's name where it can't be selected: set apart, as a name is. */
+.account {
+  font-weight: var(--font-weight-bold);
+}
+
 /* A moment in the run: kept on one line, so "14 s" never splits. */
 .time {
   font-weight: var(--font-weight-bold);

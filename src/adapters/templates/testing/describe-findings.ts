@@ -161,7 +161,11 @@ function readRunOf(getRun: RunGetter): ReadRunGetter {
       run,
       findings: findRun({ project, workloadId, snapshots }, detectors),
       wording: {
-        phrasebook: createPhrasebook({ project, detectors }),
+        phrasebook: createPhrasebook({
+          project,
+          detectors,
+          typeNameOf: (type) => registry.get(type)?.displayName ?? type,
+        }),
         nameOf: componentNames(project, registry),
       },
     };

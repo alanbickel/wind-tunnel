@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render as renderPlain,
+  screen,
+  within,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { UseCasesProvider } from "../app/UseCasesProvider";
+import { fakeUseCases } from "../app/testing/fake-use-cases";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { sampleSnapshot } from "../../application/testing/sample-snapshots";
 import type {
@@ -10,6 +18,13 @@ import type {
 import { RunTotals } from "./RunTotals";
 
 const { project } = sampleRecord;
+
+/** Renders with the use cases that name a component type. */
+function render(ui: ReactNode) {
+  return renderPlain(
+    <UseCasesProvider useCases={fakeUseCases()}>{ui}</UseCasesProvider>,
+  );
+}
 
 const concurrency = (peak: number): LimitUse => ({
   kind: "concurrency",
@@ -116,10 +131,10 @@ describe("RunTotals", () => {
       <RunTotals run={{ project: grouped, workloadId: "steady", snapshots }} />,
     );
     expect(limitRows().map(([label, peak]) => [label, peak])).toEqual([
-      ["the default account's lambda concurrency", "116"],
-      ["the default account's lambda requestRate, tokens drawn", "116"],
-      ["Prod's lambda concurrency", "8"],
-      ["Prod's lambda requestRate, tokens drawn", "8"],
+      ["Default account · Lambda concurrency", "116"],
+      ["Default account · Lambda requestRate, tokens drawn", "116"],
+      ["Prod · Lambda concurrency", "8"],
+      ["Prod · Lambda requestRate, tokens drawn", "8"],
     ]);
   });
 

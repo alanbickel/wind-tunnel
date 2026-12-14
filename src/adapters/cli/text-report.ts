@@ -52,6 +52,8 @@ export interface ReportInput {
 interface ReportContext {
   readonly project: Project;
   readonly nameOf: ComponentNames;
+  /** A component type's display name, for an account's limits. */
+  readonly typeNameOf: (type: string) => string;
 }
 
 /**
@@ -66,9 +68,10 @@ export function formatReport(input: ReportInput): string {
   const soFar = { project, workloadId: workload.id, snapshots };
   const detectors = createDetectors();
   const findings = findRun(soFar, detectors);
-  const phrasebook = createPhrasebook({ project, detectors });
+  const typeNameOf = (type: string) => registry.get(type)?.displayName ?? type;
+  const phrasebook = createPhrasebook({ project, detectors, typeNameOf });
   const nameOf = componentNames(project, registry);
-  const context = { project, nameOf };
+  const context = { project, nameOf, typeNameOf };
   const wording = { phrasebook, nameOf };
   const sections = [
     heading(input),
@@ -312,7 +315,7 @@ const LIMIT_NOTES = [
 
 function limitTable(
   peaks: readonly LimitPeak[],
-  { nameOf }: ReportContext,
+  { nameOf, typeNameOf }: ReportContext,
 ): string {
   if (peaks.length === 0) return "None.";
   const rows = peaks.map((peak) => ({
@@ -320,7 +323,7 @@ function limitTable(
     ownerName:
       peak.owner.kind === "component"
         ? nameOf(peak.owner.componentId)
-        : ownerName(peak),
+        : ownerName(peak, typeNameOf),
   }));
   return notedTable({ columns: LIMIT_COLUMNS, rows, notes: LIMIT_NOTES });
 }
@@ -362,7 +365,7 @@ const TIME_COLUMN: Column<MetricsSnapshot> = {
  * have them.
  */
 function componentTimeline(
-  { project, nameOf }: ReportContext,
+  { project, nameOf, typeNameOf }: ReportContext,
   soFar: RunSoFar,
 ): string {
   const { snapshots } = soFar;
@@ -370,7 +373,7 @@ function componentTimeline(
     componentColumns({ id, name: nameOf(id) }, snapshots),
   );
   return notedTable({
-    columns: [TIME_COLUMN, ...columns, ...accountColumns(soFar)],
+    columns: [TIME_COLUMN, ...columns, ...accountColumns(soFar, typeNameOf)],
     rows: snapshots,
     notes: [
       "Each column is a peak during the second: a component's use of each of its limits (slots held, or tokens drawn out of a full bucket; see Limits), or, for a component without limits, its busy work; then its queue. Gauges are values at the second's end.",
@@ -427,7 +430,10 @@ function limitColumns(
  * components': its peak use in each second, headed with the account and
  * the type that shares it.
  */
-function accountColumns(soFar: RunSoFar): Column<MetricsSnapshot>[] {
+function accountColumns(
+  soFar: RunSoFar,
+  typeNameOf: ReportContext["typeNameOf"],
+): Column<MetricsSnapshot>[] {
   return limitPeaks(soFar).flatMap((peak) => {
     const { owner } = peak;
     if (owner.kind !== "account") return [];
@@ -435,7 +441,7 @@ function accountColumns(soFar: RunSoFar): Column<MetricsSnapshot>[] {
       s.accounts[owner.accountId]?.limits.find(
         (l) => l.type === owner.type && l.name === peak.name,
       )?.peak ?? 0;
-    const header = `${ownerName(peak)} ${peak.name}`;
+    const header = `${ownerName(peak, typeNameOf)} ${peak.name}`;
     return [{ header, cell: (s) => count(Math.round(peakIn(s))) }];
   });
 }

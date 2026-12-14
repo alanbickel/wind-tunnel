@@ -154,7 +154,8 @@ describe("ComponentsOverlay", () => {
       ["api", "ok"],
       ["fn", "waited"],
     ]);
-    renderTab({ badges: { statuses, outOfDate: false } });
+    const accounts = new Map<string, ComponentStatus>();
+    renderTab({ badges: { statuses, accounts, outOfDate: false } });
 
     expect(itemsOf("Components")).toEqual([
       "API (API Gateway): ok",
@@ -163,7 +164,7 @@ describe("ComponentsOverlay", () => {
     ]);
     cleanup();
 
-    renderTab({ badges: { statuses, outOfDate: true } });
+    renderTab({ badges: { statuses, accounts, outOfDate: true } });
 
     expect(itemsOf("Components")).toEqual([
       "API (API Gateway): ok, from an earlier version of the project",

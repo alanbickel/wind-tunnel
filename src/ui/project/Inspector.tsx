@@ -1,4 +1,5 @@
 import { useCallback, useId, type KeyboardEvent, type ReactNode } from "react";
+import { accountSelection } from "../../application/details/account-selection";
 import type { Selection } from "../../application/details/selection";
 import type { ProjectRecord } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
@@ -279,7 +280,7 @@ function Details(props: InspectorContentProps) {
   const { project, selecting, onEdit, onRemove, stepRows, closable } = props;
   const { record, groupEdits, accountEdits } = props;
   const { selection, selectWithin, close, takeFocus } = selecting;
-  const thisRun = thisRunOf(props.projectRun, selecting);
+  const thisRun = thisRunOf(props.projectRun, { project, selecting });
   if (selection === undefined) return null;
   return (
     <section aria-label="Details">
@@ -308,7 +309,7 @@ function Details(props: InspectorContentProps) {
  */
 function thisRunOf(
   { meaning, outOfDate, run }: ProjectRun,
-  selecting: ProjectSelection,
+  { project, selecting }: ThisRunSource,
 ): ThisRun | undefined {
   if (meaning === undefined) return undefined;
   return {
@@ -318,5 +319,18 @@ function thisRunOf(
     onSelectRun: () => {
       selecting.select({ kind: "run" });
     },
+    accounts: {
+      has: (id) => accountSelection(project, id) !== undefined,
+      select: (id) => {
+        const account = accountSelection(project, id);
+        if (account !== undefined) selecting.selectWithin(account);
+      },
+    },
   };
+}
+
+/** The project and selection a component's part of the run is read against. */
+interface ThisRunSource {
+  readonly project: Project;
+  readonly selecting: ProjectSelection;
 }

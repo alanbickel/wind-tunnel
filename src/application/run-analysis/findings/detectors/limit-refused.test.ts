@@ -126,7 +126,12 @@ describe("limit-refused at an account's limit", () => {
     for (const statement of statements) {
       expect(statement).toMatchObject({
         kind: "account-limit-held-all",
-        account: "Prod's lambda concurrency",
+        account: {
+          accountId: "prod",
+          accountName: "Prod",
+          type: "lambda",
+          name: "concurrency",
+        },
         limit: 10,
       });
     }
@@ -151,6 +156,9 @@ describe("limit-refused at an account's limit", () => {
     const statements = statementsOf(run, ACCOUNT_KINDS);
     expect(statements.length).toBeGreaterThan(0);
     const first = statements.find(isAccountStatement);
-    expect(first?.account).toMatch(/^the default account's lambda /);
+    expect(first?.account).toMatchObject({
+      accountId: "implicit-account",
+      accountName: "the default account",
+    });
   });
 });

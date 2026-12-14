@@ -11,6 +11,8 @@ export interface Vocabulary {
   reason(input: ComponentWordInput): string;
   limit(input: ComponentWordInput): string;
   workflow(workflowId: string): string;
+  /** A component type's display name, e.g. "Lambda" for `lambda`. */
+  typeName(type: string): string;
   /**
    * Another statement, in its short form, at either length: how the
    * verdict names its top warning. Throws as `Phrasebook.word` does.

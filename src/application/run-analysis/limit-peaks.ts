@@ -120,7 +120,16 @@ export function componentLimitPeaks({
   );
 }
 
-function accountLimitPeaks({ project, snapshots }: RunSoFar): LimitPeak[] {
+/** An account's shared limit, as `accountLimitPeaks` lists it. */
+export interface AccountLimitPeak extends LimitPeak {
+  readonly owner: Extract<LimitOwner, { kind: "account" }>;
+}
+
+/** Every account's shared limits, as `limitPeaks` lists them, without the components'. */
+export function accountLimitPeaks({
+  project,
+  snapshots,
+}: RunSoFar): AccountLimitPeak[] {
   const latest = snapshots.at(-1);
   return Object.entries(latest?.accounts ?? {}).flatMap(
     ([accountId, { limits }]) =>
@@ -142,11 +151,35 @@ function accountLimitPeaks({ project, snapshots }: RunSoFar): LimitPeak[] {
 /**
  * Names the limit's owner for a reader: a component's name, or for an
  * account's limit the account and the type that shares it, e.g.
- * `the default account's lambda`.
+ * `the default account's Lambda`, with the type as `typeNameOf` words it.
  */
-export function ownerName({ owner, ownerLabel }: LimitPeak): string {
+export function ownerName(
+  { owner, ownerLabel }: LimitPeak,
+  typeNameOf: (type: string) => string,
+): string {
   if (owner.kind === "component") return ownerLabel;
-  return `${ownerLabel}'s ${owner.type}`;
+  return `${ownerLabel}'s ${typeNameOf(owner.type)}`;
+}
+
+/** What a table calls the implicit account. */
+const DEFAULT_ACCOUNT_TITLE = "Default account";
+
+/**
+ * Names a limit for a table row: a component's "orders-db connections", or
+ * an account's "prod · Lambda concurrency", the type as `typeNameOf` words
+ * it.
+ */
+export function limitTitle(
+  peak: LimitPeak,
+  typeNameOf: (type: string) => string,
+): string {
+  const { owner, ownerLabel, name } = peak;
+  if (owner.kind === "component") return `${ownerLabel} ${name}`;
+  const account =
+    owner.accountId === IMPLICIT_ACCOUNT_ID
+      ? DEFAULT_ACCOUNT_TITLE
+      : ownerLabel;
+  return `${account} · ${typeNameOf(owner.type)} ${name}`;
 }
 
 /** The implicit account's label, or the group's name. */

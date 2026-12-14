@@ -9,6 +9,7 @@ import {
   type PluralForms,
 } from "../message";
 import type { AccountMember } from "../account-members";
+import { accountLimitMessage, type AccountLimitName } from "../limit-ref";
 import { sharesOf } from "../member-shares";
 import type { Phrases, Statement } from "../phrase";
 import type { Vocabulary } from "../vocabulary";
@@ -60,8 +61,8 @@ export interface AccountLimitHeldAllStatement extends Statement {
   readonly kind: "account-limit-held-all";
   /** The component that refused. */
   readonly componentId: string;
-  /** The limit and its account, e.g. "the default account's lambda concurrency". */
-  readonly account: string;
+  /** The limit and its account, worded "prod's Lambda concurrency". */
+  readonly account: AccountLimitName;
   readonly limit: number;
   readonly coverage: Coverage;
   /** Each component sharing the limit, in the seconds with the failures. */
@@ -72,7 +73,7 @@ export interface AccountLimitHeldAllStatement extends Statement {
 export interface AccountBucketRanOutStatement extends Statement {
   readonly kind: "account-bucket-ran-out";
   readonly componentId: string;
-  readonly account: string;
+  readonly account: AccountLimitName;
   /** The burst: the most tokens it holds. */
   readonly limit: number;
   readonly coverage: Coverage;
@@ -175,16 +176,16 @@ export const LIMIT_REFUSED_PHRASES: Phrases<LimitRefusedStatement> = {
       say`${component(s.componentId)}'s ${limitOf(s, v)} bucket ran out`,
   },
   "account-limit-held-all": {
-    long: (s) =>
-      say`${component(s.componentId)} was refused at ${s.account}: all ${count(s.limit)} slots were held ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
-    short: (s) =>
-      say`${s.account}, which ${component(s.componentId)} shares, held all ${count(s.limit)} slots`,
+    long: (s, v) =>
+      say`${component(s.componentId)} was refused at ${accountLimitMessage(s.account, v)}: all ${count(s.limit)} slots were held ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
+    short: (s, v) =>
+      say`${accountLimitMessage(s.account, v)}, which ${component(s.componentId)} shares, held all ${count(s.limit)} slots`,
   },
   "account-bucket-ran-out": {
-    long: (s) =>
-      say`${component(s.componentId)} was refused at ${s.account}: its bucket, which holds ${count(s.limit)} tokens, had less than one left ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
-    short: (s) =>
-      say`${s.account}, which ${component(s.componentId)} shares, ran out of tokens`,
+    long: (s, v) =>
+      say`${component(s.componentId)} was refused at ${accountLimitMessage(s.account, v)}: its bucket, which holds ${count(s.limit)} tokens, had less than one left ${where(s.coverage)}. In those seconds ${sharesOf(s.members)}.`,
+    short: (s, v) =>
+      say`${accountLimitMessage(s.account, v)}, which ${component(s.componentId)} shares, ran out of tokens`,
   },
   "refused-attempts-failed": {
     long: (s) =>

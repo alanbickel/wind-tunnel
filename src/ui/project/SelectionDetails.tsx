@@ -30,7 +30,8 @@ import { AccountLimits } from "./AccountLimits";
 import { ComponentGroup } from "./ComponentGroup";
 import { ConnectTo } from "./ConnectTo";
 import { DetailsHeading } from "./DetailsHeading";
-import { InThisRun, type ThisRun } from "./InThisRun";
+import { accountIdOfDetails } from "../../application/details/account-selection";
+import { AccountInThisRun, InThisRun, type ThisRun } from "./InThisRun";
 import { ComponentSettings } from "./fields/ComponentSettings";
 import { EdgeSettings } from "./fields/EdgeSettings";
 import { AccountBody, DefaultAccountBody } from "./AccountBody";
@@ -189,6 +190,13 @@ function SelectedThing(props: SelectedThingProps) {
           thisRun={thisRun}
         />
       )}
+      {(details.kind === "account" || details.kind === "default-account") &&
+        thisRun !== undefined && (
+          <AccountInThisRun
+            accountId={accountIdOfDetails(details)}
+            thisRun={thisRun}
+          />
+        )}
     </>
   );
 }

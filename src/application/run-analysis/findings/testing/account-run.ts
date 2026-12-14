@@ -15,7 +15,10 @@ import type { RunSoFar } from "../../run-so-far";
 export const GROUP_ID = "prod";
 
 /** An account's Lambda concurrency of 10 slots, `peak` of them held at most. */
-export function accountConcurrency(peak: number, refused = 0): AccountLimitUse {
+export function accountConcurrency(
+  peak: number,
+  refused = 0,
+): Extract<AccountLimitUse, { kind: "concurrency" }> {
   return {
     type: "lambda",
     memberIds: ["fn", "fn-batch"],

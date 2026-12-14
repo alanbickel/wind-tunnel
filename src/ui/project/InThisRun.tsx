@@ -7,7 +7,16 @@ import {
 import type { Finding } from "../../application/run-analysis/findings/finding";
 import type { FindingsWording } from "../../application/run-analysis/findings/findings-wording";
 import { SEVERITY_LABELS } from "../../application/run-analysis/findings/message-format";
+import {
+  accountInRun,
+  sharedLimitsOf,
+  type AccountWords,
+  type SharedLimits,
+} from "../../application/run-analysis/account-in-run";
 import { StatusBadge } from "../diagram/StatusBadge";
+import type { AccountLinks } from "../run/account-links";
+import { AccountGauges } from "./AccountGauges";
+import { useDisplayNames } from "./useDisplayNames";
 import { MessageText } from "../run/MessageText";
 import { RunColumn } from "../run/RunLines";
 import type { RunMeaning } from "../run/useRunFindings";
@@ -24,6 +33,8 @@ export interface ThisRun {
   readonly going: boolean;
   /** Selects the run, as the verdict does (UX design §5, rule 4). */
   readonly onSelectRun: () => void;
+  /** Selects an account the run names, if the project still has it. */
+  readonly accounts: AccountLinks;
 }
 
 export interface InThisRunProps {
@@ -53,14 +64,135 @@ export function InThisRun({ componentId, name, thisRun }: InThisRunProps) {
       <RunColumn outOfDate={outOfDate}>
         <div className={styles.body}>
           <Part part={part} name={name} {...thisRun} />
-          <p className={styles.line}>
-            <Button variant="link" onClick={onSelectRun}>
-              See the run
-            </Button>
-          </p>
+          <SharedInAccount componentId={componentId} thisRun={thisRun} />
+          <SeeTheRun onSelectRun={onSelectRun} />
         </div>
       </RunColumn>
     </section>
+  );
+}
+
+interface AccountInThisRunProps {
+  /** The account's ID in the run: the group's, or the implicit account's. */
+  readonly accountId: string;
+  readonly thisRun: ThisRun;
+}
+
+/**
+ * An account's part of the run on screen, at the end of its inspector: the
+ * limits that refused, each shared limit's gauge, and "See the run". The
+ * default account's has the same.
+ */
+export function AccountInThisRun({
+  accountId,
+  thisRun,
+}: AccountInThisRunProps) {
+  const headingId = useId();
+  const { meaning, outOfDate, onSelectRun } = thisRun;
+  const words = useAccountWords(meaning);
+  const part = useMemo(
+    () => accountInRun({ run: meaning.run, accountId }, words),
+    [meaning, accountId, words],
+  );
+  return (
+    <section aria-labelledby={headingId} className={styles.section}>
+      <h5 id={headingId} className={styles.heading}>
+        In this run
+      </h5>
+      <RunColumn outOfDate={outOfDate}>
+        <div className={styles.body}>
+          <RefusalLines lines={part.refusals} />
+          <AccountGauges limits={part.limits} />
+          <SeeTheRun onSelectRun={onSelectRun} />
+        </div>
+      </RunColumn>
+    </section>
+  );
+}
+
+/** How the run's accounts are worded: the types' display names and the run's names. */
+function useAccountWords(meaning: RunMeaning): AccountWords {
+  const typeNameOf = useDisplayNames();
+  const { nameOf } = meaning.wording;
+  return useMemo(() => ({ typeNameOf, nameOf }), [typeNameOf, nameOf]);
+}
+
+interface RefusalLinesProps {
+  readonly lines: readonly string[];
+}
+
+/** "■ Refused 4,210 requests at its Lambda concurrency", one line a limit. */
+function RefusalLines({ lines }: RefusalLinesProps) {
+  return lines.map((line) => (
+    <p key={line} className={styles.line}>
+      <span aria-hidden="true">■ </span>
+      {line}
+    </p>
+  ));
+}
+
+interface SeeTheRunProps {
+  readonly onSelectRun: () => void;
+}
+
+/** "See the run", which selects the run. */
+function SeeTheRun({ onSelectRun }: SeeTheRunProps) {
+  return (
+    <p className={styles.line}>
+      <Button variant="link" onClick={onSelectRun}>
+        See the run
+      </Button>
+    </p>
+  );
+}
+
+interface SharedInAccountProps {
+  readonly componentId: string;
+  readonly thisRun: ThisRun;
+}
+
+/**
+ * The gauges of the account limits a member takes from, headed "Shared in",
+ * with the account as a link; nothing for a component that takes from none,
+ * or that the run didn't have.
+ */
+function SharedInAccount({ componentId, thisRun }: SharedInAccountProps) {
+  const headingId = useId();
+  const { meaning, accounts } = thisRun;
+  const words = useAccountWords(meaning);
+  const shared = useMemo(
+    () => sharedLimitsOf({ run: meaning.run, componentId }, words),
+    [meaning, componentId, words],
+  );
+  if (shared === undefined) return null;
+  return (
+    <section aria-labelledby={headingId} className={styles.shared}>
+      <h6 id={headingId} className={styles.line}>
+        Shared in <AccountLink shared={shared} accounts={accounts} />
+      </h6>
+      <AccountGauges limits={shared.limits} />
+    </section>
+  );
+}
+
+interface AccountLinkProps {
+  readonly shared: SharedLimits;
+  readonly accounts: AccountLinks;
+}
+
+/** The account's name, a link that selects it, or plain text if it's gone. */
+function AccountLink({ shared, accounts }: AccountLinkProps) {
+  const { accountId, accountName } = shared;
+  if (!accounts.has(accountId)) return accountName;
+  return (
+    <Button
+      variant="link"
+      onClick={() => {
+        accounts.select(accountId);
+      }}
+    >
+      {accountName}
+    </Button>
   );
 }
 

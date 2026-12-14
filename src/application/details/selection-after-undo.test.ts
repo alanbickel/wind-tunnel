@@ -38,6 +38,7 @@ describe("selectionAfterUndo", () => {
         reason: undefined,
         limitName: undefined,
       },
+      accounts: { accountIds: [], memberIds: [] },
     };
 
     const changes = [

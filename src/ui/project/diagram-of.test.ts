@@ -157,6 +157,7 @@ describe("diagramOf", () => {
         ["api", "ok"],
         ["fn", "refused"],
       ]),
+      accounts: new Map<string, ComponentStatus>(),
       outOfDate: false,
     };
 
@@ -175,6 +176,7 @@ describe("diagramOf", () => {
   it("marks every badge out of date when the run is", () => {
     const badges = {
       statuses: new Map<string, ComponentStatus>([["api", "waited"]]),
+      accounts: new Map<string, ComponentStatus>(),
       outOfDate: true,
     };
 
@@ -233,6 +235,31 @@ describe("diagramOf", () => {
         ["prod", undefined],
         [undefined, true],
       ]);
+    });
+
+    // Fails if an account's band lacks its badge, draws it solid for an
+    // out-of-date run, or draws one for an account with no status.
+    it("gives an account with a status its badge, hollow when the run is out of date", () => {
+      const accounts = new Map<string, ComponentStatus>([["acct", "refused"]]);
+      const badges = (outOfDate: boolean) => ({
+        statuses: new Map<string, ComponentStatus>(),
+        accounts,
+        outOfDate,
+      });
+      const statusOf = (outOfDate: boolean) =>
+        diagramOf(withAccount, { ...options, badges: badges(outOfDate) })
+          .groups.filter((g) => g.kind === "account")
+          .map((g) => g.status);
+
+      expect(statusOf(false)).toEqual([
+        { kind: "refused", word: "refused", outOfDate: false },
+      ]);
+      expect(statusOf(true)).toEqual([
+        { kind: "refused", word: "refused", outOfDate: true },
+      ]);
+      expect(
+        diagramOf(withAccount, options).groups.map((g) => g.status),
+      ).toEqual([undefined, undefined]);
     });
 
     // Fails if a project with no accounts says "default account" on its boxes.

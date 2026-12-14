@@ -7,6 +7,7 @@ import type {
 import { SEVERITY_LABELS } from "../../application/run-analysis/findings/message-format";
 import type { FindingNode } from "../../application/run-analysis/findings/order-findings";
 import { Explained } from "../shared/Explained";
+import { AccountLinksContext } from "./account-links";
 import { FindingDetails } from "./FindingDetails";
 import type { FindingSelecting } from "./finding-selecting";
 import type { FindingText } from "./finding-text";
@@ -122,14 +123,17 @@ function SelectSummary(props: SelectSummaryProps) {
         className={styles.select}
         aria-current={chosen || undefined}
         onClick={() => {
-          selecting.onSelect(finding.key);
+          selecting.onSelect(finding);
         }}
       >
         {number}.{" "}
         <span className={SEVERITY_CLASSES[finding.severity]}>
           {SEVERITY_LABELS[finding.severity]}:
         </span>{" "}
-        {text.statement(finding.summary)}
+        {/* A button can't hold another: an account's name reads as text here. */}
+        <AccountLinksContext value={undefined}>
+          {text.statement(finding.summary)}
+        </AccountLinksContext>
       </button>
     </p>
   );

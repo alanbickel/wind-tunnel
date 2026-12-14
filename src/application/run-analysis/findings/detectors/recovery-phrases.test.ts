@@ -41,7 +41,12 @@ describe("recovery's phrases", () => {
               kind: "limit-peaked-after",
               componentId: "fn",
               limitName: "concurrency",
-              account: "the default account's lambda concurrency",
+              account: {
+                accountId: "implicit-account",
+                accountName: "the default account",
+                type: "lambda",
+                name: "concurrency",
+              },
               limit: { kind: "concurrency", limit: 100 },
               peak: 10,
             },

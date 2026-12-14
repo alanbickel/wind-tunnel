@@ -1,11 +1,12 @@
 import type { LimitUse } from "../../../domain/metrics/metrics-snapshot";
 import { lookup } from "../../../domain/shared/kind-handlers";
-import { ownerName, type LimitPeak } from "../limit-peaks";
+import type { LimitPeak } from "../limit-peaks";
 import type { WorkflowTotals } from "../run-totals";
 import { STATUS_WORDS } from "../status-words";
 import type { Headroom, WarmUp } from "./headroom";
-import { amountOf } from "./limit-ref";
+import { accountLimitMessage, amountOf } from "./limit-ref";
 import {
+  account,
   at,
   component,
   count,
@@ -149,7 +150,7 @@ const SUMMARY: Phrase<VerdictSummaryStatement> = {
 function limitNamesOf(limits: NoHeadroomEntry, v: Vocabulary): Message {
   if (isAccountEntry(limits)) {
     const names = listOf(limits.limitNames.map((name) => say`${name}`));
-    return say`${limits.account}'s ${limits.type} ${names}`;
+    return say`${account(limits.accountId, limits.account)}'s ${v.typeName(limits.type)} ${names}`;
   }
   const { componentId, limitNames } = limits;
   const limit = limitsOf(v, componentId);
@@ -206,12 +207,21 @@ const NO_HEADROOM: Phrase<NoHeadroomStatement> = {
     ),
 };
 
-/** "fn-api concurrency", or "the default account's lambda concurrency". */
+/** "fn-api concurrency", or "the default account's Lambda concurrency". */
 function limitNameOf(limit: LimitPeak, v: Vocabulary): Message {
-  if (limit.owner.kind === "account") {
-    return say`${ownerName(limit)} ${limit.name}`;
+  const { owner } = limit;
+  if (owner.kind === "account") {
+    return accountLimitMessage(
+      {
+        accountId: owner.accountId,
+        accountName: limit.ownerLabel,
+        type: owner.type,
+        name: limit.name,
+      },
+      v,
+    );
   }
-  const { componentId } = limit.owner;
+  const { componentId } = owner;
   const name = limitsOf(v, componentId)(limit.name);
   return say`${component(componentId)} ${name}`;
 }

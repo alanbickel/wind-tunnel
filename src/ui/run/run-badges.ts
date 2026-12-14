@@ -1,3 +1,4 @@
+import { accountStatuses } from "../../application/run-analysis/account-in-run";
 import {
   componentStatuses,
   type ComponentStatus,
@@ -6,11 +7,15 @@ import type { RunSoFar } from "../../application/run-analysis/run-so-far";
 
 /**
  * What the diagram's status badges show: each component's status in the run
- * on screen, by ID, and whether that run is out of date (ADR-0018). A
- * component with no entry, such as one added since the run, has no badge.
+ * on screen, by ID, each account's, and whether that run is out of date
+ * (ADR-0018). A component with no entry, such as one added since the run,
+ * has no badge; nor has an account whose limits neither refused nor made
+ * work wait: there's no "ok" on an account.
  */
 export interface RunBadges {
   readonly statuses: ReadonlyMap<string, ComponentStatus>;
+  /** By account ID, the default account's included; only those with a status. */
+  readonly accounts: ReadonlyMap<string, ComponentStatus>;
   readonly outOfDate: boolean;
 }
 
@@ -20,5 +25,9 @@ export function runBadgesOf(
   outOfDate: boolean,
 ): RunBadges | undefined {
   if (run === undefined) return undefined;
-  return { statuses: componentStatuses(run), outOfDate };
+  return {
+    statuses: componentStatuses(run),
+    accounts: accountStatuses(run),
+    outOfDate,
+  };
 }

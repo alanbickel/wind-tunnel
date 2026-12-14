@@ -60,23 +60,23 @@ export function diagramOf(
     groups: groupsOf({
       architecture: project.architecture,
       layout,
-      accountIssues: options.accountIssues ?? [],
+      ...options,
     }),
   };
 }
 
-/** What the diagram's groups are drawn from. */
-interface GroupsOfInput {
+/** What the diagram's groups are drawn from: the architecture, the layout, and the diagram's options. */
+interface GroupsOfInput extends DiagramOfOptions {
   readonly architecture: Architecture;
   readonly layout: Layout;
-  readonly accountIssues: readonly AccountIssueView[];
 }
 
 /** The layout's visual groups, then the architecture's accounts, as the diagram draws them. */
 function groupsOf({
   architecture: { accountGroups },
   layout,
-  accountIssues,
+  accountIssues = [],
+  badges,
 }: GroupsOfInput): DiagramGroup[] {
   const over = new Set(accountIssues.map((issue) => issue.accountId));
   const visual = layout.groups.map(({ id, name, componentIds }) => ({
@@ -90,6 +90,7 @@ function groupsOf({
     label: name,
     kind: "account" as const,
     overReserved: over.has(id) ? (true as const) : undefined,
+    status: badgeOf(badges?.accounts.get(id), badges),
     nodeIds: componentIds,
   }));
   return [...visual, ...accounts];
@@ -147,7 +148,14 @@ function statusOf(
   componentId: string,
   badges: RunBadges | undefined,
 ): DiagramStatus | undefined {
-  const kind = badges?.statuses.get(componentId);
+  return badgeOf(badges?.statuses.get(componentId), badges);
+}
+
+/** The badge for a status, drawn hollow when the run is out of date. */
+function badgeOf(
+  kind: DiagramStatus["kind"] | undefined,
+  badges: RunBadges | undefined,
+): DiagramStatus | undefined {
   if (badges === undefined || kind === undefined) return undefined;
   return { kind, word: STATUS_WORDS[kind], outOfDate: badges.outOfDate };
 }

@@ -103,5 +103,6 @@ const PART_TEXT: KindHandlers<MessagePart, string> = {
   text: ({ text }) => text,
   number: ({ value }) => String(value),
   component: ({ componentId }) => componentId,
+  account: ({ name }) => name,
   time: ({ atMs }) => `${String(atMs)}ms`,
 };

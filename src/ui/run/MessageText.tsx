@@ -1,9 +1,13 @@
+import { useContext } from "react";
 import type {
+  AccountPart,
   Message,
   MessagePart,
 } from "../../application/run-analysis/findings/message";
 import { partText } from "../../application/run-analysis/findings/message-format";
 import type { ComponentNames } from "../../application/run-analysis/component-names";
+import { Button } from "../shared/Button";
+import { AccountLinksContext } from "./account-links";
 import styles from "./MessageText.module.css";
 
 /**
@@ -14,6 +18,7 @@ const SET_APART: Readonly<Record<MessagePart["kind"], string | undefined>> = {
   text: undefined,
   number: undefined,
   component: styles.component,
+  account: styles.account,
   time: styles.time,
 };
 
@@ -25,7 +30,9 @@ export interface MessageTextProps {
 
 /**
  * A finding's or the verdict's sentence, worded as the CLI words it
- * (`partText`), with components, by name, and times set apart.
+ * (`partText`), with components, by name, and times set apart. An account's
+ * name selects the account, where `AccountLinksContext` says it can and the
+ * project still has the account.
  */
 export function MessageText({ message, nameOf }: MessageTextProps) {
   // A message never reorders, so a part's index is its identity.
@@ -38,8 +45,31 @@ interface PartProps {
 }
 
 function Part({ part, nameOf }: PartProps) {
+  const links = useContext(AccountLinksContext);
   const className = SET_APART[part.kind];
   const text = partText(part, nameOf);
+  if (part.kind === "account" && links?.has(part.accountId)) {
+    return <AccountButton part={part} select={links.select} />;
+  }
   if (className === undefined) return text;
   return <span className={className}>{text}</span>;
+}
+
+interface AccountButtonProps {
+  readonly part: AccountPart;
+  readonly select: (accountId: string) => void;
+}
+
+/** The account's name, as a button that selects it. */
+function AccountButton({ part, select }: AccountButtonProps) {
+  return (
+    <Button
+      variant="link"
+      onClick={() => {
+        select(part.accountId);
+      }}
+    >
+      {part.name}
+    </Button>
+  );
 }

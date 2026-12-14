@@ -32,6 +32,7 @@ export const FINDING: Selection = {
     reason: undefined,
     limitName: undefined,
   },
+  accounts: { accountIds: [], memberIds: [] },
 };
 
 export const EVERY_SELECTION = [

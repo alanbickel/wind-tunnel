@@ -77,4 +77,22 @@ describe("accountOf and accountLimitsOf", () => {
     expect(accountLimitsOf(run, "table")).toEqual([]);
     expect(accountLimitsOf(run, "missing")).toEqual([]);
   });
+
+  // Fails if a function that reserves (so isn't in the limit's memberIds) is
+  // listed as a member, or is given the account's limits as its own.
+  it("leaves out a function the run recorded as not taking from the account", () => {
+    const reserving = accountRun([
+      {
+        fn: { arrivals: 100, peakInProgress: 6 },
+        fnBatch: { arrivals: 40, peakInProgress: 2 },
+        limits: [{ ...accountConcurrency(3), memberIds: ["fn"] }],
+      },
+    ]);
+    const owner = { accountId: GROUP_ID, type: "lambda" };
+    expect(
+      membersOf({ run: reserving, owner }).map((m) => m.componentId),
+    ).toEqual(["fn"]);
+    expect(accountLimitsOf(reserving, "fn-batch")).toEqual([]);
+    expect(accountLimitsOf(reserving, "fn")).toHaveLength(1);
+  });
 });

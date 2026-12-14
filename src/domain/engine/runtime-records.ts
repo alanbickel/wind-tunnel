@@ -46,6 +46,11 @@ export interface RuntimeAccount {
   readonly accountId: string;
   /** The type whose components share the limits. */
   readonly type: string;
+  /**
+   * The IDs of the members that take from the limits, in project order: a
+   * member with a level of its own (a reserving function) isn't among them.
+   */
+  readonly memberIds: readonly string[];
   readonly limits: readonly LimitGauge[];
   /** As `RuntimeComponent.limitPeaks`, for `limits`. */
   readonly limitPeaks: number[];

@@ -128,8 +128,14 @@ export interface AccountMetrics {
   readonly limits: readonly AccountLimitUse[];
 }
 
-/** A limit's use, tagged with the component type whose members share it. */
-export type AccountLimitUse = LimitUse & { readonly type: string };
+/**
+ * A limit's use, tagged with the component type whose members share it and
+ * the IDs of the members that take from it (not a reserving function).
+ */
+export type AccountLimitUse = LimitUse & {
+  readonly type: string;
+  readonly memberIds: readonly string[];
+};
 
 /** One workflow's user requests that got an answer during a window. */
 export interface WorkflowMetrics {

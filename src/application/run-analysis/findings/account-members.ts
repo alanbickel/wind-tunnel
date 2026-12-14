@@ -43,7 +43,7 @@ export function accountLimitsOf(
   const accountId = accountOf(run.project, componentId);
   const limits = run.snapshots.at(-1)?.accounts[accountId]?.limits ?? [];
   return limits
-    .filter((use) => use.type === type)
+    .filter((use) => use.type === type && use.memberIds.includes(componentId))
     .map((use) => ({ owner: { accountId, type }, use }));
 }
 
@@ -57,7 +57,8 @@ export interface MembersInput {
 /**
  * The account's members of the type, in project order, each with its share of
  * the window: the components of the type in the group, or in no group for the
- * implicit account.
+ * implicit account, that take from the shared limits as the run recorded them
+ * (a function with reserved concurrency doesn't).
  */
 export function membersOf({
   run,
@@ -68,11 +69,17 @@ export function membersOf({
     seconds === undefined
       ? run.snapshots
       : seconds.flatMap((i) => run.snapshots[i] ?? []);
+  const takers =
+    run.snapshots
+      .at(-1)
+      ?.accounts[owner.accountId]?.limits.find((u) => u.type === owner.type)
+      ?.memberIds ?? [];
   return run.project.architecture.components
     .filter(
       (c) =>
         c.type === owner.type &&
-        accountOf(run.project, c.id) === owner.accountId,
+        accountOf(run.project, c.id) === owner.accountId &&
+        takers.includes(c.id),
     )
     .map(({ id }) => {
       const metrics = snapshots.flatMap((s) => s.components[id] ?? []);

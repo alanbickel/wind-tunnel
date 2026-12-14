@@ -99,8 +99,8 @@ describe("RunTotals", () => {
   it("shows an account's shared limits, labelled by account", () => {
     const shared = (peak: number): AccountMetrics => ({
       limits: [
-        { ...concurrency(peak), limit: 1_000, type: "lambda" },
-        { ...requestRate(peak, 9), type: "lambda" },
+        { ...concurrency(peak), limit: 1_000, type: "lambda", memberIds: [] },
+        { ...requestRate(peak, 9), type: "lambda", memberIds: [] },
       ],
     });
     const snapshots = [

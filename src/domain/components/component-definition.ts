@@ -79,6 +79,13 @@ export interface AccountLimits<Config> {
   findOverReservation?(
     input: AccountStateInput<Config>,
   ): OverReservation | undefined;
+  /**
+   * Whether a component with this config takes from the account's shared
+   * limits (true when left out). A type whose components can hold a
+   * level of their own returns false for those: they aren't members of
+   * the shared limits, so a run doesn't count them there.
+   */
+  takesFromAccount?(config: Config): boolean;
 }
 
 /** What an account's components have reserved, and the most they may. */

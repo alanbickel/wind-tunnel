@@ -16,12 +16,14 @@ export class AccountTally {
   /** The account and the type whose components share the limits; set by the first sample. */
   accountId = "";
   type = "";
+  memberIds: readonly string[] = [];
   readonly limitTally = new LimitTally();
 
   /** Records a tick's sample at the end of this window. */
   sample({ sample, soFar, windowMs }: AccountTallySampleInput): void {
     this.accountId = sample.accountId;
     this.type = sample.type;
+    this.memberIds = sample.memberIds;
     this.limitTally.sample({
       samples: sample.limits,
       soFar: soFar.limitTally,
@@ -33,12 +35,17 @@ export class AccountTally {
   add(window: AccountTally): void {
     this.accountId = window.accountId;
     this.type = window.type;
+    this.memberIds = window.memberIds;
     this.limitTally.add(window.limitTally);
   }
 
-  /** Its limits, each tagged with the type. */
+  /** Its limits, each tagged with the type and the members taking from them. */
   limits(): readonly AccountLimitUse[] {
-    const { type } = this;
-    return this.limitTally.limits.map((limit) => ({ ...limit, type }));
+    const { type, memberIds } = this;
+    return this.limitTally.limits.map((limit) => ({
+      ...limit,
+      type,
+      memberIds,
+    }));
   }
 }

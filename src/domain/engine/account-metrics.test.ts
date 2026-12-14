@@ -137,4 +137,34 @@ describe("an account's limits in a run", () => {
     for (const c of concurrency)
       expect(c.peakInUse).toBeGreaterThanOrEqual(c.inUse);
   });
+
+  // Fails if a function that reserves concurrency is listed among the
+  // members taking from the account's shared limits, or one that doesn't
+  // is left out.
+  it("lists as members only the functions that take from the account", () => {
+    const base = project({
+      concurrency: 1_000,
+      computeMs: 100,
+      requestsPerSec: 10,
+    });
+    const [a, b] = base.architecture.components;
+    if (a === undefined || b === undefined) throw new Error("no functions");
+    const { totals } = simulateWithMetrics({
+      project: {
+        ...base,
+        architecture: {
+          ...base.architecture,
+          components: [
+            a,
+            { ...b, config: { ...b.config, reservedConcurrency: 5 } },
+          ],
+        },
+      },
+      workloadId: "load",
+      registry,
+    });
+    const limits = totals.accounts["shared"]?.limits ?? [];
+    expect(limits.length).toBeGreaterThan(0);
+    for (const limit of limits) expect(limit.memberIds).toEqual(["a"]);
+  });
 });

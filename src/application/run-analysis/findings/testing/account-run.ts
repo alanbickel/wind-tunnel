@@ -18,6 +18,7 @@ export const GROUP_ID = "prod";
 export function accountConcurrency(peak: number, refused = 0): AccountLimitUse {
   return {
     type: "lambda",
+    memberIds: ["fn", "fn-batch"],
     kind: "concurrency",
     name: "concurrency",
     whenFull: { kind: "refuse", reason: "throttled" },

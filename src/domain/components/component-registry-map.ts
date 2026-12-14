@@ -80,6 +80,7 @@ type QuotaMembers = Pick<
   | "parseQuotas"
   | "buildAccountState"
   | "findOverReservation"
+  | "takesFromAccount"
 >;
 
 /**
@@ -111,7 +112,28 @@ function quotaMembers<Config>(
       configs.every((c) => configSchema.safeParse(c).success)
         ? accountLimits.findOverReservation(parsedInput(quotas, configs))
         : undefined,
+    takesFromAccount: (config) =>
+      takesFromAccount({ accountLimits, configSchema, config }),
   };
+}
+
+/** What `takesFromAccount` reads. */
+interface TakesFromAccountInput<Config> {
+  readonly accountLimits: AccountLimits<Config> | undefined;
+  readonly configSchema: z.ZodType<Config>;
+  readonly config: unknown;
+}
+
+/** Whether the config takes from the account's shared limits; true if it's invalid. */
+function takesFromAccount<Config>({
+  accountLimits,
+  configSchema,
+  config,
+}: TakesFromAccountInput<Config>): boolean {
+  const parsed = configSchema.safeParse(config);
+  return (
+    !parsed.success || (accountLimits?.takesFromAccount?.(parsed.data) ?? true)
+  );
 }
 
 /** A parse's issues; none if it passed. */

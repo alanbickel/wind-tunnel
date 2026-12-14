@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ComponentRegistryMap } from "../components/component-registry-map";
 import {
-  itemStoreDefinition,
-  refuserDefinition,
-  workerPoolDefinition,
-} from "../components/testing/fake-definitions";
-import type {
-  Component,
-  Edge,
-  EdgeRetry,
-  Project,
-  StepCache,
-} from "../model/project";
+  cachedProject as project,
+  cachedRegistry as registry,
+  type CachedProjectInput as ProjectInput,
+} from "../components/testing/cached-project";
 import { simulate } from "./create-simulation";
 import { buildTopology } from "./project-topology";
 import type { CacheLookupEvent, SimulationEvent } from "./simulation-events";
@@ -19,106 +11,6 @@ import type { CacheLookupEvent, SimulationEvent } from "./simulation-events";
 // A guarded call is looked up in its owner's cache before its first attempt
 // (ADR-0028). The worker pool `pool` owns the cache and makes two calls: the
 // guarded one to `target`, then an unguarded one to `after`.
-
-const registry = new ComponentRegistryMap()
-  .register(workerPoolDefinition)
-  .register(itemStoreDefinition)
-  .register(refuserDefinition);
-
-const NO_RETRIES: EdgeRetry = {
-  maxAttempts: 1,
-  backoff: "none",
-  baseDelayMs: 0,
-};
-
-const components: readonly Component[] = [
-  {
-    id: "pool",
-    type: "test-worker-pool",
-    name: "Pool",
-    config: { workers: 10_000, serviceTime: { kind: "constant", valueMs: 1 } },
-  },
-  {
-    id: "store",
-    type: "test-item-store",
-    name: "Store",
-    config: { writeMs: 2 },
-  },
-  {
-    id: "after",
-    type: "test-item-store",
-    name: "After",
-    config: { writeMs: 2 },
-  },
-  {
-    id: "refuser",
-    type: "test-refuser",
-    name: "Refuser",
-    config: { reason: "busy" },
-  },
-];
-
-interface ProjectInput {
-  readonly cache: Omit<StepCache, "ownerId">;
-  /** The guarded call's component: `store` succeeds, `refuser` always fails. */
-  readonly target?: "store" | "refuser";
-  readonly targetRetry?: EdgeRetry;
-  readonly requestsPerSec?: number;
-  readonly durationMs?: number;
-  readonly seed?: number;
-}
-
-const edge = (to: string, retry: EdgeRetry = NO_RETRIES): Edge => ({
-  id: `pool->${to}`,
-  from: "pool",
-  to,
-  latencyMs: 1,
-  timeoutMs: 1_000,
-  retry,
-});
-
-function project(input: ProjectInput): Project {
-  const target = input.target ?? "store";
-  return {
-    id: "p",
-    name: "Cached",
-    architecture: {
-      components: [...components],
-      edges: [edge(target, input.targetRetry), edge("after")],
-      accountGroups: [],
-    },
-    workflows: [
-      {
-        id: "main",
-        name: "Main",
-        root: {
-          id: "root",
-          componentId: "pool",
-          action: "invoke",
-          calls: [
-            {
-              id: "guarded",
-              componentId: target,
-              action: "read",
-              cache: { ownerId: "pool", ...input.cache },
-            },
-            { id: "after-call", componentId: "after", action: "write" },
-          ],
-        },
-      },
-    ],
-    workloads: [
-      {
-        id: "load",
-        name: "Load",
-        durationMs: input.durationMs ?? 20_000,
-        seed: input.seed ?? 1,
-        mix: [{ workflowId: "main", weight: 1 }],
-        profile: [{ atMs: 0, requestsPerSec: input.requestsPerSec ?? 20 }],
-      },
-    ],
-  };
-}
 
 /** What a run did: its lookups, and the arrivals and requests to count them against. */
 interface RunCounts {
@@ -255,7 +147,7 @@ describe("a guarded call's plan", () => {
       registry,
       random: () => ({ next: () => 0 }),
       workload,
-    }).guardedCallPlans;
+    }).allGuardedCalls();
   };
 
   // Fails if the plan leaves out the owner's default TTL, the planned rate,
@@ -267,6 +159,7 @@ describe("a guarded call's plan", () => {
         stepId: "guarded",
         ownerId: "pool",
         workflowId: "main",
+        componentId: "store",
         settings: { ttlSeconds: 300, hitRatio: 0.9 },
         plannedRequestsPerSec: 10,
         keyCount: 333,

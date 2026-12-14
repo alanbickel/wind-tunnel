@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../components/aws";
+import type { MissCause } from "../engine/call-cache";
+import type { GuardedCallPlan } from "../engine/guarded-calls";
 import type { SimulationEvent } from "../engine/simulation-events";
 import { IMPLICIT_ACCOUNT_ID, type Edge, type Project } from "../model/project";
 import { limitExhausted } from "./limit-exhausted";
@@ -8,9 +10,10 @@ import {
   simulateWithMetrics,
   type MetricsSnapshot,
 } from "./metrics-collector";
-import type { RateLimitUse } from "./metrics-snapshot";
+import type { CacheMetrics, RateLimitUse } from "./metrics-snapshot";
 import {
   accountLimitIn,
+  cacheIn,
   componentIn,
   limitIn,
   workflowIn,
@@ -388,11 +391,15 @@ describe("MetricsCollector", () => {
     latencyMs: timeMs,
     ...(failed ? { failure: { componentId: "fn", reason: "throttled" } } : {}),
   });
-  const tick = (timeMs: number): SimulationEvent => ({
+  const tick = (
+    timeMs: number,
+    caches: readonly GuardedCallPlan[] = [],
+  ): SimulationEvent => ({
     kind: "metrics-tick",
     timeMs,
     components: [],
     accounts: [],
+    caches,
   });
 
   // Fails if a failed delivery isn't counted by its cause, if its cause is
@@ -431,6 +438,101 @@ describe("MetricsCollector", () => {
       asyncFailed: 1,
       asyncFailures: { "fn: throttled": 1 },
       asyncSucceeded: 1,
+    });
+  });
+
+  describe("a guarded call's cache", () => {
+    const plan = (
+      stepId: string,
+      state: GuardedCallPlan["state"],
+    ): GuardedCallPlan => ({
+      stepId,
+      ownerId: "api",
+      workflowId: "read",
+      componentId: "fn",
+      settings: { ttlSeconds: 300, hitRatio: state === "caching" ? 0.9 : 0 },
+      plannedRequestsPerSec: 10,
+      keyCount: state === "caching" ? 333 : undefined,
+      state,
+    });
+    // One that's off, which no lookup names, then the cached call.
+    const plans = [plan("off", "no-hit-ratio"), plan("guarded", "caching")];
+    const lookup = (timeMs: number, miss?: MissCause): SimulationEvent => ({
+      kind: "cache-lookup",
+      timeMs,
+      requestId: 0,
+      stepId: "guarded",
+      ownerId: "api",
+      workflowId: "read",
+      ...(miss === undefined
+        ? { hit: true as const }
+        : { hit: false as const, miss }),
+    });
+    const run = () => {
+      const collector = new MetricsCollector(project());
+      for (const event of [
+        lookup(100, "cold"),
+        lookup(200, "in-flight"),
+        lookup(300),
+        tick(1_000, plans),
+        lookup(1_100),
+        lookup(1_200, "expired"),
+        lookup(1_300),
+        tick(2_000, plans),
+      ]) {
+        collector.observe(event);
+      }
+      return collector;
+    };
+    const counts = ({ lookups, hits, misses, missesBy }: CacheMetrics) => ({
+      lookups,
+      hits,
+      misses,
+      missesBy,
+    });
+
+    // Fails if a lookup, a hit, or a miss goes uncounted, if a miss isn't
+    // counted by its cause, or if a window's counts leak into the next.
+    it("counts each window's hits and misses, which add up to its lookups", () => {
+      const [first, second] = run().snapshots.map((s) => cacheIn(s, "guarded"));
+      if (first === undefined || second === undefined) {
+        throw new Error("missing snapshot");
+      }
+      expect(counts(first)).toEqual({
+        lookups: 3,
+        hits: 1,
+        misses: 2,
+        missesBy: { cold: 1, expired: 0, inFlight: 1 },
+      });
+      expect(counts(second)).toEqual({
+        lookups: 3,
+        hits: 2,
+        misses: 1,
+        missesBy: { cold: 0, expired: 1, inFlight: 0 },
+      });
+      for (const cache of [first, second]) {
+        const { cold, expired, inFlight } = cache.missesBy;
+        expect(cache.hits + cache.misses).toBe(cache.lookups);
+        expect(cold + expired + inFlight).toBe(cache.misses);
+      }
+    });
+
+    // Fails if the totals don't add the windows' counts, or if a cache that's
+    // off is left out or listed out of the plans' order.
+    it("adds the windows into the run's totals, off caches listed", () => {
+      const totals = run().totals();
+
+      expect(totals.caches.map((c) => [c.stepId, c.state])).toEqual([
+        ["off", "no-hit-ratio"],
+        ["guarded", "caching"],
+      ]);
+      expect(counts(cacheIn(totals, "guarded"))).toEqual({
+        lookups: 6,
+        hits: 3,
+        misses: 3,
+        missesBy: { cold: 1, expired: 1, inFlight: 1 },
+      });
+      expect(cacheIn(totals, "off").lookups).toBe(0);
     });
   });
 });

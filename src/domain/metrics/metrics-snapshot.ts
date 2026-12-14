@@ -2,6 +2,7 @@ import type {
   RefuseWhenFull,
   WhenFull,
 } from "../components/component-behavior";
+import type { CacheState } from "../engine/guarded-calls";
 import type { LatencySummary } from "./latency-histogram";
 
 /** One component's activity over a window of simulated time. */
@@ -137,6 +138,43 @@ export type AccountLimitUse = LimitUse & {
   readonly memberIds: readonly string[];
 };
 
+/**
+ * A guarded call's cache: what it is, as the run planned it, and its
+ * lookups during the window (ADR-0028 decision 4.2). Hits + misses =
+ * lookups, and the misses by cause add up to misses. A cache that's off
+ * has none. The hit share is hits / lookups, left to whoever shows it.
+ */
+export interface CacheMetrics {
+  /** The guarded step. */
+  readonly stepId: string;
+  /** The component whose cache guards the call. */
+  readonly ownerId: string;
+  readonly workflowId: string;
+  /** The component the call goes to, which a hit doesn't reach. */
+  readonly componentId: string;
+  /** With the owner type's default filled in. */
+  readonly ttlSeconds: number;
+  /** The hit ratio set: the calibration, not the share the run got. */
+  readonly hitRatio: number;
+  /** The workload's mean rate times the workflow's share of the mix. */
+  readonly plannedRequestsPerSec: number;
+  /** The keys lookups draw from; undefined when the cache is off. */
+  readonly keyCount: number | undefined;
+  readonly state: CacheState;
+  readonly lookups: number;
+  readonly hits: number;
+  /** Lookups whose call was made. */
+  readonly misses: number;
+  readonly missesBy: CacheMissCounts;
+}
+
+/** Why each miss missed: the cache was cold, its entry expired, or the key's call was still in flight. */
+export interface CacheMissCounts {
+  readonly cold: number;
+  readonly expired: number;
+  readonly inFlight: number;
+}
+
 /** One workflow's user requests that got an answer during a window. */
 export interface WorkflowMetrics {
   readonly started: number;
@@ -164,6 +202,11 @@ export interface MetricsSnapshot {
    * limit appear; empty before the first tick.
    */
   readonly accounts: Readonly<Record<string, AccountMetrics>>;
+  /**
+   * Each guarded call the workload reaches, off caches included, in the
+   * project's workflow and step order. Empty before the first tick.
+   */
+  readonly caches: readonly CacheMetrics[];
   /** Keyed by workflow ID. */
   readonly workflows: Readonly<Record<string, WorkflowMetrics>>;
 }

@@ -52,11 +52,7 @@ export class ProjectTopology implements Topology {
   private readonly edges: ReadonlyMap<string, RuntimeEdge>;
   private readonly workflows: ReadonlyMap<string, Workflow>;
   private readonly settings: ReadonlyMap<string, RequestSettings>;
-  /**
-   * Every guarded call the workload reaches, off caches included, for the
-   * run to report (ADR-0028 decision 4.2).
-   */
-  readonly guardedCallPlans: readonly GuardedCallPlan[];
+  private readonly guardedCallPlans: readonly GuardedCallPlan[];
   private readonly cached: ReadonlyMap<string, CachedCall>;
 
   constructor(input: ProjectTopologyInput) {
@@ -81,6 +77,10 @@ export class ProjectTopology implements Topology {
 
   allAccounts(): Iterable<RuntimeAccount> {
     return this.accountLimits;
+  }
+
+  allGuardedCalls(): readonly GuardedCallPlan[] {
+    return this.guardedCallPlans;
   }
 
   edgeFor(fromId: string | undefined, toId: string): RuntimeEdge | undefined {

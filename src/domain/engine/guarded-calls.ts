@@ -21,6 +21,8 @@ export interface GuardedCallPlan {
   /** The component whose cache guards the call. */
   readonly ownerId: string;
   readonly workflowId: string;
+  /** The component the call goes to: the one a hit doesn't reach. */
+  readonly componentId: string;
   /** The step's cache settings with the owner type's defaults filled in. */
   readonly settings: CacheSettings;
   /** The workload's mean rate times the workflow's share of the mix. */
@@ -52,9 +54,10 @@ export interface GuardedCallsInput {
   readonly workload: Workload;
 }
 
-/** A guarded step's ID and cache, and the workflow it's in. */
+/** A guarded step's ID, component, and cache, and the workflow it's in. */
 interface GuardedStep {
   readonly stepId: string;
+  readonly componentId: string;
   readonly cache: StepCache;
   readonly workflowId: string;
 }
@@ -88,14 +91,21 @@ function guardedSteps({ project, workload }: GuardedCallsInput): GuardedStep[] {
       stepsOfWorkflow(workflow).flatMap((step) =>
         step.cache === undefined
           ? []
-          : [{ stepId: step.id, cache: step.cache, workflowId: workflow.id }],
+          : [
+              {
+                stepId: step.id,
+                componentId: step.componentId,
+                cache: step.cache,
+                workflowId: workflow.id,
+              },
+            ],
       ),
     );
 }
 
 /** A guarded step's settings, planned rate, key count, and state. */
 function planOf(
-  { stepId, cache, workflowId }: GuardedStep,
+  { stepId, componentId, cache, workflowId }: GuardedStep,
   input: GuardedCallsInput,
 ): GuardedCallPlan {
   const settings = settingsOf(cache, input);
@@ -105,6 +115,7 @@ function planOf(
     stepId,
     ownerId: cache.ownerId,
     workflowId,
+    componentId,
     settings,
     plannedRequestsPerSec,
     keyCount: lookup(KEY_COUNTS, state)({ settings, plannedRequestsPerSec }),

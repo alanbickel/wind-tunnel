@@ -1,5 +1,6 @@
 import type {
   AccountLimitUse,
+  CacheMetrics,
   ComponentMetrics,
   LimitUse,
   RateLimitUse,
@@ -39,6 +40,16 @@ export function accountLimitIn(
   const limit = account.limits.find((l) => l.name === name);
   if (limit === undefined) throw new Error(`No limit named ${name}`);
   return limit;
+}
+
+/** The cache that guards a step; throws if the snapshot doesn't list it. */
+export function cacheIn(
+  snapshot: MetricsSnapshot,
+  stepId: string,
+): CacheMetrics {
+  const cache = snapshot.caches.find((c) => c.stepId === stepId);
+  if (cache === undefined) throw new Error(`No cache for ${stepId}`);
+  return cache;
 }
 
 export function limitIn(

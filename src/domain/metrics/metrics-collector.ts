@@ -14,6 +14,8 @@ import { Tally } from "./tally";
 export type {
   AccountLimitUse,
   AccountMetrics,
+  CacheMetrics,
+  CacheMissCounts,
   ComponentMetrics,
   ConcurrencyLimitUse,
   LimitUse,
@@ -92,8 +94,9 @@ export class MetricsCollector {
     "component-queued": ignore,
     "component-started": ignore,
     "component-dispatched": ignore,
-    // Counted by #435 (ADR-0028 decision 4.2).
-    "cache-lookup": ignore,
+    "cache-lookup": (event) => {
+      this.window.cache(event.stepId).look(event);
+    },
   };
 
   /**
@@ -106,7 +109,12 @@ export class MetricsCollector {
     this.window.component(failure.componentId).timeouts++;
   }
 
-  private tick({ timeMs, components, accounts }: MetricsTickEvent): void {
+  private tick({
+    timeMs,
+    components,
+    accounts,
+    caches,
+  }: MetricsTickEvent): void {
     const windowMs = timeMs - this.windowStartMs;
     for (const sample of components) {
       this.window.component(sample.componentId).sample({
@@ -122,6 +130,7 @@ export class MetricsCollector {
         windowMs,
       });
     }
+    this.window.describeCaches(caches);
     const snapshot = this.window.snapshot(this.windowStartMs, timeMs);
     this.total.add(this.window);
     this.window.reset();

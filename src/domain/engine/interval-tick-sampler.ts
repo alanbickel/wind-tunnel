@@ -69,7 +69,14 @@ export class IntervalTickSampler implements TickSampler {
     const accounts = [...this.topology.allAccounts()].map((account) =>
       sampleAccount({ owner: account, nowMs: timeMs }),
     );
-    this.observe({ kind: "metrics-tick", timeMs, components, accounts });
+    const caches = this.topology.allGuardedCalls();
+    this.observe({
+      kind: "metrics-tick",
+      timeMs,
+      components,
+      accounts,
+      caches,
+    });
   }
 }
 

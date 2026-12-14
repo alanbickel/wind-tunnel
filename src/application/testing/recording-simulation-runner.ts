@@ -49,7 +49,14 @@ const STOPPED: Promise<SimulationOutcome> = Promise.resolve({
 });
 
 function emptySnapshot(startMs: number, endMs: number): MetricsSnapshot {
-  return { startMs, endMs, components: {}, accounts: {}, workflows: {} };
+  return {
+    startMs,
+    endMs,
+    components: {},
+    accounts: {},
+    caches: [],
+    workflows: {},
+  };
 }
 
 /** Two empty one-second snapshots. */

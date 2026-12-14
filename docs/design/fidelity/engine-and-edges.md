@@ -97,6 +97,66 @@ Where Wind Tunnel's model of the engine and its edges differs from AWS. How to r
 - **Skew:** Pessimistic when the real account has raised the quota; none otherwise. A project run on defaults that its real account has raised throttles in the model where AWS wouldn't, until you group its components and set the quota.
 - **To close:** editable quotas for the implicit account.
 
+#### ENG-10: Cache keys are uniform
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; no Roadmap item yet.
+- **Checked:** 2026-12-14
+- **Wind Tunnel:** each lookup in a guarded call's cache picks its key uniformly from the cache's key count, which is calibrated so that the steady-state hit share is the hit ratio you set ([ADR-0028](../../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) decision 2).
+- **AWS:** a cache's key comes from the request: a Lambda authorizer's token, a CloudFront object's cache key, or the key an application reads from ElastiCache. Real traffic is skewed, with a few hot keys (active users, popular objects) taking most of the lookups.
+- **Evidence:** Documented that the authorizer's key is the request's token source ([Configure a Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html)). The skew is an Assumption about traffic, which AWS doesn't document.
+- **Skew:** Pessimistic while a cache warms. With skewed keys the hot ones fill first and the share climbs fast, so a cold cache warms slower in the model than in AWS. The calibration absorbs the skew in steady state.
+- **To close:** a skewed key distribution (Zipf, with a skew setting), and a calibration worked out for it.
+
+#### ENG-11: A cache's key count is calibrated once, at the workload's mean planned rate
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; no Roadmap item yet.
+- **Checked:** 2026-12-14
+- **Wind Tunnel:** before the run, the engine works out a guarded call's key count from its planned rate (the workload's mean rate times the workflow's share of the mix), its TTL, and the hit ratio set, and keeps it for the whole run (ADR-0028 decision 2.2). A burst is the same keys looked up more often, so it raises the share. Requests that fail before they reach the call lower its rate, and so its share, but not its key count.
+- **AWS:** the number of distinct keys is set by the traffic. A burst from new users brings new tokens, and so new keys. The same users calling more often doesn't.
+- **Evidence:** Assumption (a modeling choice).
+- **Skew:** Mixed. Optimistic during a burst of new callers, whose keys the model doesn't add. A profile whose mean is far from its usual rate (a short spike in a long, quiet run) gives a key count that fits neither.
+- **To close:** a key count that follows the rate, or keys per caller once requests have callers.
+
+#### ENG-12: Concurrent misses for one key aren't coalesced
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; needed before CloudFront is modeled (AUTH, unfiled).
+- **Checked:** 2026-12-14
+- **Wind Tunnel:** every lookup that misses makes the call, including a lookup for a key whose call is still in flight. The run counts it as an `in-flight` miss (ADR-0028 decision 2.3).
+- **AWS:** CloudFront collapses simultaneous requests for one cache key. The later ones wait for the first one's response, and its logs count them as hits. AWS doesn't say whether API Gateway's authorizer cache does the same. With ElastiCache used cache-aside, the application decides, and nothing coalesces unless it does.
+- **Evidence:** Documented for CloudFront: [request collapsing](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html#request-custom-traffic-spikes). An Assumption for the authorizer, whose [configuration page](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html) doesn't say.
+- **Skew:** Pessimistic where AWS coalesces: more calls reach the guarded component. It's minor for a fast call such as an authorizer's. For a slow one, such as an origin's, it isn't.
+- **To close:** a per-type choice to coalesce, where a lookup for a key in flight waits for that call's outcome.
+
+#### ENG-13: A cache starts empty
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; no Roadmap item yet.
+- **Checked:** 2026-12-14
+- **Wind Tunnel:** every guarded call's cache is empty when a run starts, so the first lookup for each key misses as `cold`. A run shorter than the TTL never reaches the hit ratio set (ADR-0028 decision 2.4).
+- **AWS:** a cache in service holds what its recent traffic stored. It's empty only when it's new or has been flushed.
+- **Evidence:** Assumption (a modeling choice).
+- **Skew:** Pessimistic at the start of a run: for about one TTL, more calls are made than a warm cache would make. It matters for a long TTL (up to 3,600 s for the authorizer) and a short run.
+- **To close:** an option to start a cache warm, at its steady state.
+
+#### ENG-14: A hit is free, and an entry leaves only when its TTL passes
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; ElastiCache and CloudFront (AUTH, unfiled) need it closed.
+- **Checked:** 2026-12-14
+- **Wind Tunnel:** a hit answers the call at once and uses none of the owner's capacity. An entry stays until its TTL passes, and nothing caps how many a cache holds (ADR-0028 decision 5).
+- **AWS:** a hit takes time: a lookup at the edge, or a round trip to ElastiCache. CloudFront may evict an object that isn't requested often before it expires, to make room for others. ElastiCache evicts by its memory policy when it's full. AWS doesn't document a cap on the authorizer cache's entries.
+- **Evidence:** Documented for CloudFront: [expiration](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html). An Assumption for the authorizer and ElastiCache, until their profiles are researched.
+- **Skew:** Optimistic: hits are quicker than in AWS, and more frequent when a cache would be full.
+- **To close:** a type whose hit takes time models it in its own work. Eviction by capacity comes with the types that need it, ElastiCache and CloudFront.
+
 ## Default values and their evidence
 
 | Component | Setting | Default | Evidence |

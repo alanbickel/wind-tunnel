@@ -104,8 +104,8 @@ function sampleAndResetPeaks({
 
 /** An account's limits for a tick; their peaks start again from now. */
 function sampleAccount(input: LimitReadInput<RuntimeAccount>): AccountSample {
-  const { accountId, type } = input.owner;
-  const sample = { accountId, type, limits: sampleLimits(input) };
+  const { accountId, type, memberIds } = input.owner;
+  const sample = { accountId, type, memberIds, limits: sampleLimits(input) };
   resetLimitPeaks(input);
   return sample;
 }

@@ -87,6 +87,12 @@ export interface ComponentType {
     configs: readonly unknown[],
   ): OverReservation | undefined;
   /**
+   * Whether a component with this config (as stored) takes from its
+   * account's shared limits. True for a type that declares none to leave
+   * out, and for a config that's invalid (checked where configs are).
+   */
+  takesFromAccount(config: unknown): boolean;
+  /**
    * Parses `config` (applying schema defaults) and builds the behavior.
    * Throws if the config is invalid, so check it when the project loads.
    */

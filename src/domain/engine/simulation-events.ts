@@ -43,6 +43,8 @@ export interface AccountSample {
   readonly accountId: string;
   /** The type whose components share the limits. */
   readonly type: string;
+  /** The IDs of the members that take from the limits; not a reserving one. */
+  readonly memberIds: readonly string[];
   readonly limits: readonly LimitSample[];
 }
 

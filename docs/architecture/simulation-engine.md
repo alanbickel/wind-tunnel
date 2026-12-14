@@ -144,7 +144,7 @@ Some limits belong to an AWS account, so every component of the type in the acco
 2. For each account, and each type with members in it that declares `accountLimits`, it calls the type's `buildAccountState` once, with the quotas the group stores for the type (none for the implicit account) and the members' configs.
 3. It builds each member with that state in `BuildContext.accountState`, as it hands over the run's randomness. The engine never looks inside the state, so it knows no type by name.
 
-The members' behaviors take from the state and still only return effects. The engine calls behaviors one at a time, so a shared pool needs no locking. The state also gives the account's limit views, and the tick sampler reads them after every call into any member, not only on ticks, so an account's peaks are exact ([ADR-0014](../adr/0014-components-report-their-limits.md)). The [metrics guide](metrics.md) says how they're reported.
+The members' behaviors take from the state and still only return effects. A member whose config gives it a level of its own (a function with reserved concurrency) is built with the state but doesn't take from it: the type's `takesFromAccount` says so, and the engine records the IDs of those that do as the account's `memberIds`, which the snapshot carries to run analysis. The engine calls behaviors one at a time, so a shared pool needs no locking. The state also gives the account's limit views, and the tick sampler reads them after every call into any member, not only on ticks, so an account's peaks are exact ([ADR-0014](../adr/0014-components-report-their-limits.md)). The [metrics guide](metrics.md) says how they're reported.
 
 ## How a profile becomes arrivals
 

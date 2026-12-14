@@ -12,6 +12,7 @@ const catalog = createFindingsCatalog();
 /** An account's `workers` that make work wait and hold its `slots`, all held. */
 const workers: AccountLimitUse = {
   type: "lambda",
+  memberIds: ["fn", "fn-batch"],
   kind: "concurrency",
   name: "workers",
   whenFull: { kind: "wait", holds: "slots" },
@@ -31,6 +32,7 @@ const slots: AccountLimitUse = {
 /** An account's bucket that drained at once, and refused. */
 const bucket: AccountLimitUse = {
   type: "lambda",
+  memberIds: ["fn", "fn-batch"],
   kind: "rate",
   name: "requestRate",
   whenFull: { kind: "refuse", reason: "throttled" },

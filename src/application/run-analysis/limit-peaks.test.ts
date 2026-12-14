@@ -121,7 +121,9 @@ describe("limitPeaks", () => {
   // otherwise, or take another account's or type's peak.
   it("lists an account's shared limits after the components', labelled by account", () => {
     const account = (accountId: string, peak: number) => ({
-      [accountId]: { limits: [{ ...concurrency(peak), type: "lambda" }] },
+      [accountId]: {
+        limits: [{ ...concurrency(peak), type: "lambda", memberIds: ["fn"] }],
+      },
     });
     const grouped = {
       ...project,

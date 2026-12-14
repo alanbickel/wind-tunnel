@@ -106,6 +106,7 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
         ? { reserved, allowed, minUnreserved: MIN_UNRESERVED_CONCURRENCY }
         : undefined;
     },
+    takesFromAccount: (config) => ownLevel(config) === undefined,
   },
   build<T>(
     config: LambdaConfig,

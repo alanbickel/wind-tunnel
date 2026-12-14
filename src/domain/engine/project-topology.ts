@@ -143,25 +143,16 @@ interface BuiltAccounts {
  * that declares account limits, before any member is built. The engine
  * never looks inside a state; it hands it to the members' `build`.
  */
-function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
+function buildAccounts(input: TopologyInput): BuiltAccounts {
+  const { registry } = input;
   const stateOf = new Map<string, unknown>();
   const accountOf = new Map<string, RuntimeAccount>();
   const limits: RuntimeAccount[] = [];
-  const built = accountsWithMembers(project.architecture).flatMap((account) =>
-    [...membersByType(account.components)].flatMap(([type, members]) => {
-      const state = registry.get(type)?.buildAccountState(
-        account.quotas[type] ?? {},
-        members.map((m) => m.config),
-      );
-      return state === undefined
-        ? []
-        : [{ accountId: account.accountId, type, members, state }];
-    }),
-  );
-  for (const { accountId, type, members, state } of built) {
+  for (const { accountId, type, members, state } of buildStates(input)) {
     const account: RuntimeAccount = {
       accountId,
       type,
+      memberIds: takersOf(registry.get(type), members),
       limits: state.limits,
       limitPeaks: state.limits.map(() => 0),
     };
@@ -172,6 +163,31 @@ function buildAccounts({ project, registry }: TopologyInput): BuiltAccounts {
     limits.push(account);
   }
   return { stateOf, accountOf, limits };
+}
+
+/** One account's members of a type that declares limits, and the state they share. */
+function buildStates({ project, registry }: TopologyInput) {
+  return accountsWithMembers(project.architecture).flatMap((account) =>
+    [...membersByType(account.components)].flatMap(([type, members]) => {
+      const state = registry.get(type)?.buildAccountState(
+        account.quotas[type] ?? {},
+        members.map((m) => m.config),
+      );
+      return state === undefined
+        ? []
+        : [{ accountId: account.accountId, type, members, state }];
+    }),
+  );
+}
+
+/** The IDs of the members that take from their account's shared limits. */
+function takersOf(
+  type: ComponentType | undefined,
+  members: readonly { id: string; config: unknown }[],
+): string[] {
+  return members
+    .filter((m) => type?.takesFromAccount(m.config) ?? true)
+    .map((m) => m.id);
 }
 
 /** Builds each component's behavior from its type in the registry. */

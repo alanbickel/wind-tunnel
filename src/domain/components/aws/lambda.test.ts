@@ -360,6 +360,16 @@ describe("reserved concurrency", () => {
     ]);
   });
 
+  // Fails if a function that reserves still counts as taking from the
+  // account's shared limits, or one that doesn't reserve stops doing so.
+  it("takes from the account only when it doesn't reserve", () => {
+    const takes = (config: LambdaConfig) =>
+      lambdaDefinition.accountLimits?.takesFromAccount?.(config);
+    expect(takes(lambdaConfig)).toBe(true);
+    expect(takes(reserving(2))).toBe(false);
+    expect(takes(reserving(0))).toBe(false);
+  });
+
   // Fails if the reservations' total isn't compared with the concurrency
   // less the 100 AWS keeps unreserved, or the check ignores the quota.
   it("finds an over-reservation only when fewer than 100 stay unreserved", () => {

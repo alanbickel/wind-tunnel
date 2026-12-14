@@ -36,12 +36,13 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 ### 2. Hits come from a TTL cache calibrated to the ratio you set
 
 1. **A guarded call's cache has two settings:** `ttlSeconds`, and `hitRatio`, the share of lookups you expect to hit in steady state, from 0 to below 1.
-2. **The engine works out a key count from them, before the run.** It takes the call's planned rate, λ, as the workload's mean rate times its workflow's share of the mix. The key count is N = λ × TTL × (1 − hitRatio) / hitRatio, rounded, and at least 1. In steady state, with each lookup's key chosen uniformly from N, each key misses once and then hits for a TTL, so the hit share is λ·TTL/N / (1 + λ·TTL/N), which is the ratio set.
-3. **Then it runs a real TTL cache.** Each lookup picks a key from the cache's own seeded stream (`cache:<step id>`). It's a hit if the key holds an entry that hasn't expired. An entry is stored when a missed call succeeds, and expires its TTL after that. A call that fails stores nothing, so the next lookup for the key misses too. Concurrent misses for one key each make the call: nothing coalesces them. The cache starts empty.
+2. **The engine works out a key count from them, before the run.** It takes the call's planned rate, λ, as the workload's mean rate times its workflow's share of the mix. The key count is N = λ × TTL × (1 − hitRatio) / hitRatio, rounded, and at least 1. In steady state, with each lookup's key chosen uniformly from N, each key misses once and then hits for a TTL, so the hit share is λ·TTL/N / (1 + λ·TTL/N), which is the ratio set. For example, λ = 10/s, TTL 300 s, and ratio 0.9 give N = 10 × 300 × 0.1 / 0.9 ≈ 333 keys. At λ = 0.5/s the same settings give N = 16.7, rounded to 17.
+3. **Then it runs a real TTL cache.** Each lookup picks a key from the cache's own seeded stream (`cache:<step id>`). It's a hit if the key holds an entry that hasn't expired. An entry is stored when a missed call succeeds, and expires its TTL after that. "Succeeds" means the call as its caller sees it: the guarded component's work and everything under it, after any retries. If the authorizer's Lambda runs but its Verified Permissions call fails and the Lambda fails with it, the call failed and nothing is stored. A call that fails stores nothing, so the next lookup for the key misses too. Concurrent misses for one key each make the call: nothing coalesces them. The cache starts empty.
 4. **So the ratio you set is a calibration, not a coin flip.** A run's hit share differs from it where the traffic does:
    - A cold cache misses at the start, and a run shorter than the TTL never reaches the ratio set.
    - A burst raises the share, and a quiet period lowers it.
    - Requests that fail before reaching the call lower its rate, and so its share.
+   - A slow call lowers the share. An entry is stored only when the call finishes, and nothing coalesces concurrent misses, so lookups for a key that arrive while its call is in flight miss too. Per cycle, a key then misses 1 + (λ/N) × duration times instead of once, where duration is how long the call takes, retries included. It's negligible for a fast authorizer, and matters for a slow origin or database call.
    - A ratio the rate and TTL can't reach (one key, and still below it) is capped there.
 
    The run reports the share it got next to the one set (decision 4), with the reason where they differ.
@@ -59,7 +60,7 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 
 1. **The engine emits a lookup event** for each lookup, with the guarded step, its owner, and whether it hit. A cache with either setting at 0 emits none.
 2. **Each guarded call's cache reports, per tick and for the run:** lookups, hits, and misses, with hits + misses = lookups. It also reports its settings, the key count it worked out, the hit share it got, and its state: caching, disabled (TTL 0), or no hit ratio set (decision 2.5).
-3. **Misses are the calls made.** A lookup happens once per call, before its first attempt, so the guarded component's arrivals from that call are its misses plus their retries. The reconciliation tests check both sums, per tick and over the run.
+3. **For a cache that is looking up, misses are the calls made.** A cache that's off (decision 2.5) has no lookups and no misses, and every call is made. A lookup happens once per call, before its first attempt, so the guarded component's arrivals from that call are its misses plus their retries. The reconciliation tests check both sums, per tick and over the run.
 4. **A hit isn't an arrival at the guarded component.** It never reaches it, so it isn't counted in its arrivals, and the component's own totals still reconcile. It's counted under the cache's owner.
 
 ### 5. What this ADR leaves out

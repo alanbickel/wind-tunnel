@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Workload } from "../model/project";
 import { SeededRandom } from "../random/seeded-random";
 import type { ArrivalProcess } from "./arrival-process";
-import { rateAt } from "./arrivals";
+import { meanRate, rateAt } from "./arrivals";
 import { PoissonArrivalProcess } from "./poisson-arrival-process";
 
 const workload = (overrides: Partial<Workload> = {}): Workload => ({
@@ -46,6 +46,32 @@ describe("rateAt", () => {
   it("is flat before the first point and after the last", () => {
     expect(rateAt(profile, 0)).toBe(200);
     expect(rateAt(profile, 50_000)).toBe(2_000);
+  });
+});
+
+describe("meanRate", () => {
+  const profile = [
+    { atMs: 10_000, requestsPerSec: 200 },
+    { atMs: 20_000, requestsPerSec: 2_000 },
+    { atMs: 40_000, requestsPerSec: 2_000 },
+  ];
+
+  // Fails if the flat start before the first point is left out of the area:
+  // 0–10 s at 200, a ramp to 2,000 averaging 1,100, then 2,000 to 50 s,
+  // is 2,000 + 11,000 + 60,000 requests over 50 s.
+  it("averages the area under rateAt's line, flat ends included", () => {
+    expect(meanRate(profile, 50_000)).toBeCloseTo(73_000 / 50);
+  });
+
+  // Fails if the area runs to the last point rather than stopping at the
+  // duration: the run ends halfway up the ramp, at 1,100 a second.
+  it("stops at the duration, partway between two points", () => {
+    expect(meanRate(profile, 15_000)).toBeCloseTo((2_000 + 3_250) / 15);
+  });
+
+  // Fails if a duration of 0 divides by zero.
+  it("is the starting rate for a duration of 0", () => {
+    expect(meanRate(profile, 0)).toBe(200);
   });
 });
 

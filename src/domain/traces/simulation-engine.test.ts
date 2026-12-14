@@ -57,6 +57,12 @@ function journeyText(startMs: number): KindHandlers<RequestEvent, JourneyLine> {
           : `, retry at ${(e.retryAtMs - startMs).toFixed(0)}`),
     ],
     "component-dispatched": (e) => [e.componentId, "dispatched"],
+    "cache-lookup": (e) => [
+      e.ownerId,
+      e.hit
+        ? `cache hit for ${e.stepId}`
+        : `cache miss for ${e.stepId} (${e.miss})`,
+    ],
     "component-async-finished": (e) => [
       e.componentId,
       e.failure === undefined

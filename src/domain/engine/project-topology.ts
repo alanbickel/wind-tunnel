@@ -14,6 +14,12 @@ import {
   type Workload,
 } from "../model/project";
 import { stepsOfWorkflow } from "../model/step-tree";
+import {
+  buildGuardedCalls,
+  type CachedCall,
+  type GuardedCallPlan,
+  type GuardedCalls,
+} from "./guarded-calls";
 import { resolveRetry } from "./resolve-retry";
 import type {
   RuntimeAccount,
@@ -33,6 +39,8 @@ export interface ProjectTopologyInput {
   readonly workflows: readonly Workflow[];
   /** Each step's parsed request settings, by step ID. */
   readonly settings: ReadonlyMap<string, RequestSettings>;
+  /** The guarded calls the workload reaches, and their caches. */
+  readonly guardedCalls: GuardedCalls;
 }
 
 /** A `Topology` over maps built once, at the start of a run. */
@@ -44,6 +52,12 @@ export class ProjectTopology implements Topology {
   private readonly edges: ReadonlyMap<string, RuntimeEdge>;
   private readonly workflows: ReadonlyMap<string, Workflow>;
   private readonly settings: ReadonlyMap<string, RequestSettings>;
+  /**
+   * Every guarded call the workload reaches, off caches included, for the
+   * run to report (ADR-0028 decision 4.2).
+   */
+  readonly guardedCallPlans: readonly GuardedCallPlan[];
+  private readonly cached: ReadonlyMap<string, CachedCall>;
 
   constructor(input: ProjectTopologyInput) {
     this.components = input.components;
@@ -51,6 +65,8 @@ export class ProjectTopology implements Topology {
     this.edges = indexEdges(input.edges);
     this.workflows = new Map(input.workflows.map((w) => [w.id, w]));
     this.settings = input.settings;
+    this.guardedCallPlans = input.guardedCalls.plans;
+    this.cached = input.guardedCalls.cached;
   }
 
   component(id: string): RuntimeComponent {
@@ -89,6 +105,10 @@ export class ProjectTopology implements Topology {
     }
     return settings;
   }
+
+  cacheFor(step: Step): CachedCall | undefined {
+    return this.cached.get(step.id);
+  }
 }
 
 export interface TopologyInput {
@@ -96,14 +116,17 @@ export interface TopologyInput {
   readonly registry: ComponentRegistry;
   /** Each component gets the stream named `component:<id>`. */
   readonly random: RandomStreams;
-  /** The run's workload: the steps of its mix's workflows get settings. */
+  /**
+   * The run's workload: the steps of its mix's workflows get settings, and
+   * their guarded calls get caches. Each cache gets the stream `cache:<step id>`.
+   */
   readonly workload: Workload;
 }
 
 /**
  * Builds each component's behavior from the registry, resolves each edge's
  * retries, parses the request settings of each step the workload can
- * reach, then builds the topology.
+ * reach, builds the caches of its guarded calls, then builds the topology.
  */
 export function buildTopology(input: TopologyInput): ProjectTopology {
   const { workflows } = input.project;
@@ -115,6 +138,7 @@ export function buildTopology(input: TopologyInput): ProjectTopology {
     edges: resolveEdges(input),
     workflows,
     settings: parseStepSettings(input),
+    guardedCalls: buildGuardedCalls(input),
   });
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Workload } from "../../domain/model/project";
+import { meanRate } from "../../domain/engine/arrivals";
 import { workloadSends } from "./workload-sends";
 
 type SendsInput = Pick<Workload, "profile" | "durationMs" | "mix">;
@@ -87,5 +88,19 @@ describe("workloadSends", () => {
       undefined,
     );
     expect(workloadSends({ ...LUNCH_RUSH, profile: [] })).toBeUndefined();
+  });
+});
+
+describe("the engine's meanRate", () => {
+  // Fails if meanRate, which the domain keeps apart from areaUnder because
+  // it can't import this layer, works out a different area from the one the
+  // Details panel shows: Lunch rush's 66,000 is exact, so nothing is rounded.
+  it("times the duration is the requests workloadSends counts", () => {
+    const seconds = LUNCH_RUSH.durationMs / 1000;
+    const requests =
+      meanRate(LUNCH_RUSH.profile, LUNCH_RUSH.durationMs) * seconds;
+
+    expect(requests).toBeCloseTo(66_000);
+    expect(workloadSends(LUNCH_RUSH)?.totalRequests).toBe(66_000);
   });
 });

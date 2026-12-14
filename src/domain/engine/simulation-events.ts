@@ -5,6 +5,7 @@ import type {
 import type { ComponentRegistry } from "../components/component-registry";
 import type { Project, StepAction } from "../model/project";
 import type { RandomSource } from "../random/random-source";
+import type { MissCause } from "./call-cache";
 
 /**
  * The reason on a failure the engine makes when a caller stops waiting. No
@@ -94,6 +95,7 @@ export type SimulationEvent =
   | EdgeAttemptFailedEvent
   | ComponentDispatchedEvent
   | ComponentAsyncFinishedEvent
+  | CacheLookupEvent
   | MetricsTickEvent;
 
 /** Fields every event about one user request has. */
@@ -169,6 +171,33 @@ export interface ComponentAsyncFinishedEvent extends ComponentEventBase {
   readonly latencyMs: number;
   readonly failure?: Failure;
 }
+
+/** Fields every lookup in a guarded call's cache has. */
+export interface CacheLookupEventBase extends RequestEventBase {
+  readonly kind: "cache-lookup";
+  /** The guarded step. */
+  readonly stepId: string;
+  /** The component whose cache guards the call. */
+  readonly ownerId: string;
+  readonly workflowId: string;
+}
+
+/** The call was answered from the cache, and not made. */
+export interface CacheHitEvent extends CacheLookupEventBase {
+  readonly hit: true;
+}
+
+/** The call is made, and `miss` says why the cache couldn't answer it. */
+export interface CacheMissEvent extends CacheLookupEventBase {
+  readonly hit: false;
+  readonly miss: MissCause;
+}
+
+/**
+ * A guarded call's cache was looked up, once per call, before its first
+ * attempt (ADR-0028 decision 4.1). A cache that's off emits none.
+ */
+export type CacheLookupEvent = CacheHitEvent | CacheMissEvent;
 
 /**
  * A metrics tick (only when `tickMs` is set): every component's state now.

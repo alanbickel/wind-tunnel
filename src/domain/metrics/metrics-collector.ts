@@ -92,6 +92,8 @@ export class MetricsCollector {
     "component-queued": ignore,
     "component-started": ignore,
     "component-dispatched": ignore,
+    // Counted by #435 (ADR-0028 decision 4.2).
+    "cache-lookup": ignore,
   };
 
   /**

@@ -1,5 +1,6 @@
 import type { RequestSettings } from "../components/component-behavior";
 import type { Step, Workflow } from "../model/project";
+import type { CachedCall } from "./guarded-calls";
 import type {
   RuntimeAccount,
   RuntimeComponent,
@@ -31,4 +32,10 @@ export interface Topology {
    * workload's workflows have them.
    */
   settingsFor(step: Step): RequestSettings;
+  /**
+   * The cache that guards `step`, with its plan, if it's a guarded call
+   * whose cache looks up (ADR-0028). Undefined for any other step, and for
+   * a guarded call whose cache is off: every call is made.
+   */
+  cacheFor(step: Step): CachedCall | undefined;
 }

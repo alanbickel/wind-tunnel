@@ -1,6 +1,6 @@
 # ADR-0028: Answer a cached call from a TTL cache calibrated to the hit ratio you set
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context

@@ -46,7 +46,7 @@ Two choices worth knowing about:
 
 ## Reading the report
 
-The report has eight sections:
+The report has eight sections, and a ninth, Caches, when the run has a cache:
 
 1. **Verdict:** failing, degraded, or healthy, with the request counts and, unless failing, the limit closest to refusing work.
 2. **Findings:** what broke or slowed down, where, when, why, and what would fix it ([Findings and detectors](finding-detectors.md)).
@@ -54,6 +54,7 @@ The report has eight sections:
 4. **Failures:** why requests failed, as `component: reason`.
 5. **Components:** run totals per component, with type-specific counters such as Lambda `coldStarts`.
 6. **Limits:** each component's limits, the most of each used at once, and, for a rate limit's token bucket, its busiest second's flow against its rate ([how to read them](metrics.md#limits-and-their-use)).
+   - **Caches,** only for a run with a cache: each guarded call's cache, its lookups, hits, and misses by cause, and the hit share it got against the ratio set, with why they differ ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
 7. **Workflows per second:** traffic, requests in progress, and p99 latency over time. This is where a spike shows up.
 8. **Components per second:** each component's peak use of each limit every second (or its peak work in progress, if it has no limits), plus its queue depth.
 
@@ -71,6 +72,7 @@ A run stops at the end of its workload, usually with some requests still in prog
 | Queues (`other` column) | ok (messages accepted) = async ok + backlog + being delivered |
 | Workflows per second | each row's in progress = the previous row's + started − ok − failed; the last row matches the Workflows total |
 | Limits | each peak is at most its limit (`of`), and is the highest of the per-second peaks |
+| Caches | hits + misses = lookups, and cold + expired + in flight = misses |
 
 `timeouts` is in none of these sums: the caller stopped waiting, but the component still finished the work as ok or failed ([ADR-0006](../adr/0006-components-return-effects-to-the-engine.md)).
 

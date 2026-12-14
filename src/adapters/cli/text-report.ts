@@ -19,6 +19,11 @@ import {
 } from "../../application/run-analysis/limit-peaks";
 import type { RunSoFar } from "../../application/run-analysis/run-so-far";
 import {
+  cachesInRun,
+  type CacheInRun,
+} from "../../application/run-analysis/cache-in-run";
+import type { CacheState } from "../../domain/engine/guarded-calls";
+import {
   workflowSeconds,
   type WorkflowSecond,
 } from "../../application/run-analysis/workflow-seconds";
@@ -58,9 +63,10 @@ interface ReportContext {
 
 /**
  * Renders a run as plain text for a terminal: the verdict and findings, then
- * totals per workflow and component, failure causes, limits, and one row
- * per snapshot. Components show by name; only the heading shows the
- * project's ID. Deterministic, so tests can compare it to a file snapshot.
+ * totals per workflow and component, failure causes, limits, caches (when
+ * the run has any), and one row per snapshot. Components show by name;
+ * only the heading shows the project's ID. Deterministic, so tests can
+ * compare it to a file snapshot.
  */
 export function formatReport(input: ReportInput): string {
   const { project, workload, run, registry } = input;
@@ -81,6 +87,7 @@ export function formatReport(input: ReportInput): string {
     section("Failures", failureTotals(totals, context)),
     section("Components", componentTable(context, totals)),
     section("Limits", limitTable(limitPeaks(soFar), context)),
+    ...cacheSection(cachesInRun(soFar), context),
     section("Workflows per second", workflowTimeline(snapshots)),
     section("Components per second", componentTimeline(context, soFar)),
   ];
@@ -326,6 +333,72 @@ function limitTable(
         : ownerName(peak, typeNameOf),
   }));
   return notedTable({ columns: LIMIT_COLUMNS, rows, notes: LIMIT_NOTES });
+}
+
+/** The State column's word for each cache state. */
+const CACHE_STATES: Record<CacheState, string> = {
+  caching: "caching",
+  disabled: "disabled",
+  "no-hit-ratio": "no hit ratio",
+};
+
+/** A cache's run, with the names of its owner and guarded component. */
+interface CacheRow extends CacheInRun {
+  readonly ownerName: string;
+  readonly componentName: string;
+}
+
+const CACHE_COLUMNS: readonly Column<CacheRow>[] = [
+  { header: "owner", cell: (r) => r.ownerName },
+  { header: "guards", cell: (r) => r.componentName },
+  { header: "workflow", cell: (r) => r.cache.workflowId },
+  { header: "state", cell: (r) => CACHE_STATES[r.cache.state] },
+  { header: "ttl (s)", cell: (r) => count(r.cache.ttlSeconds) },
+  { header: "ratio set", cell: (r) => shareDown(r.cache.hitRatio) },
+  { header: "keys", cell: (r) => countOrDash(r.cache.keyCount) },
+  { header: "lookups", cell: (r) => count(r.cache.lookups) },
+  { header: "hits", cell: (r) => count(r.cache.hits) },
+  { header: "misses", cell: (r) => count(r.cache.misses) },
+  { header: "cold", cell: (r) => count(r.cache.missesBy.cold) },
+  { header: "expired", cell: (r) => count(r.cache.missesBy.expired) },
+  { header: "in flight", cell: (r) => count(r.cache.missesBy.inFlight) },
+  { header: "share", cell: (r) => shareDown(r.hitShare) },
+];
+
+const CACHE_NOTES = [
+  'Each row is a cache guarding one call: "owner" holds it, and a hit answers the call without reaching "guards". hits + misses = lookups, and cold + expired + in flight = misses: each miss made the call.',
+  '"share" is hits / lookups, rounded down, against the hit ratio set. A cache that is off looks nothing up, and every call is made.',
+];
+
+/** The Caches section, or none when the run has no caches. */
+function cacheSection(
+  caches: readonly CacheInRun[],
+  { nameOf }: ReportContext,
+): string[] {
+  if (caches.length === 0) return [];
+  const rows = caches.map((c) => ({
+    ...c,
+    ownerName: nameOf(c.cache.ownerId),
+    componentName: nameOf(c.cache.componentId),
+  }));
+  const notes = [...CACHE_NOTES, ...rows.flatMap(cacheReading)];
+  return [
+    section("Caches", notedTable({ columns: CACHE_COLUMNS, rows, notes })),
+  ];
+}
+
+/** A cache's state, why its share differs from the one set, and the rates. */
+function cacheReading(row: CacheRow): string[] {
+  const { ownerName, componentName, cache } = row;
+  return [
+    "",
+    `${ownerName}'s cache of ${componentName} (${cache.workflowId}): ${row.state}`,
+    ...[...row.why, ...row.context].map((line) => `  - ${line}`),
+  ];
+}
+
+function countOrDash(n: number | undefined): string {
+  return n === undefined ? "-" : count(n);
 }
 
 const WORKFLOW_SECOND_COLUMNS: readonly Column<WorkflowSecond>[] = [

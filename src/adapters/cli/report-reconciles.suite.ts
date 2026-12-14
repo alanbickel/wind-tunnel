@@ -6,7 +6,10 @@ import type {
   LimitUse,
   MetricsSnapshot,
 } from "../../domain/metrics/metrics-collector";
-import type { RateLimitUse } from "../../domain/metrics/metrics-snapshot";
+import type {
+  CacheMetrics,
+  RateLimitUse,
+} from "../../domain/metrics/metrics-snapshot";
 import {
   componentIn,
   limitIn,
@@ -25,6 +28,13 @@ import { FAILED_DELIVERIES } from "../../application/run-analysis/findings/detec
 import { findRun } from "../../application/run-analysis/findings/find-run";
 import type { Finding } from "../../application/run-analysis/findings/finding";
 import { formatReport } from "./text-report";
+import {
+  cachedProject,
+  cachedRegistry,
+} from "../../domain/components/testing/cached-project";
+import { simulateWithMetrics } from "../../domain/metrics/metrics-collector";
+import type { CacheLookupEvent } from "../../domain/engine/simulation-events";
+import { cacheIn } from "../../domain/metrics/testing/snapshot-lookups";
 
 // The report derives "in progress", "unfinished", and "being delivered" by
 // subtraction and tells readers the sums add up. These tests check each
@@ -548,4 +558,101 @@ function evidenceValue(finding: Finding | undefined, what: string): number {
   const found = finding?.evidence.find((e) => e.what.startsWith(what));
   if (found === undefined) throw new Error(`No evidence for "${what}"`);
   return found.value;
+}
+
+/** The Caches table's columns, by header, for the report's one cache. */
+type PrintedCache = Readonly<Record<string, string>>;
+
+/** Reads the Caches table's first row back from the report, by header. */
+function printedCacheRow(report: string): PrintedCache {
+  const lines = report.slice(report.indexOf("Caches\n")).split("\n");
+  const cells = (line: string | undefined) =>
+    (line ?? "").trim().split(/ {2,}/);
+  const headers = cells(lines[2]);
+  const values = cells(lines[4]);
+  return Object.fromEntries(headers.map((h, i) => [h, values[i] ?? ""]));
+}
+
+/** A cache's counts, summed over the snapshots. */
+type CacheCounts = Pick<CacheMetrics, "lookups" | "hits" | "misses">;
+
+const printed = (row: PrintedCache, header: string) =>
+  Number((row[header] ?? "").replaceAll(",", ""));
+
+/**
+ * The Caches table's sums, checked against the snapshots' counts and the
+ * lookup events the engine emitted, so a formatting or counting bug fails.
+ * Runs the fake cached project (ADR-0028), since no template has a cache:
+ * a 1 s TTL over 20 s, so cold, expired, and in-flight misses all happen.
+ */
+export function describeCacheReconciles(): void {
+  describe("the Caches table", () => {
+    const lookups: CacheLookupEvent[] = [];
+    let row: PrintedCache;
+    let summed: CacheCounts;
+    beforeAll(() => {
+      const project = cachedProject({
+        cache: { ttlSeconds: 1, hitRatio: 0.5 },
+      });
+      const run = simulateWithMetrics({
+        project,
+        workloadId: "load",
+        registry: cachedRegistry,
+        observer: (e) => {
+          if (e.kind === "cache-lookup") lookups.push(e);
+        },
+      });
+      const [workload] = project.workloads;
+      if (workload === undefined) throw new Error("No workload");
+      row = printedCacheRow(
+        formatReport({ project, workload, run, registry: cachedRegistry }),
+      );
+      const windows = run.snapshots.map((s) => cacheIn(s, "guarded"));
+      summed = {
+        lookups: sum(windows.map((c) => c.lookups)),
+        hits: sum(windows.map((c) => c.hits)),
+        misses: sum(windows.map((c) => c.misses)),
+      };
+    });
+
+    // Fails if the run has no miss of some cause, so the checks below
+    // can't tell the causes apart.
+    it("has misses of every cause, so the checks below mean something", () => {
+      for (const header of ["cold", "expired", "in flight"])
+        expect(printed(row, header), header).toBeGreaterThan(0);
+    });
+
+    // Fails if the printed lookups, hits, or misses come from anything but
+    // the run's counts (the last second's, say), or hits + misses doesn't
+    // add up to lookups.
+    it("prints hits + misses = lookups, as the snapshots and the lookup events count them", () => {
+      const hits = lookups.filter((e) => e.hit).length;
+      expect(printed(row, "lookups")).toBe(lookups.length);
+      expect(printed(row, "hits")).toBe(hits);
+      expect(printed(row, "misses")).toBe(lookups.length - hits);
+      expect(printed(row, "hits") + printed(row, "misses")).toBe(
+        printed(row, "lookups"),
+      );
+      expect(summed).toEqual({
+        lookups: printed(row, "lookups"),
+        hits: printed(row, "hits"),
+        misses: printed(row, "misses"),
+      });
+    });
+
+    // Fails if a miss cause is printed in another's column, or the causes
+    // don't add up to the misses.
+    it("prints cold + expired + in flight = misses, as the lookup events' causes count them", () => {
+      const missed = (cause: string) =>
+        lookups.filter((e) => !e.hit && e.miss === cause).length;
+      expect(printed(row, "cold")).toBe(missed("cold"));
+      expect(printed(row, "expired")).toBe(missed("expired"));
+      expect(printed(row, "in flight")).toBe(missed("in-flight"));
+      expect(
+        printed(row, "cold") +
+          printed(row, "expired") +
+          printed(row, "in flight"),
+      ).toBe(printed(row, "misses"));
+    });
+  });
 }

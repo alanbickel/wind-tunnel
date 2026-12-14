@@ -175,6 +175,7 @@ const STATE_CLASSES = [
   "Tally",
   "ComponentTally",
   "AccountTally",
+  "CacheTally",
   "LimitTally",
   "WorkflowTally",
   "CauseCounts",

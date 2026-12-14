@@ -1,6 +1,6 @@
 import type { RequestSettings } from "../components/component-behavior";
 import type { Step, Workflow } from "../model/project";
-import type { CachedCall } from "./guarded-calls";
+import type { CachedCall, GuardedCallPlan } from "./guarded-calls";
 import type {
   RuntimeAccount,
   RuntimeComponent,
@@ -19,6 +19,11 @@ export interface Topology {
   allComponents(): Iterable<RuntimeComponent>;
   /** Every account's shared limits, in the order the engine built them. */
   allAccounts(): Iterable<RuntimeAccount>;
+  /**
+   * Every guarded call the workload reaches, off caches included, in the
+   * project's workflow and step order (ADR-0028 decision 4.2).
+   */
+  allGuardedCalls(): readonly GuardedCallPlan[];
   /**
    * The edge a call travels along, its retries resolved; the user's call
    * (no `fromId`) has none.

@@ -6,6 +6,7 @@ import type { ComponentRegistry } from "../components/component-registry";
 import type { Project, StepAction } from "../model/project";
 import type { RandomSource } from "../random/random-source";
 import type { MissCause } from "./call-cache";
+import type { GuardedCallPlan } from "./guarded-calls";
 
 /**
  * The reason on a failure the engine makes when a caller stops waiting. No
@@ -211,6 +212,12 @@ export interface MetricsTickEvent {
   readonly components: readonly ComponentSample[];
   /** Every account's shared limits, in the order the engine built them. */
   readonly accounts: readonly AccountSample[];
+  /**
+   * Every guarded call the workload reaches, off caches included, in the
+   * project's workflow and step order, for the metrics to describe each
+   * cache by (ADR-0028 decision 4.2). The same at every tick.
+   */
+  readonly caches: readonly GuardedCallPlan[];
 }
 
 /** The random stream for a name such as `"arrivals"`. */

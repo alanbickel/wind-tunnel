@@ -71,6 +71,7 @@ export function sampleSnapshot(second: SampleSecond): MetricsSnapshot {
       table: componentMetrics(second.table),
     },
     accounts: second.accounts ?? {},
+    caches: [],
     workflows: { read: workflowMetrics(second.read) },
   };
 }

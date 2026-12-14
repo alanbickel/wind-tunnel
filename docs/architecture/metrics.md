@@ -119,6 +119,8 @@ Per **component**:
 
 A snapshot also has `accounts`, keyed by account ID: the limits that components of a type share with the others in their account, each reported once there and not by each component ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decision 6.1; see [Account limits](#account-limits)).
 
+A snapshot also has `caches`: one entry for each guarded call the workload reaches, in workflow and step order, including caches that are off ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) decision 4). Each entry describes the cache as the run planned it: the step, owner, and guarded component, `ttlSeconds`, `hitRatio`, the planned rate, `keyCount`, and `state`. Its counts come from `cache-lookup` events: `lookups`, `hits`, `misses`, and `missesBy` (`cold`, `expired`, `inFlight`). Hits + misses = lookups, and the miss causes add up to misses. A hit never reaches the guarded component, so that component's arrivals from the call are its misses plus their retries. A cache that's off has zero lookups. The snapshot leaves out the hit share (hits / lookups); whatever shows it computes it.
+
 Per **workflow**: `started`, `succeeded`, `failed`, `failures` grouped by cause (`"db: too-many-connections"`), and `latency` of successful requests.
 
 The **totals** have the same shape, covering the whole run: counts summed, peaks as the highest of any window (limits' peaks included), latency from every window's histogram merged, and current values and gauges from the last tick.

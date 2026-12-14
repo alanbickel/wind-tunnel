@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AccountQuotas, StepAction } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import { issuesFromZod } from "../model/zod-issues";
+import { cacheSettingsSchema, type CacheDeclaration } from "./cache-settings";
 import type { RequestSettings } from "./component-behavior";
 import type {
   AccountLimits,
@@ -16,6 +17,9 @@ const NO_SETTINGS: z.ZodType<RequestSettings> = z.strictObject({});
 
 /** What a type that declares no account limits accepts as quotas: none at all. */
 const NO_QUOTAS: z.ZodType<AccountQuotas> = z.strictObject({});
+
+/** What a type that declares no caches accepts as cache settings: none at all. */
+const NO_CACHE_SETTINGS = z.strictObject({});
 
 /**
  * A `ComponentRegistry` kept in a `Map`. Factories such as
@@ -48,6 +52,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
         issuesOf(settingsFor(action).safeParse(settings ?? {})),
       parseSettings: (action, settings) =>
         settingsFor(action).parse(settings ?? {}),
+      ...cacheMembers(definition.caches),
       ...quotaMembers(definition.accountLimits, schema),
       build(config, context) {
         return definition.build(schema.parse(config), context);
@@ -70,6 +75,29 @@ function settingsSchemaFor(
   schemas: RequestSettingsSchemas,
 ): (action: StepAction) => z.ZodType<RequestSettings> {
   return (action) => schemas[action] ?? NO_SETTINGS;
+}
+
+/** The cache members of a type's `ComponentType`. */
+type CacheMembers = Pick<
+  ComponentType,
+  "declaresCaches" | "checkCacheSettings" | "parseCacheSettings"
+>;
+
+/**
+ * How a type checks and parses a guarded call's cache settings: with the
+ * schema its `caches` give, or `NO_CACHE_SETTINGS` if it declares none.
+ */
+function cacheMembers(caches: CacheDeclaration | undefined): CacheMembers {
+  const schema = caches ? cacheSettingsSchema(caches) : undefined;
+  return {
+    declaresCaches: schema !== undefined,
+    checkCacheSettings: (settings) =>
+      issuesOf((schema ?? NO_CACHE_SETTINGS).safeParse(settings)),
+    parseCacheSettings: (settings) => {
+      if (schema === undefined) throw new Error("The type holds no caches");
+      return schema.parse(settings);
+    },
+  };
 }
 
 /** The quota members of a type's `ComponentType`. */

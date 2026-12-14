@@ -67,6 +67,51 @@ export interface InvalidRequestSettingsIssue {
   readonly message: string;
 }
 
+/**
+ * A step's cache names an owner that can't hold one: a component the
+ * architecture doesn't have, or one whose type declares no caches
+ * (ADR-0028 decision 1.3).
+ */
+export interface CacheOwnerWithoutCachesIssue {
+  readonly kind: "cache-owner-without-caches";
+  /** To the step's `cache.ownerId`. */
+  readonly path: IssuePath;
+  readonly ownerId: string;
+  /** False when the owner isn't in the architecture. */
+  readonly ownerExists: boolean;
+}
+
+/**
+ * A step that isn't a call has a cache: a workflow's root, or async work.
+ * Only a step in a parent's `calls` is a call (ADR-0028 decision 1.1).
+ */
+export interface CacheOnUncalledStepIssue {
+  readonly kind: "cache-on-uncalled-step";
+  /** To the step's `cache`. */
+  readonly path: IssuePath;
+  readonly componentId: string;
+  readonly step: UncalledStep;
+}
+
+/** A step that isn't a call: a workflow's root, or a queue's async work. */
+export type UncalledStep = "root" | "async";
+
+/**
+ * A guarded call's cache settings don't fit its owner's type: a key it
+ * doesn't take, or a value out of range (ADR-0028 decision 3). One issue
+ * per problem.
+ */
+export interface InvalidCacheSettingsIssue {
+  readonly kind: "invalid-cache-settings";
+  /** To the setting, e.g. `[..., "cache", "hitRatio"]`; to `cache` for an unknown key. */
+  readonly path: IssuePath;
+  /** The part of `path` after `cache`: `["hitRatio"]`, or `[]`. */
+  readonly settingPath: IssuePath;
+  readonly ownerId: string;
+  /** The problem, as the schema words it. */
+  readonly message: string;
+}
+
 /** A problem with one of a workflow's steps. */
 export type StepIssue =
   | UnknownComponentIssue
@@ -74,7 +119,10 @@ export type StepIssue =
   | ActionNotAcceptedIssue
   | AsyncNotOnEnqueueIssue
   | AsyncNotDeliveredIssue
-  | InvalidRequestSettingsIssue;
+  | InvalidRequestSettingsIssue
+  | CacheOwnerWithoutCachesIssue
+  | CacheOnUncalledStepIssue
+  | InvalidCacheSettingsIssue;
 
 /** A workload's mix has no workflows. */
 export interface EmptyMixIssue {

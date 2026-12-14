@@ -1,6 +1,6 @@
 import type { Component, Edge, Step, Workflow } from "../model/project";
-import type { StepIssue } from "../model/run-issue";
-import type { IssuePath } from "../model/validation-issue";
+import type { StepIssue, UncalledStep } from "../model/run-issue";
+import type { IssuePath, ValidationIssue } from "../model/validation-issue";
 import type { ComponentRegistry, ComponentType } from "./component-registry";
 
 /** A workflow and where it is in the project. */
@@ -26,8 +26,9 @@ export type EdgeTargets = ReadonlyMap<string, ReadonlySet<string>>;
  * A workflow's run issues, at any depth: each step's component exists, a
  * call follows an edge from its caller (and async work one from its
  * queue), the component accepts the step's action and the step's request
- * settings for it, and only an `enqueue` step on a queue-like component
- * has async work. Assumes the architecture
+ * settings for it, only an `enqueue` step on a queue-like component
+ * has async work, and only a call has a cache, owned by a component that
+ * holds caches, with settings that fit (ADR-0028). Assumes the architecture
  * passes `findArchitectureIssues`.
  */
 export function findStepIssues(
@@ -36,7 +37,8 @@ export function findStepIssues(
 ): StepIssue[] {
   const issues: StepIssue[] = [];
   const root = { step: workflow.root, path: [...path, "root"] };
-  checkStep({ ...root, callerId: undefined }, { ...context, issues });
+  const at = { ...root, callerId: undefined, uncalled: "root" } as const;
+  checkStep(at, { ...context, issues });
   return issues;
 }
 
@@ -60,6 +62,8 @@ interface StepInput {
   readonly path: IssuePath;
   /** `undefined` for a workflow's root, which the user calls. */
   readonly callerId: string | undefined;
+  /** Why the step isn't a call: a workflow's root, or async work; `undefined` for a call. */
+  readonly uncalled: UncalledStep | undefined;
 }
 
 /** A step and the type of the component it calls. */
@@ -69,11 +73,17 @@ interface TypedStepInput extends StepInput {
 
 function checkStep(at: StepInput, context: StepContext): void {
   checkTarget(at, context);
+  checkCache(at, context);
   const { step, path } = at;
   step.calls?.forEach((child, index) => {
     const childPath = [...path, "calls", index];
     checkStep(
-      { step: child, path: childPath, callerId: step.componentId },
+      {
+        step: child,
+        path: childPath,
+        callerId: step.componentId,
+        uncalled: undefined,
+      },
       context,
     );
   });
@@ -183,7 +193,82 @@ function checkAsync({ step, path }: StepInput, context: StepContext): void {
     });
   }
   checkStep(
-    { step: step.async, path: asyncPath, callerId: step.componentId },
+    {
+      step: step.async,
+      path: asyncPath,
+      callerId: step.componentId,
+      uncalled: "async",
+    },
     context,
   );
+}
+
+/**
+ * The step's cache guards a call, its owner holds caches, and its settings
+ * fit the owner's type: one issue per problem (ADR-0028 decisions 1 and 3).
+ */
+function checkCache(at: StepInput, context: StepContext): void {
+  const { step, path, uncalled } = at;
+  if (step.cache === undefined) return;
+  if (uncalled !== undefined) {
+    const { componentId } = step;
+    const cachePath = [...path, "cache"];
+    context.issues.push({
+      kind: "cache-on-uncalled-step",
+      path: cachePath,
+      componentId,
+      step: uncalled,
+    });
+  }
+  checkCacheOwner(at, context);
+}
+
+/** The cache's owner exists and declares caches; if so, its settings fit. */
+function checkCacheOwner(
+  { step, path }: StepInput,
+  context: StepContext,
+): void {
+  if (step.cache === undefined) return;
+  const { ownerId, ...settings } = step.cache;
+  const owner = context.components.get(ownerId);
+  // The architecture checks report a type the registry doesn't know.
+  const type = owner && context.registry.get(owner.type);
+  if (owner !== undefined && type === undefined) return;
+  if (type?.declaresCaches !== true) {
+    const ownerPath = [...path, "cache", "ownerId"];
+    const ownerExists = owner !== undefined;
+    context.issues.push({
+      kind: "cache-owner-without-caches",
+      path: ownerPath,
+      ownerId,
+      ownerExists,
+    });
+    return;
+  }
+  const issues = type.checkCacheSettings(settings);
+  context.issues.push(...cacheSettingIssues({ path, ownerId, issues }));
+}
+
+/** A guarded step's cache settings issues, and where they are. */
+interface CacheSettingIssuesInput {
+  /** To the guarded step. */
+  readonly path: IssuePath;
+  readonly ownerId: string;
+  /** As the owner's type reports them, with paths relative to the settings. */
+  readonly issues: readonly ValidationIssue[];
+}
+
+/** One `invalid-cache-settings` issue per problem, with its path into the step's cache. */
+function cacheSettingIssues({
+  path,
+  ownerId,
+  issues,
+}: CacheSettingIssuesInput): StepIssue[] {
+  return issues.map(({ path: settingPath, message }) => ({
+    kind: "invalid-cache-settings",
+    path: [...path, "cache", ...settingPath],
+    settingPath,
+    ownerId,
+    message,
+  }));
 }

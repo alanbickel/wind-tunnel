@@ -3,6 +3,7 @@ import { IMPLICIT_ACCOUNT_ID, type Project } from "../../domain/model/project";
 import type {
   AccountIssue,
   StepIssue,
+  UncalledStep,
   WorkloadIssue,
 } from "../../domain/model/run-issue";
 import type { IssuePath } from "../../domain/model/validation-issue";
@@ -187,17 +188,48 @@ function stepPhrases(
       settingPath,
       message,
     }) =>
-      `${who} ${verb("gives")} ${name(componentId)} ${invalidSetting(settingPath)} for "${action}" (${message}).`,
+      `${who} ${verb("gives")} ${name(componentId)} ${invalidSetting(settingPath, "request settings")} for "${action}" (${message}).`,
+    ...cachePhrases({ who, plural }, names),
   };
 }
 
+/** The step issues about a cache that guards a call (ADR-0028). */
+type CacheStepIssue = Extract<
+  StepIssue,
+  { kind: `cache-${string}` | "invalid-cache-settings" }
+>;
+
+/** Each cache issue's sentence, with `subject` doing what the step does. */
+function cachePhrases(
+  { who, plural }: Subject,
+  names: RunIssueNames,
+): KindHandlers<CacheStepIssue, string> {
+  const verb = (singular: string) =>
+    plural ? singular.slice(0, -1) : singular;
+  const name = names.component;
+  return {
+    "cache-owner-without-caches": ({ ownerId, ownerExists }) =>
+      `${who} ${verb("guards")} a call with a cache in ${ownerExists ? `${name(ownerId)}, which holds no caches` : "a component that isn't in the architecture any more"}.`,
+    "cache-on-uncalled-step": ({ componentId, step }) =>
+      `${who} ${verb("guards")} ${UNCALLED_STEPS[step]} on ${name(componentId)} with a cache, but only a call can be cached.`,
+    "invalid-cache-settings": ({ ownerId, settingPath, message }) =>
+      `${who} ${verb("gives")} the cache in ${name(ownerId)} ${invalidSetting(settingPath, "cache settings")} (${message}).`,
+  };
+}
+
+/** How a step that isn't a call is named: the workflow's first step, or async work. */
+const UNCALLED_STEPS: Record<UncalledStep, string> = {
+  root: "the first step",
+  async: "async work",
+};
+
 /**
- * What's wrong in a step's request settings: "an invalid itemSizeKb", or
- * "invalid request settings" when the problem is with the settings as a
- * whole, such as a key the action doesn't take.
+ * What's wrong in a step's request or cache settings: "an invalid
+ * itemSizeKb", or "invalid request settings" when the problem is with the
+ * settings as a whole, such as a key they don't take.
  */
-function invalidSetting(settingPath: IssuePath): string {
-  if (settingPath.length === 0) return "invalid request settings";
+function invalidSetting(settingPath: IssuePath, settings: string): string {
+  if (settingPath.length === 0) return `invalid ${settings}`;
   return `an invalid ${settingPath.join(".")}`;
 }
 

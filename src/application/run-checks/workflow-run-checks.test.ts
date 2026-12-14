@@ -115,4 +115,36 @@ describe("workflowRunChecks", () => {
       ),
     ]);
   });
+
+  // Fails if a cache issue doesn't reach the outline of the step it's on,
+  // the guarded call or the root: if STEP_PATHS gives any of the three
+  // kinds a path to no step, or the count leaves one out.
+  it("puts each cache issue on the step the cache is on", () => {
+    const cache = { ownerId: "front", hitRatio: 1 };
+    const guarded = { ...storeRead(), cache };
+    const root = { ...frontCalling(guarded), cache: { ownerId: "store" } };
+    const check = workflowRunChecks({
+      project: itemStoreProject(root),
+      registry: itemStoreRegistry(),
+    }).get("w");
+
+    expect(check?.problems).toBe("3 problems");
+    expect([...(check?.onSteps ?? [])]).toEqual([
+      [
+        "front-invoke",
+        [
+          "This step guards the first step on front with a cache, but only a call can be cached.",
+          "This step guards a call with a cache in store, which holds no caches.",
+        ],
+      ],
+      [
+        "store-read",
+        [
+          expect.stringMatching(
+            /^This step gives the cache in front an invalid hitRatio/,
+          ),
+        ],
+      ],
+    ]);
+  });
 });

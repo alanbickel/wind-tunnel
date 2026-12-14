@@ -1,6 +1,7 @@
 import type { EdgeSettings } from "../model/edge-settings";
 import type { AccountQuotas, StepAction, StepSettings } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
+import type { CacheSettings, StepCacheSettings } from "./cache-settings";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
 import type {
   AccountState,
@@ -47,6 +48,23 @@ export interface ComponentType {
     action: StepAction,
     settings: StepSettings | undefined,
   ): RequestSettings;
+  /**
+   * True if the type declares `caches`, so a step may name one of its
+   * components as the owner of the cache that guards it (ADR-0028).
+   */
+  readonly declaresCaches: boolean;
+  /**
+   * Problems with a guarded call's cache settings, as the step stores
+   * them, with paths relative to the settings. A type that declares no
+   * caches accepts only none, or `{}`.
+   */
+  checkCacheSettings(settings: StepCacheSettings): ValidationIssue[];
+  /**
+   * A guarded call's cache settings with the defaults filled in. Throws if
+   * they're invalid, or if the type declares no caches, so check them
+   * with `checkCacheSettings` first.
+   */
+  parseCacheSettings(settings: StepCacheSettings): CacheSettings;
   /**
    * True if the type declares account limits (`accountLimits`), so an
    * account group may hold quotas for it.

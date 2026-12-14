@@ -7,6 +7,7 @@ import type {
   LimitGauge,
   RequestSettings,
 } from "./component-behavior";
+import type { CacheDeclaration } from "./cache-settings";
 import type { RejectionReasons } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 
@@ -137,6 +138,14 @@ export interface ComponentDefinition<Config> {
    * a type whose actions take none. `arrive` gets them parsed.
    */
   readonly requestSettings?: RequestSettingsSchemas;
+  /**
+   * Whether its components hold caches that may guard a call, and the TTL
+   * a guarded call's cache takes: its bounds and its AWS default (ADR-0028
+   * decisions 1.2 and 3.1). The engine supplies the hit ratio. Left out by
+   * a type that holds no caches; a step may name only a component of a
+   * type that declares them as its cache's owner.
+   */
+  readonly caches?: CacheDeclaration;
   /**
    * The type's account-level limits, if it has any: only then may an
    * account group hold quotas for it. Left out by a type whose limits are

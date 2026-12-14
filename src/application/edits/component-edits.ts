@@ -1,5 +1,6 @@
 import { firstFreeName } from "../details/first-free-name";
-import type { Component } from "../../domain/model/project";
+import type { Component, Step, Workflow } from "../../domain/model/project";
+import { mapSteps, stepsBelow } from "../../domain/model/step-tree";
 import { valueAt } from "../details/config-value";
 import type { ProjectRecord } from "../ports/project-record";
 import { withoutAccountMember } from "./account-group-edits";
@@ -145,6 +146,8 @@ export interface RemoveComponentInput {
  * the account group's quotas for its type if it was the last of its type
  * there (ADR-0027). Workflow steps that call it stay as they
  * are; they become run issues, which stop only the workloads that use them.
+ * The caches it holds go with it: every step it guards loses its `cache`
+ * (ADR-0028 decision 1.3).
  */
 export function removeComponent(
   record: ProjectRecord,
@@ -166,6 +169,7 @@ export function removeComponent(
     ...record,
     project: {
       ...project,
+      workflows: withoutGuardsOf(project.workflows, componentId),
       architecture: {
         ...withoutAccountMember(architecture, componentId),
         components,
@@ -173,6 +177,39 @@ export function removeComponent(
       },
     },
     layout: withoutGroupMember({ ...layout, nodes }, componentId),
+  };
+}
+
+/**
+ * The workflows without the cache guards `ownerId` holds. A workflow with
+ * none stays as it was, and so do the workflows if none has one.
+ */
+function withoutGuardsOf(
+  workflows: readonly Workflow[],
+  ownerId: string,
+): readonly Workflow[] {
+  const guarded = (step: Step) => step.cache?.ownerId === ownerId;
+  const hasGuard = ({ root }: Workflow) =>
+    [root, ...stepsBelow(root)].some(guarded);
+  if (!workflows.some(hasGuard)) return workflows;
+  const drop = (step: Step) => (guarded(step) ? withoutCache(step) : step);
+  return workflows.map((workflow) =>
+    hasGuard(workflow)
+      ? { ...workflow, root: mapSteps(workflow.root, drop) }
+      : workflow,
+  );
+}
+
+/** The step without its cache, naming every field it keeps. */
+function withoutCache(step: Step): Step {
+  const { id, componentId, action, settings, calls, async } = step;
+  return {
+    id,
+    componentId,
+    action,
+    ...(settings && { settings }),
+    ...(calls && { calls }),
+    ...(async && { async }),
   };
 }
 

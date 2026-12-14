@@ -63,6 +63,62 @@ const STEP_ISSUES: readonly (readonly [StepIssue, string])[] = [
     },
     '[a] gives <db> invalid request settings for "write" (Unrecognized key: "colour").',
   ],
+  [
+    {
+      kind: "cache-owner-without-caches",
+      path: [],
+      ownerId: "db",
+      ownerExists: true,
+    },
+    "[a] guards a call with a cache in <db>, which holds no caches.",
+  ],
+  [
+    {
+      kind: "cache-owner-without-caches",
+      path: [],
+      ownerId: "gone",
+      ownerExists: false,
+    },
+    "[a] guards a call with a cache in a component that isn't in the architecture any more.",
+  ],
+  [
+    {
+      kind: "cache-on-uncalled-step",
+      path: [],
+      componentId: "api",
+      step: "root",
+    },
+    "[a] guards the first step on <api> with a cache, but only a call can be cached.",
+  ],
+  [
+    {
+      kind: "cache-on-uncalled-step",
+      path: [],
+      componentId: "fn",
+      step: "async",
+    },
+    "[a] guards async work on <fn> with a cache, but only a call can be cached.",
+  ],
+  [
+    {
+      kind: "invalid-cache-settings",
+      path: [],
+      settingPath: ["hitRatio"],
+      ownerId: "api",
+      message: "Too big: expected number to be <1",
+    },
+    "[a] gives the cache in <api> an invalid hitRatio (Too big: expected number to be <1).",
+  ],
+  [
+    {
+      kind: "invalid-cache-settings",
+      path: [],
+      settingPath: [],
+      ownerId: "api",
+      message: 'Unrecognized key: "size"',
+    },
+    '[a] gives the cache in <api> invalid cache settings (Unrecognized key: "size").',
+  ],
 ];
 
 const WORKLOAD_ISSUES: readonly (readonly [WorkloadIssue, string])[] = [

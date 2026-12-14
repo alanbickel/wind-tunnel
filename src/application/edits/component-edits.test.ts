@@ -186,6 +186,42 @@ describe("component edit commands", () => {
     expect(sampleRecord).toEqual(before);
   });
 
+  // Fails if removeComponent keeps a cache the removed component held,
+  // drops a guard another component holds or the step that calls the
+  // removed one, or rebuilds a workflow it holds no guard in (ADR-0028 1.3).
+  it("drops only the guards the removed component holds, from every workflow", () => {
+    const [read] = sampleRecord.project.workflows;
+    if (read === undefined) throw new Error("The sample has a workflow");
+    const byApi = { ownerId: "api", hitRatio: 0.5 };
+    const tableRead = { id: "table-read", componentId: "table" } as const;
+    const guarded = {
+      id: "fn-invoke",
+      componentId: "fn",
+      action: "invoke",
+      cache: byApi,
+      calls: [{ ...tableRead, action: "read", cache: { ownerId: "fn" } }],
+    } as const;
+    const root = { ...read.root, calls: [guarded] };
+    const plain = { ...read, id: "plain" };
+    const project = {
+      ...sampleRecord.project,
+      workflows: [{ ...read, root }, plain],
+    };
+
+    const next = removeComponent(
+      { ...sampleRecord, project },
+      {
+        componentId: "fn",
+      },
+    );
+
+    const [after, plainAfter] = next.project.workflows;
+    expect(after?.root.calls).toEqual([
+      { ...guarded, calls: [{ ...tableRead, action: "read" }] },
+    ]);
+    expect(plainAfter).toBe(plain);
+  });
+
   // Fails if removeComponent leaves the component listed in its group, or
   // drops the group while another component is still in it.
   it("takes a removed component out of its group, keeping the group", () => {

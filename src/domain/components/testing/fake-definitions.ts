@@ -3,6 +3,7 @@ import { CountingSemaphore } from "../../behaviors/counting-semaphore";
 import { SampledServiceTime } from "../../behaviors/sampled-service-time";
 import type { EdgeSettings } from "../../model/edge-settings";
 import { distributionSchema } from "../../random/distribution";
+import type { CacheDeclaration } from "../cache-settings";
 import type { ComponentBehavior } from "../component-behavior";
 import type {
   AccountLimits,
@@ -64,9 +65,15 @@ export const workerPoolAccountLimits: AccountLimits<WorkerPoolConfig> = {
   },
 };
 
+/** The worker pool's caches: a TTL from 0 to 3,600 s, 300 s by default. */
+export const workerPoolCaches: CacheDeclaration = {
+  ttlSeconds: z.number().min(0).max(3600).default(300),
+};
+
 /**
  * N workers with a wait line in front: ConcurrencyLimit (queue) →
- * ServiceTime. The one test type that declares account limits.
+ * ServiceTime. The one test type that declares account limits, and the one
+ * that holds caches, with the TTL bounds of API Gateway's authorizer cache.
  */
 export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
   type: "test-worker-pool",
@@ -79,6 +86,7 @@ export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
   },
   actions: ["invoke", "read"],
   accountLimits: workerPoolAccountLimits,
+  caches: workerPoolCaches,
   deliversAsync: false,
   rejectionReasons: {
     [QUEUE_FULL.reason]: "throttling",

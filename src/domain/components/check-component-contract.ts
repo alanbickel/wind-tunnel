@@ -164,6 +164,7 @@ function checkDefinition<Config>(
     ...problems,
     ...checkRejectionReasons(definition.rejectionReasons),
     ...checkRequestSettings(definition),
+    ...checkCaches(definition),
     ...checkQuotaSchema(definition),
   ];
 }
@@ -248,6 +249,27 @@ function checkRequestSettings<Config>(
     }
     return problems;
   });
+}
+
+/**
+ * Problems with the definition's `caches`: the TTL's default fits its own
+ * bounds, so a guarded call's cache settings parse `{}`, and the TTL can't
+ * be negative (ADR-0028 decision 3.1).
+ */
+function checkCaches<Config>(
+  definition: ComponentDefinition<Config>,
+): string[] {
+  const ttl = definition.caches?.ttlSeconds;
+  if (ttl === undefined) return [];
+  const problems: string[] = [];
+  // Zod returns a default without checking it, so check it against the bounds.
+  if (!ttl.unwrap().safeParse(ttl.parse(undefined)).success) {
+    problems.push("caches.ttlSeconds's default is outside its own bounds.");
+  }
+  if (ttl.safeParse(-1).success) {
+    problems.push("caches.ttlSeconds accepts a negative TTL.");
+  }
+  return problems;
 }
 
 /** The settings the input sends each parse with their action's schema. */

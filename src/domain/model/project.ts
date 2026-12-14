@@ -127,6 +127,18 @@ export type StepAction = (typeof STEP_ACTIONS)[number];
 export type StepSettings = Readonly<Record<string, unknown>>;
 
 /**
+ * The cache that guards a step's call (ADR-0028): the component that owns it,
+ * and its settings, each stored only where it differs from the default
+ * (decision 3.3). The owner's type supplies the TTL's default; `hitRatio`
+ * defaults to 0 for every type.
+ */
+export interface StepCache {
+  readonly ownerId: string;
+  readonly ttlSeconds?: number;
+  readonly hitRatio?: number;
+}
+
+/**
  * One step of a workflow: a call to a component. Nested `calls` are made in
  * order while this step holds its resources (design §3.3).
  */
@@ -144,6 +156,12 @@ export interface Step {
    * change of either drops them (ADR-0024).
    */
   readonly settings?: StepSettings;
+  /**
+   * The cache that guards this call; a step with one is a guarded call
+   * (ADR-0028). Only a step in a parent's `calls` is a call. Removing the
+   * owner, or changing this step's component, drops the guard.
+   */
+  readonly cache?: StepCache;
   readonly calls?: readonly Step[];
   /** Only on `enqueue`: work done later, when a consumer takes the message. */
   readonly async?: Step;

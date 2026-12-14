@@ -66,6 +66,37 @@ describe("the project document mapper", () => {
     expect(toProjectDocument(load(document))).toStrictEqual(document);
   });
 
+  /** Template A, with each workflow's first call guarded by the cache in its place, owned by the root's component. */
+  const withGuards = (...caches: readonly object[]) => {
+    const workflows = templateA.workflows.map((workflow, index) => {
+      const [call, ...calls] = workflow.root.calls;
+      const cache = caches[index];
+      if (call === undefined || cache === undefined) return workflow;
+      const ownerId = workflow.root.componentId;
+      const guarded = { ...call, cache: { ownerId, ...cache } };
+      return {
+        ...workflow,
+        root: { ...workflow.root, calls: [guarded, ...calls] },
+      };
+    });
+    return { ...templateA, workflows };
+  };
+
+  // Fails if the schema refuses a step's cache, or either direction of the
+  // mapper drops it or a setting in it. A step without one (the templates,
+  // above) round-trips without the field.
+  it("loads and saves a step's cache unchanged", () => {
+    const document = withGuards({ ttlSeconds: 60, hitRatio: 0.9 }, {});
+    expect(document.workflows[1]?.root.calls[0]).toHaveProperty("cache");
+    expect(toProjectDocument(load(document))).toStrictEqual(document);
+  });
+
+  // Fails if the step's cache schema stops being strict, so a key it doesn't know loads.
+  it("refuses a step's cache with a key it doesn't know", () => {
+    const document = withGuards({ size: 2 });
+    expect(loadProject(document, registry).ok).toBe(false);
+  });
+
   it("leaves out optional fields the record doesn't have", () => {
     const { id, name, architecture, workflows, workloads } =
       sampleRecord.project;

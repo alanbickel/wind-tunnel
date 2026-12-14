@@ -66,6 +66,18 @@ const stepSchema = z.strictObject({
    * the called type's action by the run checks, not here.
    */
   settings: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * The cache that guards the call, with only the settings that differ
+   * from the defaults (ADR-0028). Checked against the owner's type by the
+   * run checks, not here.
+   */
+  cache: z
+    .strictObject({
+      ownerId: id,
+      ttlSeconds: z.number().optional(),
+      hitRatio: z.number().optional(),
+    })
+    .optional(),
   get calls() {
     return z.array(stepSchema).optional();
   },

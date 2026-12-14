@@ -632,6 +632,23 @@ describe("checkComponentContract", () => {
       expect(firstViolation(def)).toMatch(/sdkRetryDefaults/);
     });
 
+    // Fails if checkCaches stops checking that the TTL's default fits its
+    // bounds: Zod hands a default back without checking it.
+    it("a cache TTL whose default is out of its bounds", () => {
+      const caches = { ttlSeconds: z.number().min(0).max(60).default(300) };
+      const def = { ...workerPoolDefinition, caches };
+      expect(firstViolation(def)).toMatch(/caches.ttlSeconds's default/);
+    });
+
+    // Fails if checkCaches stops checking that a TTL can't be negative.
+    it("a cache TTL that may be negative", () => {
+      const caches = { ttlSeconds: z.number().max(60).default(30) };
+      const def = { ...workerPoolDefinition, caches };
+      expect(firstViolation(def)).toMatch(
+        /caches.ttlSeconds accepts a negative/,
+      );
+    });
+
     // Fails if checkRequestSettings stops checking that a schema gives every field a default.
     it("request settings with a field that has no default", () => {
       const def = {

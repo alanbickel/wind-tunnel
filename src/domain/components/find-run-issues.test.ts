@@ -190,6 +190,25 @@ describe("findRunIssues", () => {
         componentId: "front",
       });
     });
+
+    // Fails if a cache issue is filed under a workflow that doesn't have
+    // the guarded step, so it would stop workloads that never reach it.
+    it("files a cache issue only under the workflow with the guarded step", () => {
+      const p = queuedProject();
+      const [create, get] = p.workflows;
+      if (create === undefined || get === undefined) throw new Error("two");
+      const [enqueue] = create.root.calls ?? [];
+      if (enqueue === undefined) throw new Error("create enqueues");
+      const guarded = { ...enqueue, cache: { ownerId: "q" } };
+      const root = { ...create.root, calls: [guarded] };
+      const project = { ...p, workflows: [{ ...create, root }, get] };
+      const { workflows, workloads } = findRunIssues(project, registry);
+      expect(workflows.get("create")?.map((i) => i.kind)).toEqual([
+        "cache-owner-without-caches",
+      ]);
+      expect(workflows.get("get")).toEqual([]);
+      expect(workloads.get("load")).toEqual([]);
+    });
   });
 
   describe("workloads", () => {

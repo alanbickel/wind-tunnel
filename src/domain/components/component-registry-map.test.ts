@@ -151,4 +151,46 @@ describe("ComponentRegistryMap", () => {
       expect(queue?.checkQuotas({ accountWorkers: 1 })).toHaveLength(1);
     });
   });
+
+  describe("cache settings", () => {
+    // Fails if declaresCaches is true for a type with no caches, or
+    // parseCacheSettings stops filling in the type's TTL and the hit ratio's 0.
+    it("fills in the defaults a guarded call doesn't set, for a type that declares caches", () => {
+      const pool = registry().get("test-worker-pool");
+      expect(pool?.declaresCaches).toBe(true);
+      expect(pool?.parseCacheSettings({})).toEqual({
+        ttlSeconds: 300,
+        hitRatio: 0,
+      });
+      expect(pool?.parseCacheSettings({ hitRatio: 0.9 })).toEqual({
+        ttlSeconds: 300,
+        hitRatio: 0.9,
+      });
+      expect(registry().get("test-message-queue")?.declaresCaches).toBe(false);
+    });
+
+    // Fails if checkCacheSettings stops reporting each problem with its path
+    // into the settings, or lets a hit ratio of 1 through.
+    it("checks cache settings, with paths relative to them", () => {
+      const pool = registry().get("test-worker-pool");
+      expect(pool?.checkCacheSettings({ ttlSeconds: 0, hitRatio: 0 })).toEqual(
+        [],
+      );
+      const settings = { ttlSeconds: 3601, hitRatio: 1, size: 2 };
+      const issues = pool?.checkCacheSettings(settings);
+      expect(issues?.map((i) => i.path)).toEqual([
+        ["ttlSeconds"],
+        ["hitRatio"],
+        [],
+      ]);
+    });
+
+    // Fails if a type with no caches accepts cache settings, or parses them.
+    it("gives a type that declares none only {}, and parses nothing for it", () => {
+      const queue = registry().get("test-message-queue");
+      expect(queue?.checkCacheSettings({})).toEqual([]);
+      expect(queue?.checkCacheSettings({ hitRatio: 0.5 })).toHaveLength(1);
+      expect(() => queue?.parseCacheSettings({})).toThrow(/no caches/);
+    });
+  });
 });

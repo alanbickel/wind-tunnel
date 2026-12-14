@@ -30,3 +30,28 @@ function interpolate({ from, to, atMs }: Interpolation): number {
     from.requestsPerSec + share * (to.requestsPerSec - from.requestsPerSec)
   );
 }
+
+/**
+ * The profile's mean rate over `[0, durationMs]`: the area under `rateAt`'s
+ * line, by the trapezoid rule, divided by the duration. The line is straight
+ * between profile points, so the trapezoids are exact. `rateAt` at 0 for a
+ * duration of 0 or less.
+ */
+export function meanRate(
+  profile: readonly ProfilePoint[],
+  durationMs: number,
+): number {
+  if (durationMs <= 0) return rateAt(profile, 0);
+  const inside = profile
+    .map((point) => point.atMs)
+    .filter((atMs) => atMs > 0 && atMs < durationMs);
+  const times = [0, ...inside, durationMs];
+  let area = 0;
+  for (const [index, toMs] of times.entries()) {
+    const fromMs = times[index - 1];
+    if (fromMs === undefined) continue;
+    const sum = rateAt(profile, fromMs) + rateAt(profile, toMs);
+    area += ((toMs - fromMs) * sum) / 2;
+  }
+  return area / durationMs;
+}

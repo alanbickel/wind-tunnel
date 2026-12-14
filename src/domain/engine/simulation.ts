@@ -5,6 +5,7 @@ import type { RandomSource } from "../random/random-source";
 import { handleKind, type KindHandlers } from "../shared/kind-handlers";
 import type { ArrivalProcess } from "./arrival-process";
 import { backoffMs } from "./backoff";
+import { callThroughCache } from "./cached-call";
 import type { EventQueue } from "./event-queue";
 import type {
   Attempt,
@@ -208,8 +209,33 @@ export class Simulation {
     });
   }
 
-  /** Calls `step` along the edge from `fromId`, as its retry policy allows. */
-  private call({ step, fromId, request, onSettled }: CallInput): void {
+  /**
+   * Calls `step`, through its cache if it's a guarded call whose cache
+   * looks up: a hit makes no call (ADR-0028).
+   */
+  private call(input: CallInput): void {
+    const cached = this.topology.cacheFor(input.step);
+    if (cached === undefined) {
+      this.makeCall(input);
+      return;
+    }
+    callThroughCache(
+      { cached, request: input.request, onSettled: input.onSettled },
+      {
+        nowMs: () => this.nowMs,
+        observe: this.observe,
+        makeCall: (settled) => {
+          this.makeCall({ ...input, onSettled: settled });
+        },
+      },
+    );
+  }
+
+  /**
+   * Calls `step` along the edge from `fromId`, as its retry policy allows.
+   * Retries go through `sendAttempt`, so they don't look the cache up again.
+   */
+  private makeCall({ step, fromId, request, onSettled }: CallInput): void {
     const target = this.topology.component(step.componentId);
     const edge = this.topology.edgeFor(fromId, step.componentId);
     const settings = this.topology.settingsFor(step);

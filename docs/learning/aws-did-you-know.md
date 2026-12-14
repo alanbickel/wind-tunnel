@@ -205,3 +205,9 @@ Lambda reports `ConcurrentExecutions` for each function, and `UnreservedConcurre
 
 **At scale:** to see how close the account came to its quota, graph `ClaimedAccountConcurrency` against `SERVICE_QUOTA(ConcurrentExecutions)`, not a sum of per-function graphs. To see which functions held the account's slots when it was full, you need their counts at the same moment, which minute maxima don't give you. Wind Tunnel's account gauge quotes the members' counts at the end of a second that ended at the account's peak, which add up to it, and leaves the line out when no second did.
 **Source:** [Monitoring concurrency](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-concurrency.html)
+
+### An authorizer cache's hit ratio depends on your callers, not on its TTL alone
+
+A Lambda authorizer's cache is keyed by its identity sources, usually the caller's token. So it saves work only when the same caller comes back within the TTL (**300 seconds** by default, up to 3,600, and 0 turns it off). Each key misses once and then hits until its entry expires. With N active callers sharing λ requests a second, the hit ratio is about λ·TTL/N ÷ (1 + λ·TTL/N). For example, 10 requests a second from 333 callers, with a 300 s TTL, hits about 90% of the time. The same traffic spread over 30,000 callers hits only about 9%. A cache also starts cold: after a deploy, or at the start of a burst of new users, every request misses until each key is filled.
+
+**At scale:** read the hit ratio you get from your own traffic before counting on the cache to protect what's behind the authorizer. A longer TTL raises the ratio, but a cached decision outlives a revoked token by up to the TTL.

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../../../../domain/components/aws";
 import type { LambdaConfig } from "../../../../domain/components/aws/lambda";
+import {
+  apiCalling,
+  authorizerProject,
+  authorizerRegistry,
+  HANDLER,
+  LAMBDA_AUTHORIZER,
+} from "../../../../domain/components/testing/authorizer-project";
 import { simulateWithMetrics } from "../../../../domain/metrics/metrics-collector";
 import {
   accountLimitIn,
@@ -111,5 +118,48 @@ describe("Lambda's request rate in a run's findings", () => {
         "fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
       );
     }
+  });
+});
+
+describe("an authorizer Lambda's throttle in a run's findings", () => {
+  /**
+   * The API's authorizer Lambda and its handler share four slots, sent 40
+   * requests a second, so the authorizer is throttled and the API fails
+   * requests as authorizer-failed.
+   */
+  function authorizerRun(): RunSoFar {
+    const project = authorizerProject(apiCalling(LAMBDA_AUTHORIZER, HANDLER), {
+      requestsPerSec: 40,
+      accountGroups: [
+        {
+          id: "one",
+          name: "One",
+          componentIds: ["auth-fn", "handler"],
+          quotas: { lambda: { concurrency: 4 } },
+        },
+      ],
+    });
+    const { snapshots } = simulateWithMetrics({
+      project,
+      workloadId: "load",
+      registry: authorizerRegistry(),
+    });
+    return { project, workloadId: "load", snapshots };
+  }
+
+  // Fails if the advice for a failed authorizer is looked up at the API
+  // (whose type has none for Lambda's concurrency) rather than at the
+  // authorizer Lambda whose limit refused.
+  it("gives Lambda's advice for the account's concurrency, on the API's failed-requests finding", () => {
+    const failed = flatten(
+      findRun(authorizerRun(), createDetectors()).findings,
+    ).find(
+      (f) =>
+        f.key.kind === "failed-requests" &&
+        f.key.reason === "authorizer-failed (auth-fn: throttled)",
+    );
+    expect(failed?.key.componentId).toBe("api");
+    expect(failed?.limitNames).toContain("concurrency");
+    expect(failed?.fixes.length).toBeGreaterThan(0);
   });
 });

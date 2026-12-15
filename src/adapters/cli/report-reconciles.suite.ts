@@ -33,6 +33,14 @@ import {
   cachedRegistry,
 } from "../../domain/components/testing/cached-project";
 import { simulateWithMetrics } from "../../domain/metrics/metrics-collector";
+import {
+  apiCalling,
+  authorizerProject,
+  authorizerRegistry,
+  HANDLER,
+  IS_AUTHORIZED_WITH_TOKEN,
+  LAMBDA_AUTHORIZER,
+} from "../../domain/components/testing/authorizer-project";
 import type { CacheLookupEvent } from "../../domain/engine/simulation-events";
 import { cacheIn } from "../../domain/metrics/testing/snapshot-lookups";
 
@@ -653,6 +661,65 @@ export function describeCacheReconciles(): void {
           printed(row, "expired") +
           printed(row, "in flight"),
       ).toBe(printed(row, "misses"));
+    });
+  });
+}
+
+/**
+ * Failures by cause, with authorizer failures among them (ADR-0029
+ * decision 2.3): each failed request is counted once, under a cause that
+ * names the calling component and, in brackets, the authorizer's failure.
+ * Runs the fake authorizer project, since no template has an authorizer:
+ * the authorizer and the handler share four slots of concurrency, so both
+ * are throttled, and the API fails requests both ways.
+ */
+export function describeAuthorizerFailuresReconcile(): void {
+  describe("failures by cause, with authorizer failures", () => {
+    let snapshots: readonly MetricsSnapshot[];
+    beforeAll(() => {
+      const project = authorizerProject(
+        apiCalling(
+          { ...LAMBDA_AUTHORIZER, calls: [IS_AUTHORIZED_WITH_TOKEN] },
+          HANDLER,
+        ),
+        {
+          requestsPerSec: 40,
+          accountGroups: [
+            {
+              id: "one",
+              name: "One",
+              componentIds: ["auth-fn", "handler"],
+              quotas: { lambda: { concurrency: 4 } },
+            },
+          ],
+        },
+      );
+      ({ snapshots } = simulateWithMetrics({
+        project,
+        workloadId: "load",
+        registry: authorizerRegistry(),
+      }));
+    });
+    const causesIn = (s: MetricsSnapshot | undefined) =>
+      Object.keys(s?.workflows.w?.failures ?? {});
+
+    // Fails if the run has no authorizer failure, or nothing else, so the
+    // check below can't tell a cause with a cause from one without.
+    it("fails requests at the authorizer and at the handler, so the check below means something", () => {
+      const causes = new Set(snapshots.flatMap(causesIn));
+      expect(causes).toContain("api: authorizer-failed (auth-fn: throttled)");
+      expect(causes).toContain("handler: throttled");
+    });
+
+    // Fails if a failed authorizer is counted under two causes (its own
+    // and the API's), or under none, so a second's causes no longer add up
+    // to its failed requests.
+    it("adds up each second's failures by cause to its failed requests", () => {
+      for (const [index, s] of snapshots.entries()) {
+        const w = s.workflows.w;
+        if (w === undefined) throw new Error("No workflow w");
+        expect(sum(Object.values(w.failures)), String(index)).toBe(w.failed);
+      }
     });
   });
 }

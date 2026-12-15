@@ -190,6 +190,33 @@ function stepPhrases(
     }) =>
       `${who} ${verb("gives")} ${name(componentId)} ${invalidSetting(settingPath, "request settings")} for "${action}" (${message}).`,
     ...cachePhrases({ who, plural }, names),
+    ...authorizerPhrases({ who, plural }, names),
+  };
+}
+
+/** The step issues about an authorizer step's place and type (ADR-0029). */
+type AuthorizerStepIssue = Extract<
+  StepIssue,
+  { kind: `authorizer-${string}` | "not-an-authorizer" }
+>;
+
+/** Each authorizer issue's sentence, with `subject` doing what the step does. */
+function authorizerPhrases(
+  { who, plural }: Subject,
+  names: RunIssueNames,
+): KindHandlers<AuthorizerStepIssue, string> {
+  const verb = (singular: string) =>
+    plural ? singular.slice(0, -1) : singular;
+  const name = names.component;
+  return {
+    "authorizer-not-a-call": ({ componentId, step }) =>
+      `${who} ${verb("makes")} ${UNCALLED_STEPS[step]} on ${name(componentId)} an authorizer, but only a call can authorize its caller: make it the first call of the component it authorizes.`,
+    "authorizer-not-first": ({ componentId, callerId }) =>
+      `${who} ${verb("calls")} ${name(componentId)} as an authorizer after ${name(callerId)}'s other calls: make it ${name(callerId)}'s first call, so nothing runs before the request is authorized.`,
+    "not-an-authorizer": ({ componentId, action, authorizerAction }) =>
+      authorizerAction === undefined
+        ? `${who} ${verb("makes")} ${name(componentId)} an authorizer, but it can't be one: call a component that can, such as a Lambda function or a Cognito user pool.`
+        : `${who} ${verb("asks")} ${name(componentId)} to authorize with "${action}", but it authorizes with "${authorizerAction}": change the step's action.`,
   };
 }
 
@@ -214,6 +241,8 @@ function cachePhrases(
       `${who} ${verb("guards")} ${UNCALLED_STEPS[step]} on ${name(componentId)} with a cache, but only a call can be cached.`,
     "invalid-cache-settings": ({ ownerId, settingPath, message }) =>
       `${who} ${verb("gives")} the cache in ${name(ownerId)} ${invalidSetting(settingPath, "cache settings")} (${message}).`,
+    "cache-on-checked-authorizer": ({ componentId }) =>
+      `${who} ${verb("guards")} the authorizer ${name(componentId)} with a cache, but the caller checks requests against it without calling it, so there's nothing to cache: remove the cache.`,
   };
 }
 

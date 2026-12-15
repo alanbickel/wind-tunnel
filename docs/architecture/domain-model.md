@@ -98,6 +98,7 @@ Run rules (`findStepIssues` for steps, `findWorkloadIssues` for workloads):
 - The target's type accepts the step's action, and only an `enqueue` step on a queue-like (`deliversAsync`) component has `async` work.
 - The step's request settings fit what its type takes for its action (`invalid-request-settings`, one per problem, with a path into the step's `settings`). They aren't checked for a step whose component is gone or whose action isn't accepted, which already has its issue.
 - A step's cache guards a call (`cache-on-uncalled-step` otherwise), its owner exists and its type declares caches (`cache-owner-without-caches`), and its settings fit the owner's type (`invalid-cache-settings`, one per problem, with a path into the step's `cache`).
+- An authorizer step ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)) is a call (`authorizer-not-a-call`), its caller's first (`authorizer-not-first`), names its type's authorizer action (`not-an-authorizer` otherwise, in place of `action-not-accepted`), and has no cache if its type is `checkedByCaller` (`cache-on-checked-authorizer`). A type's authorizer action is accepted only on an authorizer step.
 - A workload's mix is non-empty, names existing workflows once each, and has positive weights.
 - A workload's profile is non-empty, its times strictly increase, and its rates aren't negative.
 

@@ -112,6 +112,57 @@ export interface InvalidCacheSettingsIssue {
   readonly message: string;
 }
 
+/**
+ * A step that isn't a call has the authorizer role: a workflow's root, or
+ * async work. Only a call can authorize its caller (ADR-0029 decision 5.1).
+ */
+export interface AuthorizerNotACallIssue {
+  readonly kind: "authorizer-not-a-call";
+  /** To the step's `role`. */
+  readonly path: IssuePath;
+  readonly componentId: string;
+  readonly step: UncalledStep;
+}
+
+/**
+ * An authorizer step isn't its calling component's first call, so the
+ * caller would do work before the request is authorized (ADR-0029
+ * decision 5.2).
+ */
+export interface AuthorizerNotFirstIssue {
+  readonly kind: "authorizer-not-first";
+  /** To the step's `role`. */
+  readonly path: IssuePath;
+  readonly componentId: string;
+  readonly callerId: string;
+}
+
+/**
+ * An authorizer step's component can't authorize it: its type declares no
+ * `authorizer`, or the step doesn't name the declared action (ADR-0029
+ * decision 5.3).
+ */
+export interface NotAnAuthorizerIssue {
+  readonly kind: "not-an-authorizer";
+  /** To the step's `action`. */
+  readonly path: IssuePath;
+  readonly componentId: string;
+  readonly action: StepAction;
+  /** The action the type declares for an authorizer step, or `undefined` if it can't be one. */
+  readonly authorizerAction: StepAction | undefined;
+}
+
+/**
+ * An authorizer step whose type is `checkedByCaller` has a cache: it sends
+ * no request, so there's nothing to skip (ADR-0029 decision 4.5).
+ */
+export interface CacheOnCheckedAuthorizerIssue {
+  readonly kind: "cache-on-checked-authorizer";
+  /** To the step's `cache`. */
+  readonly path: IssuePath;
+  readonly componentId: string;
+}
+
 /** A problem with one of a workflow's steps. */
 export type StepIssue =
   | UnknownComponentIssue
@@ -122,7 +173,11 @@ export type StepIssue =
   | InvalidRequestSettingsIssue
   | CacheOwnerWithoutCachesIssue
   | CacheOnUncalledStepIssue
-  | InvalidCacheSettingsIssue;
+  | InvalidCacheSettingsIssue
+  | AuthorizerNotACallIssue
+  | AuthorizerNotFirstIssue
+  | NotAnAuthorizerIssue
+  | CacheOnCheckedAuthorizerIssue;
 
 /** A workload's mix has no workflows. */
 export interface EmptyMixIssue {

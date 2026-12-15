@@ -79,7 +79,7 @@ function checkOf(
  * `async` would lead it on into the async work, so an issue about the
  * step's own `async` drops it. A missing edge's path is to the step called;
  * a request setting's goes on into `settings`, and a cache's into `cache`,
- * where `stepAt` stops.
+ * where `stepAt` stops. An authorizer's goes into `role` or `action`.
  */
 function stepPathOf(issue: StepIssue): IssuePath {
   return lookup(STEP_PATHS, issue.kind)(issue.path);
@@ -98,4 +98,8 @@ const STEP_PATHS: Record<StepIssue["kind"], (path: IssuePath) => IssuePath> = {
   "cache-owner-without-caches": toStep,
   "cache-on-uncalled-step": toStep,
   "invalid-cache-settings": toStep,
+  "authorizer-not-a-call": toField,
+  "authorizer-not-first": toField,
+  "not-an-authorizer": toField,
+  "cache-on-checked-authorizer": toStep,
 };

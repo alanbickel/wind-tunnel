@@ -41,6 +41,11 @@ export interface ProjectTopologyInput {
   readonly settings: ReadonlyMap<string, RequestSettings>;
   /** The guarded calls the workload reaches, and their caches. */
   readonly guardedCalls: GuardedCalls;
+  /**
+   * The IDs of the components whose type's authorizer is checked by its
+   * caller (ADR-0029 decision 3).
+   */
+  readonly checkedByCaller: ReadonlySet<string>;
 }
 
 /** A `Topology` over maps built once, at the start of a run. */
@@ -54,8 +59,10 @@ export class ProjectTopology implements Topology {
   private readonly settings: ReadonlyMap<string, RequestSettings>;
   private readonly guardedCallPlans: readonly GuardedCallPlan[];
   private readonly cached: ReadonlyMap<string, CachedCall>;
+  private readonly checkedByCallerIds: ReadonlySet<string>;
 
   constructor(input: ProjectTopologyInput) {
+    this.checkedByCallerIds = input.checkedByCaller;
     this.components = input.components;
     this.accountLimits = input.accountLimits;
     this.edges = indexEdges(input.edges);
@@ -109,6 +116,13 @@ export class ProjectTopology implements Topology {
   cacheFor(step: Step): CachedCall | undefined {
     return this.cached.get(step.id);
   }
+
+  checkedByCaller(step: Step): boolean {
+    return (
+      step.role === "authorizer" &&
+      this.checkedByCallerIds.has(step.componentId)
+    );
+  }
 }
 
 export interface TopologyInput {
@@ -139,7 +153,17 @@ export function buildTopology(input: TopologyInput): ProjectTopology {
     workflows,
     settings: parseStepSettings(input),
     guardedCalls: buildGuardedCalls(input),
+    checkedByCaller: checkedByCallerIds(input),
   });
+}
+
+/** The components whose type declares its authorizer checked by its caller. */
+function checkedByCallerIds({ project, registry }: TopologyInput): Set<string> {
+  return new Set(
+    project.architecture.components
+      .filter((c) => registry.get(c.type)?.authorizer?.checkedByCaller === true)
+      .map((c) => c.id),
+  );
 }
 
 /**

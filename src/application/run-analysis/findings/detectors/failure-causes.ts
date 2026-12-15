@@ -1,4 +1,7 @@
-import { TIMEOUT_REASON } from "../../../../domain/engine/simulation-events";
+import {
+  AUTHORIZER_FAILED_REASON,
+  TIMEOUT_REASON,
+} from "../../../../domain/engine/simulation-events";
 import type { MetricsSnapshot } from "../../../../domain/metrics/metrics-snapshot";
 import type { RunSoFar } from "../../run-so-far";
 
@@ -11,7 +14,11 @@ export interface FailureCause {
   /** As the snapshots key it: `"<component ID>: <reason>"`. */
   readonly cause: string;
   readonly componentId: string;
-  /** The component's rejection reason, or the engine's `"timeout"`. */
+  /**
+   * The component's rejection reason, the engine's `"timeout"`, or its
+   * `"authorizer-failed"` with the authorizer's failure in brackets:
+   * `"authorizer-failed (auth-fn: throttled)"`.
+   */
   readonly reason: string;
   /** Requests or deliveries that failed with this cause, over every source. */
   readonly failed: number;
@@ -38,14 +45,40 @@ export function isTimeout(cause: FailureCause): boolean {
 }
 
 /**
- * The causes at the component that are its own rejections; timeouts at the
- * component don't count.
+ * Whether the engine made the failure because the component's authorizer
+ * step failed (ADR-0029 decision 2.3). What refused the request is the
+ * failure in brackets; `authorizerCauseOf` gives it.
+ */
+export function isAuthorizerFailed(cause: CauseParts): boolean {
+  return cause.reason.startsWith(`${AUTHORIZER_FAILED_REASON} (`);
+}
+
+/**
+ * The authorizer's failure inside an `authorizer-failed` cause, its
+ * component and reason, or undefined for any other cause. A cause never
+ * nests, so the brackets hold one `"<component ID>: <reason>"`.
+ */
+export function authorizerCauseOf(
+  cause: CauseParts,
+  componentIds: readonly string[],
+): CauseParts | undefined {
+  if (!isAuthorizerFailed(cause)) return undefined;
+  const inner = cause.reason.slice(AUTHORIZER_FAILED_REASON.length + 2, -1);
+  return splitCause(inner, componentIds);
+}
+
+/**
+ * The causes at the component that are its own rejections; the engine's
+ * failures at the component, a timeout or a failed authorizer, don't count.
  */
 export function rejectionCauses(
   causes: readonly FailureCause[],
   componentId: string,
 ): FailureCause[] {
-  return causes.filter((c) => c.componentId === componentId && !isTimeout(c));
+  return causes.filter(
+    (c) =>
+      c.componentId === componentId && !isTimeout(c) && !isAuthorizerFailed(c),
+  );
 }
 
 /** Requests or deliveries that failed because the component rejected them, over all its reasons. */

@@ -43,4 +43,10 @@ export interface Topology {
    * a guarded call whose cache is off: every call is made.
    */
   cacheFor(step: Step): CachedCall | undefined;
+  /**
+   * Whether `step` is an authorizer step that the calling component checks
+   * itself, because its authorizer's type says `checkedByCaller`: the step
+   * succeeds at once, with no call (ADR-0029 decision 3).
+   */
+  checkedByCaller(step: Step): boolean;
 }

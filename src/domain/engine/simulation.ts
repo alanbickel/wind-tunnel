@@ -17,6 +17,7 @@ import type {
 } from "./runtime-records";
 import type { ScheduledWork } from "./scheduled-work";
 import {
+  AUTHORIZER_FAILED_REASON,
   TIMEOUT_REASON,
   type ComponentEventBase,
   type Failure,
@@ -211,9 +212,16 @@ export class Simulation {
 
   /**
    * Calls `step`, through its cache if it's a guarded call whose cache
-   * looks up: a hit makes no call (ADR-0028).
+   * looks up: a hit makes no call (ADR-0028). An authorizer step its caller
+   * checks itself succeeds at once: no arrival, no edge, no event (ADR-0029
+   * decision 3). Its key fetch isn't modeled, so the check adds no latency
+   * and never fails (APIGW-8).
    */
   private call(input: CallInput): void {
+    if (this.topology.checkedByCaller(input.step)) {
+      input.onSettled(undefined);
+      return;
+    }
     const cached = this.topology.cacheFor(input.step);
     if (cached === undefined) {
       this.makeCall(input);
@@ -317,7 +325,12 @@ export class Simulation {
       fromId: target.id,
       request,
       onSettled: (failure) => {
-        this.childSettled(visit, failure);
+        this.childSettled(
+          visit,
+          failure === undefined
+            ? undefined
+            : failureOfChild({ child, callerId: target.id, failure }),
+        );
       },
     });
   }
@@ -485,6 +498,34 @@ function rejectionKind(component: RuntimeComponent, reason: string): ErrorKind {
     );
   }
   return kind;
+}
+
+interface ChildFailureInput {
+  /** The step of the nested call that failed. */
+  readonly child: Step;
+  /** The component that made it. */
+  readonly callerId: string;
+  readonly failure: Failure;
+}
+
+/**
+ * A nested call's failure as it fails the visit that made it. An authorizer
+ * step's failure is the calling component's own: `authorizer-failed`, with
+ * the innermost failure as its cause (ADR-0029 decision 2.3; APIGW-5). A
+ * nested authorizer's failure is counted by its innermost cause (APIGW-10).
+ * Any other failure is unchanged.
+ */
+function failureOfChild({
+  child,
+  callerId,
+  failure,
+}: ChildFailureInput): Failure {
+  if (child.role !== "authorizer") return failure;
+  return {
+    componentId: callerId,
+    reason: AUTHORIZER_FAILED_REASON,
+    cause: failure.cause ?? failure,
+  };
 }
 
 /**

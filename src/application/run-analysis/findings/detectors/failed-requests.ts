@@ -8,6 +8,7 @@ import {
   causeWindowOf,
   refusalOf,
   refusalReasons,
+  refusedBy,
   windowOf,
 } from "./cause-parts";
 import {
@@ -77,7 +78,7 @@ function failureFinding(
     evidence: [...causeEvidence(cause, context), ...(refusal?.evidence ?? [])],
     ...adviceFor(context.catalog, {
       project: run.project,
-      componentId,
+      componentId: refusedBy(cause, run).componentId,
       limitNames,
     }),
     explains: undefined,
@@ -101,7 +102,7 @@ function reasonsOf({
   return [
     workflowsStatement(cause, context),
     worstStatement(cause, run),
-    ...refusalReasons(cause, refusal),
+    ...refusalReasons(refusedBy(cause, run), refusal),
     ...recovery({ run, cause, limits: refusal?.limits ?? [] }),
   ];
 }

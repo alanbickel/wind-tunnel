@@ -121,7 +121,13 @@ export const STEP_ACTIONS = [
 
 export type StepAction = (typeof STEP_ACTIONS)[number];
 
-/** What part a call plays for its caller; see `Step.role`. */
+/**
+ * An explicit purpose a step serves for its parent step. Only a step in a
+ * parent's `calls` can have one.
+ *
+ * - `"authorizer"`: the parent's authorizer step, made before the parent's
+ *   other `calls` (ADR-0029 decision 1.1).
+ */
 export type StepRole = "authorizer";
 
 /**
@@ -168,10 +174,8 @@ export interface Step {
    */
   readonly cache?: StepCache;
   /**
-   * `"authorizer"` if this call is its caller's authorizer step, made
-   * before the caller's other calls (ADR-0029 decision 1.1). Only a step
-   * in a parent's `calls` is a call. Changing this step's component drops
-   * it.
+   * Declares an explicit purpose for the step within a workflow; see
+   * `StepRole`. Changing this step's component drops it.
    */
   readonly role?: StepRole;
   readonly calls?: readonly Step[];

@@ -226,3 +226,10 @@ When an object isn't in an edge's cache, or has expired, CloudFront sends one re
 
 **At scale:** a popular object that expires during a spike costs your origin one request per edge, not one per viewer. Keep the cache key narrow, or the protection goes away. A cache in your own code, such as cache-aside in front of a database, doesn't collapse requests unless you write it to: every concurrent miss for a key reaches the database.
 **Source:** [Request collapsing](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/RequestAndResponseBehaviorCustomOrigin.html#request-custom-traffic-spikes), [Expiration](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Expiration.html)
+
+### An EventBridge API destination refreshes its OAuth token only when an event arrives
+
+An API destination whose connection uses OAuth trades its client ID and secret for an access token, and refreshes it when the endpoint answers 401 or 407, or when the token is within 60 seconds of expiring. There's no background refresh: a refresh happens only while EventBridge is delivering an event. If no event arrives in that window, the next one waits while EventBridge fetches a new token, and AWS warns that this "may increase invocation latency or result in a failed invocation".
+
+**At scale:** a quiet integration's first event after a lull is the slow one, and a delivery can fail just because the token expired. Give the rule a retry policy above 0, as AWS recommends, so a retry picks up the new token. Wind Tunnel doesn't model authorization on delivery yet (ENG-15).
+**Source:** [Authorization methods for connections](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-target-connection-auth.html)

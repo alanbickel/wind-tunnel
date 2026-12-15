@@ -27,8 +27,9 @@ export type EdgeTargets = ReadonlyMap<string, ReadonlySet<string>>;
  * call follows an edge from its caller (and async work one from its
  * queue), the component accepts the step's action and the step's request
  * settings for it, only an `enqueue` step on a queue-like component
- * has async work, and only a call has a cache, owned by a component that
- * holds caches, with settings that fit (ADR-0028). Assumes the architecture
+ * has async work, only a call has a cache, owned by a component that
+ * holds caches, with settings that fit (ADR-0028), and an authorizer step is
+ * its caller's first call, to a type that authorizes (ADR-0029). Assumes the architecture
  * passes `findArchitectureIssues`.
  */
 export function findStepIssues(
@@ -37,7 +38,12 @@ export function findStepIssues(
 ): StepIssue[] {
   const issues: StepIssue[] = [];
   const root = { step: workflow.root, path: [...path, "root"] };
-  const at = { ...root, callerId: undefined, uncalled: "root" } as const;
+  const at = {
+    ...root,
+    callerId: undefined,
+    uncalled: "root",
+    callIndex: undefined,
+  } as const;
   checkStep(at, { ...context, issues });
   return issues;
 }
@@ -64,6 +70,8 @@ interface StepInput {
   readonly callerId: string | undefined;
   /** Why the step isn't a call: a workflow's root, or async work; `undefined` for a call. */
   readonly uncalled: UncalledStep | undefined;
+  /** The step's place in its caller's `calls`; `undefined` when it isn't a call. */
+  readonly callIndex: number | undefined;
 }
 
 /** A step and the type of the component it calls. */
@@ -74,6 +82,7 @@ interface TypedStepInput extends StepInput {
 function checkStep(at: StepInput, context: StepContext): void {
   checkTarget(at, context);
   checkCache(at, context);
+  checkAuthorizer(at, context);
   const { step, path } = at;
   step.calls?.forEach((child, index) => {
     const childPath = [...path, "calls", index];
@@ -83,6 +92,7 @@ function checkStep(at: StepInput, context: StepContext): void {
         path: childPath,
         callerId: step.componentId,
         uncalled: undefined,
+        callIndex: index,
       },
       context,
     );
@@ -140,14 +150,19 @@ function checkType(at: TypedStepInput, issues: StepIssue[]): void {
   }
 }
 
-/** The step's component accepts its action, and the settings for it. */
+/**
+ * The step's component accepts its action, and the settings for it. An
+ * authorizer step's action is checked by `checkAuthorizer` instead, so it
+ * isn't reported twice.
+ */
 function checkAction(at: TypedStepInput, issues: StepIssue[]): void {
   const { step, path, type } = at;
   const { componentId, action } = step;
-  if (type.actions.includes(action)) {
+  if (acceptsAction(at)) {
     checkSettings(at, issues);
     return;
   }
+  if (step.role === "authorizer") return;
   issues.push({
     kind: "action-not-accepted",
     path: [...path, "action"],
@@ -155,6 +170,17 @@ function checkAction(at: TypedStepInput, issues: StepIssue[]): void {
     action,
     accepted: type.actions,
   });
+}
+
+/**
+ * Whether the step's type accepts its action. An authorizer step names the
+ * type's authorizer action, which needn't be one of its `actions`, and no
+ * other step may name it (ADR-0029 decisions 1.4 and 5).
+ */
+function acceptsAction({ step, type }: TypedStepInput): boolean {
+  if (step.role === "authorizer")
+    return type.authorizer?.action === step.action;
+  return type.actions.includes(step.action);
 }
 
 /**
@@ -198,6 +224,7 @@ function checkAsync({ step, path }: StepInput, context: StepContext): void {
       path: asyncPath,
       callerId: step.componentId,
       uncalled: "async",
+      callIndex: undefined,
     },
     context,
   );
@@ -271,4 +298,61 @@ function cacheSettingIssues({
     ownerId,
     message,
   }));
+}
+
+/**
+ * An authorizer step is a call, its calling component's first, to a type
+ * that declares the step's action as its authorizer's, with no cache if the
+ * caller checks it itself: one issue per problem (ADR-0029 decision 5).
+ * Async work can't be authorized, though AWS can authorize a delivery
+ * (ENG-15).
+ */
+function checkAuthorizer(at: StepInput, context: StepContext): void {
+  const { step } = at;
+  if (step.role !== "authorizer") return;
+  checkAuthorizerPlace(at, context.issues);
+  const component = context.components.get(step.componentId);
+  // A missing component has its own issue, and the architecture checks
+  // report a type the registry doesn't know.
+  const type = component && context.registry.get(component.type);
+  if (type !== undefined) checkAuthorizerType({ ...at, type }, context.issues);
+}
+
+/** The authorizer step is a call, and its caller's first (decisions 5.1 and 5.2). */
+function checkAuthorizerPlace(at: StepInput, issues: StepIssue[]): void {
+  const { step, path, uncalled, callerId, callIndex } = at;
+  const { componentId } = step;
+  const rolePath = [...path, "role"];
+  if (uncalled !== undefined) {
+    const kind = "authorizer-not-a-call";
+    issues.push({ kind, path: rolePath, componentId, step: uncalled });
+    return;
+  }
+  if (callerId === undefined || callIndex === 0) return;
+  const kind = "authorizer-not-first";
+  issues.push({ kind, path: rolePath, componentId, callerId });
+}
+
+/**
+ * The authorizer step's type authorizes with the step's action, and a cache
+ * guards it only if the type is invoked (decisions 5.3 and 5.4).
+ */
+function checkAuthorizerType(at: TypedStepInput, issues: StepIssue[]): void {
+  const { step, path, type } = at;
+  const { componentId, action } = step;
+  const declared = type.authorizer;
+  if (declared?.action !== action) {
+    issues.push({
+      kind: "not-an-authorizer",
+      path: [...path, "action"],
+      componentId,
+      action,
+      authorizerAction: declared?.action,
+    });
+    return;
+  }
+  if (step.cache === undefined || !declared.checkedByCaller) return;
+  const cachePath = [...path, "cache"];
+  const kind = "cache-on-checked-authorizer";
+  issues.push({ kind, path: cachePath, componentId });
 }

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createAwsComponentRegistry } from "../../domain/components/aws";
 import {
+  apiCalling,
+  authorizerProject,
+  authorizerRegistry,
+  COGNITO_AUTHORIZER,
+  HANDLER,
+  LAMBDA_AUTHORIZER,
+} from "../../domain/components/testing/authorizer-project";
+import {
   frontCalling,
   itemStoreProject,
   itemStoreRegistry,
@@ -145,6 +153,40 @@ describe("workflowRunChecks", () => {
           ),
         ],
       ],
+    ]);
+  });
+
+  // Fails if an authorizer issue doesn't reach the outline of the step it's
+  // on: if STEP_PATHS gives any of the four kinds a path to no step, or to
+  // the wrong one.
+  it("puts each authorizer issue on the authorizer step", () => {
+    const tableRead: Step = {
+      id: "table-read",
+      componentId: "table",
+      action: "read",
+      role: "authorizer",
+    };
+    const handler: Step = { ...HANDLER, calls: [tableRead] };
+    const cognito = { ...COGNITO_AUTHORIZER, cache: { ownerId: "api" } };
+    const enqueue: Step = {
+      id: "queue-enqueue",
+      componentId: "queue",
+      action: "enqueue",
+      async: LAMBDA_AUTHORIZER,
+    };
+    const project = authorizerProject(apiCalling(handler, cognito, enqueue));
+    const check = workflowRunChecks({
+      project,
+      registry: authorizerRegistry(),
+    }).get("w");
+
+    expect(check?.problems).toBe("4 problems");
+    expect(
+      [...(check?.onSteps ?? [])].map(([id, said]) => [id, said.length]),
+    ).toEqual([
+      ["table-read", 1],
+      ["pool-check-token", 2],
+      ["auth-fn-invoke", 1],
     ]);
   });
 });

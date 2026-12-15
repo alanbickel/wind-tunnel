@@ -157,6 +157,18 @@ Where Wind Tunnel's model of the engine and its edges differs from AWS. How to r
 - **Skew:** Optimistic: hits are quicker than in AWS, and more frequent when a cache would be full.
 - **To close:** a type whose hit takes time models it in its own work. Eviction by capacity comes with the types that need it, ElastiCache and CloudFront.
 
+#### ENG-15: Async work can't be authorized
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** Nothing; no Roadmap item yet.
+- **Checked:** 2026-12-15
+- **Wind Tunnel:** an authorizer step must be a call, its calling component's first. A workflow's root and a queue's async work can't be one, so a run check stops a run that has one (ADR-0029 decision 5.1). A queue delivers its async work without waiting on an authorizer.
+- **AWS:** a delivery can wait on an authorization of its own. An EventBridge API destination whose connection uses OAuth exchanges its client ID and secret for a token at the authorization endpoint, and when the token is about to expire and no event has refreshed it, the next event waits while EventBridge fetches a new one, "which may increase invocation latency or result in a failed invocation".
+- **Evidence:** Documented: [authorization methods for connections](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-target-connection-auth.html).
+- **Skew:** Optimistic for async work that's authorized on delivery: no token fetch slows or fails a delivery. No type models a delivery that authorizes yet, so no template is affected.
+- **To close:** an authorizer step under a queue's delivery, run before its async work, when a type that authorizes its deliveries (an EventBridge API destination) needs one.
+
 ## Default values and their evidence
 
 | Component | Setting | Default | Evidence |

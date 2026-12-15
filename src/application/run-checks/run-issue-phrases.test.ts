@@ -119,6 +119,61 @@ const STEP_ISSUES: readonly (readonly [StepIssue, string])[] = [
     },
     '[a] gives the cache in <api> invalid cache settings (Unrecognized key: "size").',
   ],
+  [
+    {
+      kind: "cache-on-checked-authorizer",
+      path: [],
+      componentId: "pool",
+    },
+    "[a] guards the authorizer <pool> with a cache, but the caller checks requests against it without calling it, so there's nothing to cache: remove the cache.",
+  ],
+  [
+    {
+      kind: "authorizer-not-a-call",
+      path: [],
+      componentId: "fn",
+      step: "root",
+    },
+    "[a] makes the first step on <fn> an authorizer, but only a call can authorize its caller: make it the first call of the component it authorizes.",
+  ],
+  [
+    {
+      kind: "authorizer-not-a-call",
+      path: [],
+      componentId: "fn",
+      step: "async",
+    },
+    "[a] makes async work on <fn> an authorizer, but only a call can authorize its caller: make it the first call of the component it authorizes.",
+  ],
+  [
+    {
+      kind: "authorizer-not-first",
+      path: [],
+      componentId: "fn",
+      callerId: "api",
+    },
+    "[a] calls <fn> as an authorizer after <api>'s other calls: make it <api>'s first call, so nothing runs before the request is authorized.",
+  ],
+  [
+    {
+      kind: "not-an-authorizer",
+      path: [],
+      componentId: "db",
+      action: "read",
+      authorizerAction: undefined,
+    },
+    "[a] makes <db> an authorizer, but it can't be one: call a component that can, such as a Lambda function or a Cognito user pool.",
+  ],
+  [
+    {
+      kind: "not-an-authorizer",
+      path: [],
+      componentId: "pool",
+      action: "sign-in",
+      authorizerAction: "check-token",
+    },
+    '[a] asks <pool> to authorize with "sign-in", but it authorizes with "check-token": change the step\'s action.',
+  ],
 ];
 
 const WORKLOAD_ISSUES: readonly (readonly [WorkloadIssue, string])[] = [

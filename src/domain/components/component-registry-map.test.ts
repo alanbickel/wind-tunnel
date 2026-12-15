@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SeededRandom } from "../random/seeded-random";
+import { apiGatewayDefinition } from "./aws/api-gateway";
+import { cognitoDefinition } from "./aws/cognito";
+import { lambdaDefinition } from "./aws/lambda";
 import { ComponentRegistryMap } from "./component-registry-map";
 import {
   itemStoreDefinition,
@@ -191,6 +194,44 @@ describe("ComponentRegistryMap", () => {
       expect(queue?.checkCacheSettings({})).toEqual([]);
       expect(queue?.checkCacheSettings({ hitRatio: 0.5 })).toHaveLength(1);
       expect(() => queue?.parseCacheSettings({})).toThrow(/no caches/);
+    });
+  });
+
+  describe("AWS authorizers and API Gateway's caches", () => {
+    const aws = () =>
+      new ComponentRegistryMap()
+        .register(lambdaDefinition)
+        .register(cognitoDefinition)
+        .register(apiGatewayDefinition);
+
+    // Fails if register stops passing a type's authorizer declaration
+    // through, or Lambda's or Cognito's declaration differs from ADR-0029
+    // decision 1.3, or check-token becomes one of Cognito's actions (1.4).
+    it("gives Lambda's and Cognito's authorizer declarations, and none for API Gateway", () => {
+      const r = aws();
+      expect(r.get("lambda")?.authorizer).toEqual({
+        action: "invoke",
+        checkedByCaller: false,
+      });
+      expect(r.get("cognito")?.authorizer).toEqual({
+        action: "check-token",
+        checkedByCaller: true,
+      });
+      expect(r.get("cognito")?.actions).toEqual(["sign-in", "refresh"]);
+      expect(r.get("api-gateway")?.authorizer).toBeUndefined();
+    });
+
+    // Fails if API Gateway stops declaring caches, its TTL's default isn't
+    // AWS's 300 s, or it accepts a TTL over AWS's 3,600 s.
+    it("gives API Gateway caches with a 300 s TTL by default, up to 3,600 s", () => {
+      const api = aws().get("api-gateway");
+      expect(api?.declaresCaches).toBe(true);
+      expect(api?.parseCacheSettings({})).toEqual({
+        ttlSeconds: 300,
+        hitRatio: 0,
+      });
+      expect(api?.checkCacheSettings({ ttlSeconds: 3600 })).toEqual([]);
+      expect(api?.checkCacheSettings({ ttlSeconds: 3601 })).toHaveLength(1);
     });
   });
 });

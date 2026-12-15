@@ -207,8 +207,9 @@ export function changeStep(
   }
   const caller = holderOf(workflow, stepId);
   if (lacksEdge(record, { step, caller, componentId })) return record;
-  // Names id, componentId and action only, so settings, cache, calls and
-  // async go: a guard belongs to the component it guards (ADR-0028 1.3).
+  // Names id, componentId and action only, so settings, cache, role, calls
+  // and async go: a guard belongs to the component it guards (ADR-0028
+  // 1.3), and a role to the call it's given to (ADR-0029 1.5).
   const change = (s: Step): Step =>
     s.id === stepId ? { id: s.id, componentId, action } : s;
   return withWorkflow(record, {
@@ -372,13 +373,14 @@ function withWorkflow(record: ProjectRecord, changed: Workflow): ProjectRecord {
 
 /** The step without its async work, naming every field it keeps. */
 function withoutAsync(step: Step): Step {
-  const { id, componentId, action, settings, cache, calls } = step;
+  const { id, componentId, action, settings, cache, role, calls } = step;
   return {
     id,
     componentId,
     action,
     ...(settings && { settings }),
     ...(cache && { cache }),
+    ...(role && { role }),
     ...(calls && { calls }),
   };
 }
@@ -386,13 +388,14 @@ function withoutAsync(step: Step): Step {
 /** The step with these calls; a step with none has no `calls` at all. */
 function withCalls(step: Step, calls: readonly Step[]): Step {
   if (calls.length > 0) return { ...step, calls };
-  const { id, componentId, action, settings, cache, async } = step;
+  const { id, componentId, action, settings, cache, role, async } = step;
   return {
     id,
     componentId,
     action,
     ...(settings && { settings }),
     ...(cache && { cache }),
+    ...(role && { role }),
     ...(async && { async }),
   };
 }

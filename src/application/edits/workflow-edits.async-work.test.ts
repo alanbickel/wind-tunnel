@@ -357,13 +357,20 @@ describe("the other commands, on the async tree", () => {
   });
 
   // Fails if removing the async root drops the queue's calls, request
-  // settings, or cache (withoutAsync must name each field it keeps), keeps its async
-  // field, takes an edge with it, or touches the input.
-  it("removeStep on the root leaves the slot empty, the queue's calls, settings, cache, and every edge as they were", () => {
+  // settings, cache, or role (withoutAsync must name each field it keeps),
+  // keeps its async field, takes an edge with it, or touches the input.
+  it("removeStep on the root leaves the slot empty, the queue's calls, settings, cache, role, and every edge as they were", () => {
     const calls = [step("kept")];
     const settings = { batchSize: 10 };
     const cache = { ownerId: "fn" };
-    const both = ordersWith({ async: writerStep, calls, settings, cache });
+    const role = "authorizer" as const;
+    const both = ordersWith({
+      async: writerStep,
+      calls,
+      settings,
+      cache,
+      role,
+    });
     const before = copyOf(both);
 
     const next = removeStep(both, {
@@ -376,6 +383,7 @@ describe("the other commands, on the async tree", () => {
     expect(queue.calls).toEqual(calls);
     expect(queue.settings).toEqual(settings);
     expect(queue.cache).toEqual(cache);
+    expect(queue.role).toBe(role);
     expect(findStep(orders(next), "write-db")).toBeUndefined();
     expect(next.project.architecture).toBe(both.project.architecture);
     expect(both).toEqual(before);

@@ -7,6 +7,7 @@ import type {
   LimitGauge,
   RequestSettings,
 } from "./component-behavior";
+import type { AuthorizerDeclaration } from "./authorizer-declaration";
 import type { CacheDeclaration } from "./cache-settings";
 import type { RejectionReasons } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
@@ -146,6 +147,12 @@ export interface ComponentDefinition<Config> {
    * type that declares them as its cache's owner.
    */
   readonly caches?: CacheDeclaration;
+  /**
+   * Whether its components can be an authorizer, the action an authorizer
+   * step names on them, and how the engine runs that step (ADR-0029
+   * decision 1.3). Left out by a type that can't be one.
+   */
+  readonly authorizer?: AuthorizerDeclaration;
   /**
    * The type's account-level limits, if it has any: only then may an
    * account group hold quotas for it. Left out by a type whose limits are

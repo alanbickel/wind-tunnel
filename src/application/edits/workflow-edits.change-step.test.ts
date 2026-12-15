@@ -71,6 +71,7 @@ function nestedRecord(): ProjectRecord {
     action: "enqueue",
     settings: { batchSize: 10 },
     cache: { ownerId: "api" },
+    role: "authorizer",
     calls: [step("call")],
     async: step("consumer", { calls: [step("below")] }),
   });
@@ -190,11 +191,11 @@ describe("changeStep", () => {
   });
 
   // Fails if a change of component drops only the calls, only the async
-  // work, or not the request settings or the cache, or only when the type
-  // differs (even a change to another component of the same type drops
-  // what's under the step), or a change of action alone keeps them
-  // (ADR-0024 decision 5.1, ADR-0028 decision 1.3).
-  it("drops calls, async work, settings, and cache on any change of component or action", () => {
+  // work, or not the request settings, the cache, or the role, or only
+  // when the type differs (even a change to another component of the same
+  // type drops what's under the step), or a change of action alone keeps
+  // them (ADR-0024 decision 5.1, ADR-0028 decision 1.3, ADR-0029 1.5).
+  it("drops calls, async work, settings, cache, and role on any change of component or action", () => {
     const nested = nestedRecord();
     const toFn = changeStepIn(nested, { componentId: "fn", action: "invoke" });
     const toWrite = changeStepIn(nested, TABLE_WRITE);

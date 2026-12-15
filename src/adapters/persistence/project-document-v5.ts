@@ -78,6 +78,8 @@ const stepSchema = z.strictObject({
       hitRatio: z.number().optional(),
     })
     .optional(),
+  /** Present only on an authorizer step (ADR-0029); checked by the run checks, not here. */
+  role: z.literal("authorizer").optional(),
   get calls() {
     return z.array(stepSchema).optional();
   },

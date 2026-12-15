@@ -1,6 +1,7 @@
 import type { EdgeSettings } from "../model/edge-settings";
 import type { AccountQuotas, StepAction, StepSettings } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
+import type { AuthorizerDeclaration } from "./authorizer-declaration";
 import type { CacheSettings, StepCacheSettings } from "./cache-settings";
 import type { ComponentBehavior, RequestSettings } from "./component-behavior";
 import type {
@@ -53,6 +54,11 @@ export interface ComponentType {
    * components as the owner of the cache that guards it (ADR-0028).
    */
   readonly declaresCaches: boolean;
+  /**
+   * What the type declares as an authorizer, or `undefined` if it can't be
+   * one (ADR-0029 decision 1.3); see `ComponentDefinition`.
+   */
+  readonly authorizer: AuthorizerDeclaration | undefined;
   /**
    * Problems with a guarded call's cache settings, as the step stores
    * them, with paths relative to the settings. A type that declares no

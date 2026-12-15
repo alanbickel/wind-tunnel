@@ -16,6 +16,8 @@ import type {
   BuildContext,
   ComponentDefinition,
 } from "./component-definition";
+import type { AuthorizerDeclaration } from "./authorizer-declaration";
+import type { CacheDeclaration } from "./cache-settings";
 import type { ErrorKind } from "./error-kind";
 import type { SdkRetryDefaults } from "./sdk-retry-defaults";
 import {
@@ -75,6 +77,10 @@ export interface RateLimitedServiceSpec<
   readonly edgeDefaults: EdgeSettings;
   /** As `ComponentDefinition`'s: how its SDK client's retries differ from standard. */
   readonly sdkRetryDefaults?: SdkRetryDefaults;
+  /** As `ComponentDefinition`'s: the caches its components hold (ADR-0028). */
+  readonly caches?: CacheDeclaration;
+  /** As `ComponentDefinition`'s: what it declares as an authorizer (ADR-0029). */
+  readonly authorizer?: AuthorizerDeclaration;
   /** How every limit refuses once empty: the type's one rejection reason. */
   readonly refusal: RefuseWhenFull;
   /** The error kind of `refusal`'s reason (ADR-0025). */
@@ -122,16 +128,9 @@ export function rateLimitedServiceDefinition<
 >(
   spec: RateLimitedServiceSpec<Config, Limit, Action, AccountLimit, Quotas>,
 ): ComponentDefinition<Config> {
-  const { type, displayName, configSchema, defaultConfig, edgeDefaults } = spec;
   return {
-    type,
-    displayName,
-    configSchema,
-    defaultConfig,
-    edgeDefaults,
+    ...copyComponentTypeDeclarations(spec),
     actions: Object.keys(spec.actions) as Action[],
-    requestSettings: spec.requestSettings,
-    sdkRetryDefaults: spec.sdkRetryDefaults,
     deliversAsync: false,
     rejectionReasons: { [spec.refusal.reason]: spec.refusalKind },
     accountLimits: definitionAccountLimits(spec),
@@ -157,6 +156,47 @@ function definitionAccountLimits<
   const { accountLimits, refusal } = spec;
   if (accountLimits === undefined) return undefined;
   return rateLimitedAccountLimits({ spec: accountLimits, refusal });
+}
+
+/**
+ * What a component type declares about itself regardless of how its limits
+ * work: its identity, its config and its defaults, its request settings, its
+ * caches, and its authorizer. A spec gives each one in the form the
+ * definition takes.
+ *
+ * `Pick` takes each field's value type from `ComponentDefinition` (for
+ * example `configSchema: z.ZodType<Config>`), so the names below are keys,
+ * not untyped values, and the types can't drift from the definition's.
+ */
+type ComponentTypeDeclarations<Config> = Pick<
+  ComponentDefinition<Config>,
+  | "type"
+  | "displayName"
+  | "configSchema"
+  | "defaultConfig"
+  | "edgeDefaults"
+  | "requestSettings"
+  | "sdkRetryDefaults"
+  | "caches"
+  | "authorizer"
+>;
+
+/**
+ * Copies the spec's `ComponentTypeDeclarations` into a new object for the
+ * definition. A spec holds more than the definition takes (`actions` as a
+ * map of limits, `refusal`, `limits`, `accountLimits`), so spreading the
+ * spec would leak those fields onto the definition. This copies only the
+ * declarations.
+ */
+function copyComponentTypeDeclarations<Config>(
+  spec: ComponentTypeDeclarations<Config>,
+): ComponentTypeDeclarations<Config> {
+  const { type, displayName, configSchema, defaultConfig, edgeDefaults } = spec;
+  const { requestSettings, sdkRetryDefaults, caches, authorizer } = spec;
+  return {
+    ...{ type, displayName, configSchema, defaultConfig, edgeDefaults },
+    ...{ requestSettings, sdkRetryDefaults, caches, authorizer },
+  };
 }
 
 /** The type's account buckets from the state it was built with; none for a type without account limits. */

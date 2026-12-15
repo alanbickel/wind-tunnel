@@ -169,6 +169,7 @@ function toStep(step: StepDocument): Step {
     action: step.action,
     ...(step.settings === undefined ? {} : { settings: { ...step.settings } }),
     ...(step.cache === undefined ? {} : { cache: { ...step.cache } }),
+    ...(step.role === undefined ? {} : { role: step.role }),
     ...(step.calls === undefined ? {} : { calls: step.calls.map(toStep) }),
     ...(step.async === undefined ? {} : { async: toStep(step.async) }),
   };
@@ -242,6 +243,7 @@ function toStepDocument(step: Step): StepDocument {
     action: step.action,
     ...(step.settings === undefined ? {} : { settings: { ...step.settings } }),
     ...(step.cache === undefined ? {} : { cache: { ...step.cache } }),
+    ...(step.role === undefined ? {} : { role: step.role }),
     ...(step.calls === undefined
       ? {}
       : { calls: step.calls.map(toStepDocument) }),

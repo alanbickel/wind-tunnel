@@ -64,6 +64,9 @@ export const cognitoDefinition = rateLimitedServiceDefinition({
         oneSecondOf(userAuthenticationPerSec),
     },
   },
+  // The calling component checks the token itself, so `check-token` isn't
+  // one of `actions` (ADR-0029 decisions 1.3 and 1.4).
+  authorizer: { action: "check-token", checkedByCaller: true },
   actions: {
     "sign-in": { limit: "userAuthentication", serviceTime: "signInLatency" },
     refresh: { limit: "userAuthentication", serviceTime: "refreshLatency" },

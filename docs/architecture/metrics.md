@@ -117,9 +117,7 @@ Per **component**:
 | `counters` | tick | Type-specific counts during the window, e.g. Lambda `coldStarts` |
 | `limits` | tick | Each of the component's own limits with its use: at the window's end, and its peak during it (see [Limits](#limits-and-their-use)). Not the limits it shares with its account's other components: those are in the snapshot's `accounts` |
 
-A snapshot also has `accounts`, keyed by account ID: the limits that components of a type share with the others in their account, each reported once there and not by each component ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decision 6.1; see [Account limits](#account-limits)).
-
-A snapshot also has `caches`: one entry for each guarded call the workload reaches, in workflow and step order, including caches that are off ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) decision 4). Each entry describes the cache as the run planned it: the step, owner, and guarded component, `ttlSeconds`, `hitRatio`, the planned rate, `keyCount`, and `state`. Its counts come from `cache-lookup` events: `lookups`, `hits`, `misses`, and `missesBy` (`cold`, `expired`, `inFlight`). Hits + misses = lookups, and the miss causes add up to misses. A hit never reaches the guarded component, so that component's arrivals from the call are its misses plus their retries. A cache that's off has zero lookups. The snapshot leaves out the hit share (hits / lookups); whatever shows it computes it.
+A snapshot also has `accounts`, keyed by account ID: the limits that components of a type share with the others in their account, each reported once there and not by each component ([ADR-0027](../adr/0027-share-account-level-limits-across-an-account-group.md) decision 6.1; see [Account limits](#account-limits)). And it has `caches`, one entry for each guarded call ([Caches](#caches)).
 
 Per **workflow**: `started`, `succeeded`, `failed`, `failures` grouped by cause (`"db: too-many-connections"`), and `latency` of successful requests.
 
@@ -129,6 +127,12 @@ Two details worth knowing:
 
 - **A timeout is counted once.** When fn → db times out, fn's step fails with `db: timeout`, and then api → fn fails with the same failure. The collector counts a timeout only on the edge whose target is the component that timed out, so `db.timeouts` goes up and `fn.timeouts` doesn't.
 - **Latency is for successes only.** A throttled request fails in about a millisecond; mixing those in would make an overloaded system look fast. Failures are counted, not timed.
+
+### Caches
+
+A snapshot's `caches` has one entry for each guarded call the workload reaches, in workflow and step order, including caches that are off ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) decision 4). Each entry describes the cache as the run planned it: the step, owner, and guarded component, `ttlSeconds`, `hitRatio`, the planned rate, `keyCount`, and `state`. Its counts come from `cache-lookup` events: `lookups`, `hits`, `misses`, and `missesBy` (`cold`, `expired`, `inFlight`). Hits + misses = lookups, and the miss causes add up to misses. A hit never reaches the guarded component, so that component's arrivals from the call are its misses plus their retries. A cache that's off has zero lookups. The snapshot leaves out the hit share (hits / lookups); whatever shows it computes it.
+
+Run analysis puts each cache's counts over the run next to the ratio set ([`cache-in-run.ts`](../../src/application/run-analysis/cache-in-run.ts) `cachesInRun`): the hit share it got, its state in words, and, where the share and the ratio differ, why (the miss causes, a burst, or a ratio the rate and TTL can't reach). The CLI report prints it.
 
 ## Limits and their use
 

@@ -16,6 +16,7 @@ Read this index, then only the section you need.
 - [What a full limit does](#what-a-full-limit-does): a limit refuses or makes work wait
 - [Request settings](#request-settings): what one call tells the component about itself
 - [Account limits](#account-limits): limits shared by every component of a type in an account
+- [Caches](#caches): how a type's components come to own the cache that guards a call
 - [The contract every definition must pass](#the-contract-every-definition-must-pass): what `checkComponentContract` enforces
 - [Type-specific validation](#type-specific-validation): the three checks that ask the registry about types
 - [Writing a new definition: checklist](#writing-a-new-definition-checklist): the steps, and which test fails for each missed piece
@@ -265,6 +266,30 @@ Lambda is the worked example ([`aws/lambda.ts`](../../src/domain/components/aws/
 
 A type built on `rateLimitedServiceDefinition` ([`rate-limited-service.ts`](../../src/domain/components/rate-limited-service.ts)) declares its account's rate limits in its spec's `accountLimits`, a quota schema and a bucket for each limit, and an action names one as its `limit`; the helper builds the account's buckets and takes the type's refusal from the spec. API Gateway's request rate and Cognito's `UserAuthentication` rate are declared this way.
 
+## Caches
+
+A type whose components answer some calls from a cache (API Gateway's authorizer cache, CloudFront, ElastiCache) declares `caches`. A step that is a call can then name one of its components as the owner of the cache that guards it, and a hit skips the call ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) explains why). The type writes no cache code. The engine runs the cache, and the type's behavior never sees a lookup.
+
+```ts
+// From testing/fake-definitions.ts: the TTL bounds of API Gateway's authorizer cache.
+export const workerPoolCaches: CacheDeclaration = {
+  ttlSeconds: z.number().min(0).max(3600).default(300),
+};
+
+export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
+  // …
+  caches: workerPoolCaches,
+};
+```
+
+- **The type declares only the TTL:** its bounds, and AWS's default as the `.default()`. A TTL of 0 must be allowed, because it disables the cache, as it does in AWS. Mark the default's evidence in the profile's defaults table, as for any setting.
+- **The engine adds `hitRatio`,** from 0 to below 1 and 0 by default, for every type ([`cache-settings.ts`](../../src/domain/components/cache-settings.ts) `cacheSettingsSchema`). A hit ratio has no AWS default, so a cache makes every call until a step sets one.
+- **A step stores only what differs from the defaults,** in `Step.cache` next to the owner's id ([The domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture)).
+- **The registry checks and parses them:** `declaresCaches`, `checkCacheSettings`, and `parseCacheSettings`. `findStepIssues` reports a cache on a step that isn't a call, an owner whose type declares no caches, and settings that don't fit.
+- **The contract checks the declaration:** the TTL's default is within its own bounds (Zod doesn't check a default), and a negative TTL is refused.
+
+What a cache does in a run is in [the engine guide](simulation-engine.md#caches-a-lookup-before-the-call), and what it reports is in [the metrics guide](metrics.md#caches).
+
 ## The contract every definition must pass
 
 [`checkComponentContract`](../../src/domain/components/check-component-contract.ts) plays the engine's part against any definition, using the small event loop in [`ContractHarness`](../../src/domain/components/contract-harness.ts) rather than the real engine, so an engine bug can't hide a component bug. Its scenario has two overload bursts separated by a long quiet period (so warm instances go cold), random hold times standing in for nested calls, and 20% failed async deliveries. It checks that:
@@ -277,6 +302,7 @@ A type built on `rateLimitedServiceDefinition` ([`rate-limited-service.ts`](../.
 - `limits` are the same on every read, declarations included; a limit whose waiting work holds another names a different limit of the same component, one that refuses; a concurrency limit's use stays within it; and a rate limit's bucket holds between 0 and its burst and never gives out more tokens than its burst and rate allow;
 - each `requestSettings` schema is for an action the type accepts, parses `{}`, and rejects a key it doesn't know; the scenario sends each action's default settings to `arrive`;
 - an `accountLimits.quotaSchema`, if there is one, parses `{}` and rejects a key it doesn't know;
+- a `caches.ttlSeconds`, if there is one, has a default within its own bounds and refuses a negative TTL;
 - a type with `accountLimits` shares them: with two members built on one account's state, the first fills a limit with its type's first action and the second is then held by it as the limit says (refused with its reason, or queued), and the refusals keep the rejection rules above;
 - `rejectionReasons` doesn't list `timeout` and gives each reason an error kind; every rejection's reason, and every refusing limit's, is on it; and a rejection whose reason a limit declares happens while one such limit is exhausted, the member's own or its account's;
 - the same seed produces exactly the same effects (no state shared between runs).
@@ -336,14 +362,14 @@ Its tests feed it deliberately broken definitions ([`check-component-contract.te
 
 ## Type-specific validation
 
-Three checks ask the registry about types (see [The domain model](domain-model.md#validation-who-checks-what) for the two groups). [`validateComponents`](../../src/domain/components/validate-components.ts), an architecture check that runs alongside `validateArchitecture`, checks that the type exists, the config passes the type's schema (issues get full paths like `architecture.components.3.config.workers`), and no two components of a type share a name. [`validateAccountQuotas`](../../src/domain/components/validate-account-quotas.ts), another, checks that each account group's quotas are for a type that declares account limits and that the group has a component of, and fit its schema. [`findStepIssues`](../../src/domain/components/find-step-issues.ts), a run check, checks that each step's action is one its target accepts, that the step's request settings fit what the type takes for that action, and that only `deliversAsync` types carry `async` work.
+Three checks ask the registry about types (see [The domain model](domain-model.md#validation-who-checks-what) for the two groups). [`validateComponents`](../../src/domain/components/validate-components.ts), an architecture check that runs alongside `validateArchitecture`, checks that the type exists, the config passes the type's schema (issues get full paths like `architecture.components.3.config.workers`), and no two components of a type share a name. [`validateAccountQuotas`](../../src/domain/components/validate-account-quotas.ts), another, checks that each account group's quotas are for a type that declares account limits and that the group has a component of, and fit its schema. [`findStepIssues`](../../src/domain/components/find-step-issues.ts), a run check, checks that each step's action is one its target accepts, that the step's request settings fit what the type takes for that action, that only `deliversAsync` types carry `async` work, and that a step's cache guards a call and is owned by a type that declares `caches` ([Caches](#caches)).
 
 ## Writing a new definition: checklist
 
 Start from the service's [fidelity profile](../design/fidelity/profile-spec.md), reviewed before any code. Its settings and ranges are the source of `configSchema` and `defaultConfig`; its quotas and behavior under load are the source of `limits` and each one's `whenFull`. Where the type departs from it, add the entry the profile names.
 
 1. Write a Zod `configSchema` and a `defaultConfig` that passes it, and `edgeDefaults`: the latency, timeout, and retry policy of a new edge drawn from a component of the type. Most AWS types use `AWS_EDGE_DEFAULTS` ([`aws/edge-defaults.ts`](../../src/domain/components/aws/edge-defaults.ts)); API Gateway sets its own 29 s timeout. If its service's AWS SDK clients retry differently from the SDKs' standard mode, set `sdkRetryDefaults` (the attempts and base delay for an edge using the AWS SDK standard preset; [ADR-0025](../adr/0025-give-each-failure-an-error-kind-and-retry-by-it.md)), with a row in its profile's defaults table. The contract check fails out-of-range values for both.
-2. Ask whether the type has a limit that is per account in AWS. If it has, declare it in `accountLimits` rather than in `limits` and the config ([Account limits](#account-limits)). List the `actions` it accepts; set `deliversAsync` only for queue-like types. If one call to it can differ from another in a way that changes its cost or time (an item's size, a query's shape), declare `requestSettings` for that action rather than putting the setting in the config ([Request settings](#request-settings)).
+2. Ask whether the type has a limit that is per account in AWS. If it has, declare it in `accountLimits` rather than in `limits` and the config ([Account limits](#account-limits)). List the `actions` it accepts; set `deliversAsync` only for queue-like types. If one call to it can differ from another in a way that changes its cost or time (an item's size, a query's shape), declare `requestSettings` for that action rather than putting the setting in the config ([Request settings](#request-settings)). If its components answer some calls from a cache, declare `caches` ([Caches](#caches)).
 3. **A rate-limited request/response service** (each request takes its cost in tokens from a bucket, is refused when the bucket holds less, and is otherwise served, with nothing waiting) needs no class: write a spec for `rateLimitedServiceDefinition`, as [`aws/dynamodb.ts`](../../src/domain/components/aws/dynamodb.ts) does. The base then does steps 4 to 6 for it, given the spec's `refusal` and its `refusalKind`, all but testing its limits with `limitValues`. Otherwise, write the run-time state as a class that implements `ComponentBehavior<T>`, in its own `<type>-behavior.ts` file. It takes a `<Class>Dependencies` object of primitive interfaces (`RateLimit`, `ConcurrencyLimit`, `ServiceTime`) and doesn't construct them itself (ADR-0009). `build` creates the primitives from the config (`TokenBucket`, `CountingSemaphore`, `SampledServiceTime`) and passes them in, taking randomness only from `context.random`. See [`aws/lambda.ts`](../../src/domain/components/aws/lambda.ts) and [`aws/lambda-behavior.ts`](../../src/domain/components/aws/lambda-behavior.ts).
 4. Return exactly one outcome from `arrive`, reading any request settings from its `settings`; pass freed resources to waiters in `finish`. Each method takes one input object (`ArriveInput`, `FinishInput`, `DispatchFinishedInput`).
 5. List every reason the behavior rejects with in `rejectionReasons`, with its error kind from the type's fidelity profile, each in one constant that the limit declaring it, if any, also uses (see [Rejection reasons](#rejection-reasons)).

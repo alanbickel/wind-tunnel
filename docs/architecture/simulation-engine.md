@@ -174,7 +174,8 @@ Two kinds of "event" meet in the loop, and the code names them apart. What `Simu
 | `Simulation` | [`simulation.ts`](../../src/domain/engine/simulation.ts) | The loop: calls, attempts, timeouts, retries, and turning component effects into events |
 | `ScheduledWork` | [`scheduled-work.ts`](../../src/domain/engine/scheduled-work.ts) | What the loop schedules on its `EventQueue` and handles when it falls due |
 | `SimulationEvent`, `SimulationInput` | [`simulation-events.ts`](../../src/domain/engine/simulation-events.ts) | The public types: what a run takes, and the events it reports to the observer |
-| `Topology` | [`topology.ts`](../../src/domain/engine/topology.ts), [`project-topology.ts`](../../src/domain/engine/project-topology.ts) | Looks up a run's components, edges, and workflows; builds each component's behavior from the registry, resolves each edge's retries against its target's type, and parses the request settings of each step the workload runs ([ADR-0024](../adr/0024-carry-request-settings-on-the-step.md)) |
+| `Topology` | [`topology.ts`](../../src/domain/engine/topology.ts), [`project-topology.ts`](../../src/domain/engine/project-topology.ts) | Looks up a run's components, edges, and workflows; builds each component's behavior from the registry, resolves each edge's retries against its target's type, and parses the request settings of each step the workload runs ([ADR-0024](../adr/0024-carry-request-settings-on-the-step.md)), and builds the cache of each guarded call it runs ([Caches](#caches-a-lookup-before-the-call)) |
+| `CallCache`, `callThroughCache` | [`call-cache.ts`](../../src/domain/engine/call-cache.ts), [`cached-call.ts`](../../src/domain/engine/cached-call.ts), [`guarded-calls.ts`](../../src/domain/engine/guarded-calls.ts), [`cache-calibration.ts`](../../src/domain/engine/cache-calibration.ts) | A guarded call's TTL cache, the lookup before its first attempt, and the key count it's calibrated to ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)) |
 | `Call`, `Attempt`, `Visit` | [`runtime-records.ts`](../../src/domain/engine/runtime-records.ts) | The records a run creates: a request makes calls, a call makes attempts, an attempt becomes a visit |
 | `TickSampler` | [`tick-sampler.ts`](../../src/domain/engine/tick-sampler.ts), [`interval-tick-sampler.ts`](../../src/domain/engine/interval-tick-sampler.ts), [`no-tick-sampler.ts`](../../src/domain/engine/no-tick-sampler.ts) (runs without `tickMs`) | Reports a `metrics-tick` with every component's state every `tickMs`, and tracks peaks between ticks |
 
@@ -236,6 +237,7 @@ classDiagram
         edgeFor(fromId, toId)
         workflow(id)
         settingsFor(step)
+        cacheFor(step)
     }
     class ArrivalProcess {
         <<interface>>
@@ -297,7 +299,7 @@ Rules worth knowing:
 - **A preset edge resolves against its target's type.** The AWS SDK standard preset starts from 3 attempts, full jitter, and base delays of 1,000 ms after a throttle and 50 ms after a transient failure. The target type's `sdkRetryDefaults` go over those, and the edge's own `maxAttempts` over both. So a preset edge into DynamoDB makes 4 attempts and waits from 25 ms after a transient failure and 1,000 ms after a throttle; with `maxAttempts: 2` on the edge, it makes 2. A custom policy uses its one base delay for both kinds.
 - **The user's call to the root step has no edge:** no latency, no timeout, no retries.
 - **Async work** starts when a queue-like component returns `dispatched`. The user already has an answer by then; `component-async-finished` reports when the work landed.
-- **Each part has its own random stream** (`arrivals`, `workflows`, `retries`, `component:<id>`), seeded from the workload's seed. Changing one component's config doesn't move the arrival times, so two runs are comparable.
+- **Each part has its own random stream** (`arrivals`, `workflows`, `retries`, `component:<id>`, `cache:<step id>`), seeded from the workload's seed. Changing one component's config doesn't move the arrival times, so two runs are comparable.
 - **A run that loops without advancing time is stopped** with an error after 1,000,000 events at one instant.
 
 From [`simulation.txt`](../../src/domain/traces/simulation.txt). Each edge allows 2 attempts, and fn → db times out after 100 ms. First, all is well:
@@ -335,6 +337,34 @@ t(ms)  where    what happened
 784    user     gets an error after 784 ms (db: timeout)
 834    db       finished, answer sent
 ```
+
+## Caches: a lookup before the call
+
+A guarded call (a step with a `cache`; see [the domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture)) is looked up in its cache before it's made. A hit answers the call as a success at once: its component never sees it, and nothing under it runs. A miss makes the call as usual. The caller's own work and its other calls happen either way ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
+
+```mermaid
+flowchart LR
+    caller["Caller's step<br/>reaches the call"] --> lookup{"lookup<br/>(once per call)"}
+    lookup -->|"hit"| ok["Success at once<br/>no arrival at the component"]
+    lookup -->|"miss: cold, expired,<br/>or in-flight"| makeCall["Make the call<br/>attempts and retries as usual"]
+    makeCall --> settled{"Final outcome"}
+    settled -->|"success"| store["Store an entry<br/>that expires a TTL later"]
+    settled -->|"failure"| nothing["Store nothing"]
+```
+
+**Before the run, the topology calibrates each cache** ([`guarded-calls.ts`](../../src/domain/engine/guarded-calls.ts) `buildGuardedCalls`). The call's planned rate, λ, is the workload's mean rate times its workflow's share of the mix. The key count is N = λ × TTL × (1 − hitRatio) / hitRatio, rounded, and at least 1 (`keyCount`). With keys drawn uniformly from N, each key misses once and then hits for a TTL, so in steady state the hit share is the ratio set. For example, λ = 10/s, a 300 s TTL, and a ratio of 0.9 give N = 333 keys. At 0.5/s, the same settings give 16.7, so 17.
+
+**A cache with either setting at 0 is off,** and the topology builds no cache for it. Every call is made and nothing is looked up. Its plan still says why: `disabled` for a TTL of 0, as in AWS, or `no-hit-ratio` for a ratio not set yet.
+
+**During the run,** a cache that's on works like this ([`cached-call.ts`](../../src/domain/engine/cached-call.ts) `callThroughCache`, [`call-cache.ts`](../../src/domain/engine/call-cache.ts) `CallCache`):
+
+- **One lookup per call, before its first attempt.** Retries go through `sendAttempt` and don't look the cache up again. `Topology.cacheFor(step)` gives the step's cache, or undefined for a step without one or a cache that's off.
+- **The key is drawn from the cache's own stream,** `cache:<step id>`, so a cache doesn't move any other draw.
+- **It's a hit if the key holds an unexpired entry.** A miss has one cause, checked in this order: `in-flight` (a call for the key is still out, since nothing coalesces them), `cold` (the key never held an entry), or `expired`.
+- **An entry is stored when a missed call succeeds,** after any retries, as its caller sees it: the guarded component's work and everything under it. It expires a TTL later. A call that fails stores nothing, so the key's next lookup misses too.
+- **Each lookup is reported as a `cache-lookup` event,** with the step, the owner, the workflow, and whether it hit, or why it missed. The [metrics](metrics.md#caches) count them.
+
+So the hit share a run gets differs from the ratio set wherever the traffic does. A cold cache misses at first, a burst raises the share and a quiet stretch lowers it, and a slow call adds `in-flight` misses. ENG-10 to ENG-14 on the [engine's fidelity page](../design/fidelity/engine-and-edges.md) list where this differs from AWS.
 
 ## Traces are tests
 

@@ -49,6 +49,8 @@ Thick arrows are this workflow's calls; the dotted one is an edge this workflow 
 
 Each step has an `id`, unique among all the project's steps. It's how the screen selects a step and how an edit names one, since a step's path in the tree shifts when a sibling moves or is removed. It's identity, not content: the engine and metrics never read it, and it's never shown; a step is named by its component and action ([ADR-0020](../adr/0020-give-workflow-steps-stable-ids.md)). A step may also carry **request settings** (`settings`): what it tells the component it calls about this request, for its action, such as a read's item size. It stores only the values it sets, and a step that sets none has no `settings`; the component's type declares what each action takes, and the defaults the rest follow ([ADR-0024](../adr/0024-carry-request-settings-on-the-step.md), [Component definitions](component-definitions.md#request-settings)).
 
+A step that is a call (a child step, not a root or async work) may carry a **cache** (`Step.cache`): the cache that guards it, which makes it a *guarded call*. A hit answers the call at once and skips its component and everything under it; the caller's own work and its other calls happen either way. `cache.ownerId` names the component that owns it, usually the caller, whose type must declare `caches`. Its `ttlSeconds` and `hitRatio` are stored only where they differ from the defaults ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md), [Component definitions](component-definitions.md#caches)). A guard belongs to the call it guards: removing the owner drops it from every step it guards (`removeComponent`), and changing the step's component or action drops it with the step's settings and calls (`changeStep`). It's one of the fields a command that rebuilds a step must name ([CONTRIBUTING's Gotchas](../../CONTRIBUTING.md#gotchas)).
+
 [`step-tree.ts`](../../src/domain/model/step-tree.ts) walks a project's steps (`stepsOf`, each with its path) or one workflow's (`stepsOfWorkflow`), and rebuilds a tree (`mapSteps`); use them rather than writing the recursion again.
 
 ## Validation: who checks what
@@ -95,6 +97,7 @@ Run rules (`findStepIssues` for steps, `findWorkloadIssues` for workloads):
 - Every step targets an existing component, and every call (including `async` ones) follows an edge in the right direction.
 - The target's type accepts the step's action, and only an `enqueue` step on a queue-like (`deliversAsync`) component has `async` work.
 - The step's request settings fit what its type takes for its action (`invalid-request-settings`, one per problem, with a path into the step's `settings`). They aren't checked for a step whose component is gone or whose action isn't accepted, which already has its issue.
+- A step's cache guards a call (`cache-on-uncalled-step` otherwise), its owner exists and its type declares caches (`cache-owner-without-caches`), and its settings fit the owner's type (`invalid-cache-settings`, one per problem, with a path into the step's `cache`).
 - A workload's mix is non-empty, names existing workflows once each, and has positive weights.
 - A workload's profile is non-empty, its times strictly increase, and its rates aren't negative.
 

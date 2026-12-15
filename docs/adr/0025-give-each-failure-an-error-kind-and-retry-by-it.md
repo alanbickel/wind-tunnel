@@ -1,6 +1,6 @@
 # ADR-0025: Give each failure an error kind, and let an edge retry like the AWS SDK
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-15
 - **Date:** 2026-11-24
 
 ## Context
@@ -30,6 +30,9 @@ What's in place:
 3. **The engine's own failures are transient.**
    - **A timeout** is transient, as the SDKs class a socket timeout.
    - **A failure from further down** is transient when it reaches the caller of the component it passed through. That component answers with an error of its own, not its callee's: API Gateway answers a failed integration with a 502, which the SDKs class as transient. The cause (its component and reason) passes up unchanged; only the kind is the passing component's.
+
+   > **Changed by the [addendum of 2026-12-15](#addendum-2026-12-15).**
+
 4. **The kind travels beside the cause, not inside it.** The answer to an attempt carries its `Failure` and its kind. `Failure` stays the cause that metrics count and findings explain; a failure from further down keeps its cause while its kind changes at each component it passes through.
 
    For example, API Gateway calls a Lambda function, which calls DynamoDB, and DynamoDB rejects the request as `throttled`:
@@ -38,6 +41,8 @@ What's in place:
    |---|---|---|
    | Lambda → DynamoDB | DynamoDB `throttled` | `throttling` (DynamoDB's kind for `throttled`) |
    | API Gateway → Lambda | DynamoDB `throttled` | `transient` (Lambda's failure, passing DynamoDB's up) |
+
+   > **Changed by the [addendum of 2026-12-15](#addendum-2026-12-15).**
 
 ### 2. A policy retries only what's retryable, with a delay by kind
 
@@ -105,4 +110,18 @@ The evidence is the [AWS SDKs retry behavior](https://docs.aws.amazon.com/sdkref
 [#318](https://github.com/alanbickel/wind-tunnel/issues/318) built decision 3 and moved Template B's edge into DynamoDB to the preset; neither template has an edge into S3. It closed DDB-4 and S3-4, so their entries are gone, and the links to them above point at headings that no longer exist: [DDB-4](https://github.com/alanbickel/wind-tunnel/blob/f4a78b93e72de11b0886646f09d5d084aed83ac9/docs/design/fidelity/dynamodb/dynamodb-fidelity.md#ddb-4-throttled-requests-fail-immediately) and [S3-4](https://github.com/alanbickel/wind-tunnel/blob/f4a78b93e72de11b0886646f09d5d084aed83ac9/docs/design/fidelity/s3/s3-fidelity.md#s3-4-requests-refused-with-503-slow-down-fail-immediately) as they stood are kept in the history. [ENG-2](../design/fidelity/engine-and-edges.md#eng-2-retries-follow-the-edges-policy-not-the-aws-sdks) now covers only what the preset leaves out: the retry quota, and the retries an SDK would make on an edge left with none.
 
 Decision 3.4 left open what a custom policy starts from when a preset edge's backoff or delay changes: it starts from the values the edge's field showed, the preset's attempts, its full jitter, and its base delay after a throttle.
+
+## Addendum, 2026-12-15
+
+**Context.** [ADR-0029](0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) adds two engine failures for a calling component whose authorizer step doesn't allow a request: `denied` and `authorizer-failed`. Neither fits decisions 1.3 and 1.4 as written. AWS answers a deny with a 401 or 403, which the SDKs don't retry, so a deny isn't transient. And a failed authorizer is explained by both the calling component and what failed under it, which a cause passed up unchanged can't name.
+
+**Decision.**
+
+- **The engine gives `denied` its kind itself: non-retryable,** as it gives `timeout` its kind. It's the one engine failure that isn't transient. No type lists it in `rejectionReasons`, so decision 1.2 is unchanged.
+- **`authorizer-failed` nests the failure it passes up.** `Failure` gains an optional `cause`. A calling component whose authorizer step fails fails with its own `Failure`, `authorizer-failed`, and keeps the authorizer step's `Failure` as its `cause`, rather than passing that failure up unchanged. Its kind is transient, as for any failure from further down. Every other failure from further down still passes up with its cause unchanged.
+
+**Consequences.**
+
+- Failures by cause ([ADR-0017](0017-count-failed-async-deliveries-by-cause.md)) count a failed authorizer under a key that names both levels, such as `"orders-api: authorizer-failed (auth-fn: throttled)"`, and each failed request is still counted once.
+- A finding that resolves a cause to the limit that refused it finds that limit in the nested cause, not the top one.
 

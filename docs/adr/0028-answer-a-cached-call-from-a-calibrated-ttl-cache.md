@@ -1,6 +1,6 @@
 # ADR-0028: Answer a cached call from a TTL cache calibrated to the hit ratio you set
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-15
 - **Date:** 2026-12-14
 
 ## Context
@@ -28,6 +28,9 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 ### 1. A cache guards one call
 
 1. **A call can be cached.** A step that is a call (a child step) may name a cache that guards it. A hit answers the call as a success at once, and skips its component's work and everything under it. A miss makes the call as usual. The caller's own work, and its other calls, happen either way.
+
+   > **Changed by the [addendum of 2026-12-15](#addendum-2026-12-15).**
+
 2. **A cache belongs to a component, and the component's type opts in.** A definition may declare that its components hold caches, with the defaults for a guarded call's cache settings (decision 3). The guarding cache is named by its owner's component id. The owner is usually the caller: API Gateway guards its call to the authorizer, and CloudFront guards its call to the origin. It can be another component: for cache-aside, ElastiCache guards the application's call to the database, and the application's call to ElastiCache is an ordinary call that loads its nodes on every lookup.
 3. **A cache owner must be a component whose type declares caches.** A step that names any other component as its cache is a run issue, as a request setting that doesn't fit is ([ADR-0024](0024-carry-request-settings-on-the-step.md)). Removing the owner, or changing the guarded step's component, drops the guard, as changing a step's component drops its settings.
 4. **Each guarded call has its own entries.** Two calls guarded by the same owner don't share keys, so one ElastiCache cluster can hold several kinds of item with different TTLs. Sharing entries between calls (two API methods behind one authorizer) is left to the issue that needs it.
@@ -38,6 +41,9 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 1. **A guarded call's cache has two settings:** `ttlSeconds`, and `hitRatio`, the share of lookups you expect to hit in steady state, from 0 to below 1.
 2. **The engine works out a key count from them, before the run.** It takes the call's planned rate, λ, as the workload's mean rate times its workflow's share of the mix. The key count is N = λ × TTL × (1 − hitRatio) / hitRatio, rounded, and at least 1. In steady state, with each lookup's key chosen uniformly from N, each key misses once and then hits for a TTL, so the hit share is λ·TTL/N / (1 + λ·TTL/N), which is the ratio set. For example, λ = 10/s, TTL 300 s, and ratio 0.9 give N = 10 × 300 × 0.1 / 0.9 ≈ 333 keys. At λ = 0.5/s the same settings give N = 16.7, rounded to 17.
 3. **Then it runs a real TTL cache.** Each lookup picks a key from the cache's own seeded stream (`cache:<step id>`). It's a hit if the key holds an entry that hasn't expired. An entry is stored when a missed call succeeds, and expires its TTL after that. "Succeeds" means the call as its caller sees it: the guarded component's work and everything under it, after any retries. If the authorizer's Lambda runs but its Verified Permissions call fails and the Lambda fails with it, the call failed and nothing is stored. A call that fails stores nothing, so the next lookup for the key misses too. Concurrent misses for one key each make the call: nothing coalesces them. The cache starts empty.
+
+   > **Changed by the [addendum of 2026-12-15](#addendum-2026-12-15).**
+
 4. **So the ratio you set is a calibration, not a coin flip.** A run's hit share differs from it where the traffic does:
    - A cold cache misses at the start, and a run shorter than the TTL never reaches the ratio set.
    - A burst raises the share, and a quiet period lowers it.
@@ -79,3 +85,17 @@ The forces pull two ways. A hit ratio worked out from the TTL and the traffic ex
 - **A new field on `Step`.** The guard belongs to the step itself, so it's one of the fields `withCalls`, `removeStep`, and `setStepSetting` must name when they rebuild a step (CONTRIBUTING's Gotchas). Saved projects need no migration: the field is optional.
 - **A hit ratio of 0 by default** means the auth-path template ([#430](https://github.com/alanbickel/wind-tunnel/issues/430)) sets its own ratio to show the cache as the fix. A project without one shows every call made, which is the worst case, never an optimistic one, and says the ratio isn't set rather than that the cache is disabled.
 - **Follow-up work:** the primitive in the engine, its metrics, and its tests come next, used first by the authorizer cache ([#429](https://github.com/alanbickel/wind-tunnel/issues/429)). The UI shows a cache's settings and its results where the run's results design puts them.
+
+## Addendum, 2026-12-15
+
+**Context.** [ADR-0029](0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) lets an authorizer answer a call with a deny: the call succeeds, with "no" for an answer. In AWS, API Gateway caches the policy a Lambda authorizer returns, deny or allow, so a cached deny denies again. Under decisions 1.1 and 2.3, an entry is only an expiry time, and a hit always answers as a success, so a hit can't repeat a deny.
+
+**Decision.**
+
+- **An entry holds the call's answer.** When a missed call succeeds, the entry stores its answer as well as its expiry: for an authorizer step, allowed or denied ([ADR-0029](0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 2.1). A call that fails still stores nothing.
+- **A hit answers with the stored answer,** at once, and skips the component's work and everything under it, as before. For a call whose only answer is success, which is every call but an authorizer step, that's the same as decision 1.1.
+
+**Consequences.**
+
+- A cached deny denies again until its entry expires, as in AWS.
+- Nothing produces a deny yet, so no run's result changes. The engine work is [#447](https://github.com/alanbickel/wind-tunnel/issues/447)'s.

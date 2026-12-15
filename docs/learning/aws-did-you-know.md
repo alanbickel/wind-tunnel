@@ -212,6 +212,14 @@ A Lambda authorizer's cache is keyed by its identity sources, usually the caller
 
 **At scale:** read the hit ratio you get from your own traffic before counting on the cache to protect what's behind the authorizer. A longer TTL raises the ratio, but a cached decision outlives a revoked token by up to the TTL.
 
+### A cached authorizer policy answers for every method, not just the one that asked
+
+A REST API's Lambda authorizer returns an IAM policy, and with caching on, API Gateway reuses that policy for the same token on **any method the authorizer guards**, not only the method whose request produced it. So an authorizer that returns a policy allowing only `GET /orders` gets the token denied on `POST /orders` until the entry expires, even when the authorizer would have allowed it. AWS's advice is to return a policy that covers every method across the API, or to turn caching off for method-specific decisions.
+
+**At scale:** decide whether your authorizer's answer depends on the method before you turn caching on. A policy that lists every method the caller may use keeps the cache safe. A method-specific one under a cache denies (or allows) by whichever request happened to fill it.
+
+**Source:** [Configure an API Gateway Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html)
+
 ### CloudFront makes one origin call for many misses on the same object
 
 When an object isn't in an edge's cache, or has expired, CloudFront sends one request to the origin. Requests for the same cache key that reach that edge before the answer does don't each go to the origin. CloudFront holds them and answers them all from that one response, which AWS calls **request collapsing**, and its logs count them as hits. Only requests that share a cache key collapse, so caching on a header, a cookie, or a query string that varies by caller turns them into separate origin calls. An object that isn't requested often may also be evicted before its TTL ends, to make room.

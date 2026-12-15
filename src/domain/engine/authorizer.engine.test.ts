@@ -52,6 +52,10 @@ function run(root: Step, input: AuthorizerProjectInput = {}): AuthorizerRun {
   };
 }
 
+/** Whether `n` is in `[low, high]`. */
+const between = (n: number, [low, high]: readonly [number, number]) =>
+  n >= low && n <= high;
+
 /** `auth-fn · invoke` as an authorizer that asks Verified Permissions. */
 const AVP_AUTHORIZER: Step = {
   ...LAMBDA_AUTHORIZER,
@@ -164,11 +168,12 @@ describe("an authorizer step behind the API's cache", () => {
 
     expect(lookups(counts).length - misses).toBeGreaterThan(0);
     expect(counts.arrivalsAt("auth-fn")).toBe(misses);
-    // At most: an authorizer still cold-starting when the run ends hasn't
-    // called Verified Permissions yet.
-    expect(counts.arrivalsAt("policies")).toBeLessThanOrEqual(misses);
-    expect(counts.arrivalsAt("policies")).toBeGreaterThan(misses - 3);
-    expect(counts.arrivalsAt("handler")).toBe(lookups(counts).length);
+    // Within a few: a request still in flight when the run ends hasn't
+    // made its next call yet.
+    const near = (n: number) => [n - 3, n] as const;
+    expect(between(counts.arrivalsAt("policies"), near(misses))).toBe(true);
+    const all = lookups(counts).length;
+    expect(between(counts.arrivalsAt("handler"), near(all))).toBe(true);
   });
 
   // Fails if a failed authorization stores an entry: a later lookup for the

@@ -129,7 +129,7 @@ export function rateLimitedServiceDefinition<
   spec: RateLimitedServiceSpec<Config, Limit, Action, AccountLimit, Quotas>,
 ): ComponentDefinition<Config> {
   return {
-    ...passedThrough(spec),
+    ...copyComponentTypeDeclarations(spec),
     actions: Object.keys(spec.actions) as Action[],
     deliversAsync: false,
     rejectionReasons: { [spec.refusal.reason]: spec.refusalKind },
@@ -158,8 +158,17 @@ function definitionAccountLimits<
   return rateLimitedAccountLimits({ spec: accountLimits, refusal });
 }
 
-/** The definition's fields that a spec gives as they are. */
-type PassedThrough<Config> = Pick<
+/**
+ * What a component type declares about itself regardless of how its limits
+ * work: its identity, its config and its defaults, its request settings, its
+ * caches, and its authorizer. A spec gives each one in the form the
+ * definition takes.
+ *
+ * `Pick` takes each field's value type from `ComponentDefinition` (for
+ * example `configSchema: z.ZodType<Config>`), so the names below are keys,
+ * not untyped values, and the types can't drift from the definition's.
+ */
+type ComponentTypeDeclarations<Config> = Pick<
   ComponentDefinition<Config>,
   | "type"
   | "displayName"
@@ -172,10 +181,16 @@ type PassedThrough<Config> = Pick<
   | "authorizer"
 >;
 
-/** The spec's fields that the definition takes unchanged. */
-function passedThrough<Config>(
-  spec: PassedThrough<Config>,
-): PassedThrough<Config> {
+/**
+ * Copies the spec's `ComponentTypeDeclarations` into a new object for the
+ * definition. A spec holds more than the definition takes (`actions` as a
+ * map of limits, `refusal`, `limits`, `accountLimits`), so spreading the
+ * spec would leak those fields onto the definition. This copies only the
+ * declarations.
+ */
+function copyComponentTypeDeclarations<Config>(
+  spec: ComponentTypeDeclarations<Config>,
+): ComponentTypeDeclarations<Config> {
   const { type, displayName, configSchema, defaultConfig, edgeDefaults } = spec;
   const { requestSettings, sdkRetryDefaults, caches, authorizer } = spec;
   return {

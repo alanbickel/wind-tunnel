@@ -31,7 +31,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
 
   /** Adds a definition. Each `type` can be registered once. */
   register<Config>(definition: ComponentDefinition<Config>): this {
-    this.refuseTwice(definition.type);
+    this.refuseDuplicateRegisteredType(definition.type);
     const schema = definition.configSchema;
     const settingsFor = settingsSchemaFor(definition.requestSettings ?? {});
     this.byType.set(definition.type, {
@@ -59,7 +59,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
   }
 
   /** Throws if `type` is already registered. */
-  private refuseTwice(type: string): void {
+  private refuseDuplicateRegisteredType(type: string): void {
     if (!this.byType.has(type)) return;
     throw new Error(`Component type "${type}" is already registered`);
   }

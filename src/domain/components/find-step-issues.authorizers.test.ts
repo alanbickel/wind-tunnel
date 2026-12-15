@@ -32,8 +32,9 @@ describe("findStepIssues: authorizers", () => {
     expect(stepIssues(root)).toEqual([]);
   });
 
-  // Fails if checkAction stops accepting a type's authorizer action on an
-  // authorizer step, so Cognito's check-token is an unknown action.
+  // Fails if checkAuthorizerType compares the step's action with the type's
+  // `actions` instead of its declared authorizer action, so Cognito's
+  // check-token is reported as not an authorizer.
   it("accepts a Cognito authorizer, whose check-token isn't one of its actions", () => {
     expect(stepIssues(apiCalling(COGNITO_AUTHORIZER, HANDLER))).toEqual([]);
   });

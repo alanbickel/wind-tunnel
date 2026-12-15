@@ -119,12 +119,13 @@ function nextSettings(input: NextSettingsInput): StepSettings | undefined {
  */
 function withSettings(step: Step, settings: StepSettings): Step {
   if (Object.keys(settings).length > 0) return { ...step, settings };
-  const { id, componentId, action, cache, calls, async } = step;
+  const { id, componentId, action, cache, role, calls, async } = step;
   return {
     id,
     componentId,
     action,
     ...(cache && { cache }),
+    ...(role && { role }),
     ...(calls && { calls }),
     ...(async && { async }),
   };

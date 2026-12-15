@@ -164,6 +164,7 @@ describe("moveStep and removeStep", () => {
   const fn = step("fn", {
     settings: fnSettings,
     cache: fnCache,
+    role: "authorizer",
     calls: [step("read"), step("write"), enqueue],
   });
   const create: Workflow = {
@@ -253,8 +254,9 @@ describe("moveStep and removeStep", () => {
 
   // Fails if the last call leaves `calls: []` behind, so a step that has
   // none stores differently from one that never had any; or if withCalls
-  // drops the step's request settings or its cache when it rebuilds it.
-  it("leaves a step with no calls without a calls field, and keeps its settings and cache", () => {
+  // drops the step's request settings, its cache, or its role when it
+  // rebuilds it.
+  it("leaves a step with no calls without a calls field, and keeps its settings, cache, and role", () => {
     const next = removeStep(
       removeStep(record, { workflowId: "create", stepId: "read" }),
       { workflowId: "create", stepId: "write" },
@@ -262,7 +264,7 @@ describe("moveStep and removeStep", () => {
     const only = removeStep(next, { workflowId: "create", stepId: "enq" });
 
     expect(only.project.workflows[1]?.root.calls?.[0]).toEqual(
-      step("fn", { settings: fnSettings, cache: fnCache }),
+      step("fn", { settings: fnSettings, cache: fnCache, role: "authorizer" }),
     );
   });
 

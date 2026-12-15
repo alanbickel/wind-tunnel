@@ -97,6 +97,26 @@ describe("the project document mapper", () => {
     expect(loadProject(document, registry).ok).toBe(false);
   });
 
+  // Fails if the schema refuses a step's role, either direction of the
+  // mapper drops it, or a step without one gains a `role` key.
+  it("loads and saves a step's role unchanged, and adds none to a step without one", () => {
+    const [workflow, ...rest] = templateA.workflows;
+    if (workflow === undefined) throw new Error("Template A has no workflows");
+    const [call, ...calls] = workflow.root.calls;
+    if (call === undefined) throw new Error("Its first workflow has no calls");
+    const authorizer = { ...call, role: "authorizer" as const };
+    const root = { ...workflow.root, calls: [authorizer, ...calls] };
+    const document = {
+      ...templateA,
+      workflows: [{ ...workflow, root }, ...rest],
+    };
+
+    const saved = toProjectDocument(load(document));
+    expect(saved).toStrictEqual(document);
+    expect(saved.workflows[0]?.root.calls?.[0]?.role).toBe("authorizer");
+    expect(saved.workflows[0]?.root).not.toHaveProperty("role");
+  });
+
   it("leaves out optional fields the record doesn't have", () => {
     const { id, name, architecture, workflows, workloads } =
       sampleRecord.project;

@@ -31,11 +31,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
 
   /** Adds a definition. Each `type` can be registered once. */
   register<Config>(definition: ComponentDefinition<Config>): this {
-    if (this.byType.has(definition.type)) {
-      throw new Error(
-        `Component type "${definition.type}" is already registered`,
-      );
-    }
+    this.refuseTwice(definition.type);
     const schema = definition.configSchema;
     const settingsFor = settingsSchemaFor(definition.requestSettings ?? {});
     this.byType.set(definition.type, {
@@ -47,6 +43,7 @@ export class ComponentRegistryMap implements ComponentRegistry {
       defaultConfig: definition.defaultConfig,
       edgeDefaults: definition.edgeDefaults,
       sdkRetryDefaults: definition.sdkRetryDefaults,
+      authorizer: definition.authorizer,
       checkConfig: (config) => issuesOf(schema.safeParse(config)),
       checkSettings: (action, settings) =>
         issuesOf(settingsFor(action).safeParse(settings ?? {})),
@@ -59,6 +56,12 @@ export class ComponentRegistryMap implements ComponentRegistry {
       },
     });
     return this;
+  }
+
+  /** Throws if `type` is already registered. */
+  private refuseTwice(type: string): void {
+    if (!this.byType.has(type)) return;
+    throw new Error(`Component type "${type}" is already registered`);
   }
 
   get(type: string): ComponentType | undefined {

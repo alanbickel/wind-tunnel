@@ -115,9 +115,14 @@ export const STEP_ACTIONS = [
   "refresh",
   "is-authorized",
   "is-authorized-with-token",
+  // No type serves it: only an authorizer step names it (ADR-0029 decision 1.4).
+  "check-token",
 ] as const;
 
 export type StepAction = (typeof STEP_ACTIONS)[number];
+
+/** What part a call plays for its caller; see `Step.role`. */
+export type StepRole = "authorizer";
 
 /**
  * A step's request settings as it stores them: only the values set for this
@@ -162,6 +167,13 @@ export interface Step {
    * owner, or changing this step's component, drops the guard.
    */
   readonly cache?: StepCache;
+  /**
+   * `"authorizer"` if this call is its caller's authorizer step, made
+   * before the caller's other calls (ADR-0029 decision 1.1). Only a step
+   * in a parent's `calls` is a call. Changing this step's component drops
+   * it.
+   */
+  readonly role?: StepRole;
   readonly calls?: readonly Step[];
   /** Only on `enqueue`: work done later, when a consumer takes the message. */
   readonly async?: Step;

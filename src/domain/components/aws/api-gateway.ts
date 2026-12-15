@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { distributionSchema } from "../../random/distribution";
+import type { CacheDeclaration } from "../cache-settings";
 import type { RefuseWhenFull } from "../component-behavior";
 import { rateLimitedServiceDefinition } from "../rate-limited-service";
 import { AWS_EDGE_DEFAULTS } from "./edge-defaults";
@@ -20,6 +21,14 @@ const apiGatewayQuotas = z.strictObject({
   /** Requests that can arrive at once after a quiet period. */
   burst: z.number().int().min(1).default(5_000),
 });
+
+/**
+ * The caches an API holds, such as its authorizer's result cache (ADR-0029
+ * decision 4.2): a TTL from 0 to 3,600 s, 300 s by default (APIGW profile).
+ */
+export const apiGatewayCaches: CacheDeclaration = {
+  ttlSeconds: z.number().min(0).max(3600).default(300),
+};
 
 /** Rejects a request that finds less than one token in the bucket. */
 const THROTTLED: RefuseWhenFull = { kind: "refuse", reason: "throttled" };
@@ -50,4 +59,5 @@ export const apiGatewayDefinition = rateLimitedServiceDefinition({
     },
   },
   actions: { invoke: { limit: "requestRate", serviceTime: "overhead" } },
+  caches: apiGatewayCaches,
 });

@@ -90,14 +90,15 @@ describe("setStepSetting", () => {
     expect(storeStep(none)).not.toHaveProperty("settings");
   });
 
-  // Fails if withSettings drops the step's cache when it rebuilds a step
-  // whose last setting goes back to its default.
-  it("keeps the step's cache when its last setting goes", () => {
+  // Fails if withSettings drops the step's cache or its role when it
+  // rebuilds a step whose last setting goes back to its default.
+  it("keeps the step's cache and role when its last setting goes", () => {
     const cache = { ownerId: "front", hitRatio: 0.5 };
-    const guarded = recordWith({ ...storeRead({ msPerKb: 2 }), cache });
+    const role = "authorizer" as const;
+    const guarded = recordWith({ ...storeRead({ msPerKb: 2 }), cache, role });
 
     const none = set(guarded, { key: "msPerKb", value: 1 });
-    expect(storeStep(none)).toEqual({ ...storeRead(), cache });
+    expect(storeStep(none)).toEqual({ ...storeRead(), cache, role });
   });
 
   // Fails if the command stores a value the action's schema refuses

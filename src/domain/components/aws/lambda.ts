@@ -88,6 +88,8 @@ export const lambdaDefinition: ComponentDefinition<LambdaConfig> = {
   },
   edgeDefaults: AWS_EDGE_DEFAULTS,
   actions: ["invoke"],
+  // The calling component invokes it, as any call (ADR-0029 decision 1.3).
+  authorizer: { action: "invoke", checkedByCaller: false },
   deliversAsync: false,
   // A 429 TooManyRequestsException (ADR-0025 decision 7).
   rejectionReasons: { [THROTTLED.reason]: "throttling" },

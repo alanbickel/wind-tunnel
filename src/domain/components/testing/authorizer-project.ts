@@ -27,9 +27,9 @@ export function authorizerRegistry(): ComponentRegistryMap {
     .register(verifiedPermissionsDefinition);
 }
 
+/** The component `[id, type]`: its type's default config, with `configs[id]` over it. */
 const component = (
-  id: string,
-  type: string,
+  [id, type]: readonly [string, string],
   configs: ComponentConfigs = {},
 ): Component => {
   const definition = authorizerRegistry().get(type);
@@ -88,7 +88,7 @@ export function authorizerProject(
     id: "p",
     name: "Authorizers",
     architecture: {
-      components: TYPES.map(([id, type]) => component(id, type, configs)),
+      components: TYPES.map((t) => component(t, configs)),
       edges: [...EDGES],
       accountGroups: [...accountGroups],
     },

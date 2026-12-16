@@ -760,9 +760,10 @@ export function describeDeniesReconcile(): void {
       expect(hits).toBeGreaterThan(0);
     });
 
-    // Fails if a deny is counted under two causes (the denier's and the
-    // pool's), or under none, so a second's causes no longer add up to its
-    // failed requests.
+    // Fails if a denied request is counted as failed but its failure never
+    // reaches the cause counts (say, a deny from the cache or the denier
+    // finishes the request without the `denied` failure the caller stops
+    // with), so a second's causes no longer add up to its failed requests.
     it("adds up each second's failures by cause to its failed requests", () => {
       for (const [index, s] of snapshots.entries()) {
         const w = s.workflows.main;

@@ -521,8 +521,8 @@ function rejectionKind(component: RuntimeComponent, reason: string): ErrorKind {
 
 /**
  * Throws unless the visit is an authorizer step's: only an authorizer can
- * deny (ADR-0029 decision 2.5), and no AWS type does yet (APIGW-5). A run check can't rule it out, since it's
- * what a type returns at run time.
+ * deny (ADR-0029 decision 2.5), and no AWS type does yet (APIGW-5). A run
+ * check can't rule it out, since it's what a type returns at run time.
  */
 function throwUnlessAuthorizer(visit: Visit): void {
   const { step, target } = visit.attempt.call;

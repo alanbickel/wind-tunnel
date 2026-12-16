@@ -341,7 +341,7 @@ t(ms)  where    what happened
 
 ## Caches: a lookup before the call
 
-A guarded call (a step with a `cache`; see [the domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture)) is looked up in its cache before it's made. A hit answers the call as a success at once: its component never sees it, and nothing under it runs. A miss makes the call as usual. The caller's own work and its other calls happen either way ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
+A guarded call (a step with a `cache`; see [the domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture)) is looked up in its cache before it's made. A hit answers the call at once with the answer its entry stored, allowed or (for an authorizer step) denied: its component never sees it, and nothing under it runs. A miss that succeeds stores its answer; one that fails stores nothing. A miss makes the call as usual. The caller's own work and its other calls happen either way ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
 
 ```mermaid
 flowchart LR
@@ -369,10 +369,11 @@ So the hit share a run gets differs from the ratio set wherever the traffic does
 
 ## Authorizer steps: a call the caller can't do without
 
-An authorizer step (`role: "authorizer"`) is its calling component's first call, and the engine runs it like any other call, through its cache if it has one, with two differences ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)):
+An authorizer step (`role: "authorizer"`) is its calling component's first call, and the engine runs it like any other call, through its cache if it has one, with three differences ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)):
 
 - **A token check makes no call.** When the authorizer's type declares `checkedByCaller` (Cognito), `Topology.checkedByCaller(step)` is true and `call` settles the step as a success at once: no arrival, no edge, no event, and no latency. The engine asks the topology, never a type's name.
 - **A failed authorizer is the caller's failure.** When the step fails, the calling component's visit fails with `{ componentId: <the caller>, reason: "authorizer-failed", cause: <the authorizer's failure> }` (`failureOfChild` in [`simulation.ts`](../../src/domain/engine/simulation.ts)), and that passes up unchanged like any failure from further down. The cause is the innermost failure, so an authorizer whose own authorizer failed passes on that failure, and a cause never has one of its own. Metrics count it once, as `"api: authorizer-failed (auth-fn: throttled)"`; the findings look up the refusing limit, and its advice, at the cause's component.
+- **A deny stops the caller.** An authorizer's type denies a request by returning a `denied` effect; the visit still does its work and completes, and its answer is a success whose answer is no, so its edge doesn't retry it. The calling component's visit then fails with `{ componentId: <the caller>, reason: "denied" }`, non-retryable (`stoppedBy` in [`simulation.ts`](../../src/domain/engine/simulation.ts)). The engine throws on a deny for any step that isn't an authorizer step. No AWS type denies yet (APIGW-5).
 
 APIGW-5 to APIGW-12 on [API Gateway's fidelity page](../design/fidelity/api-gateway/api-gateway-fidelity.md) list where this differs from AWS.
 

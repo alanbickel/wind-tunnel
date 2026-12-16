@@ -1,4 +1,4 @@
-import type { Attempt, AttemptFailure, Call, Visit } from "./runtime-records";
+import type { Attempt, AttemptAnswer, Call, Visit } from "./runtime-records";
 
 /**
  * What the engine schedules on its own event queue: work that falls due at a
@@ -35,8 +35,8 @@ interface VisitServiceDone {
 interface AttemptAnswered {
   readonly kind: "attempt-answered";
   readonly attempt: Attempt;
-  /** Why the attempt failed, with its kind; undefined if it succeeded. */
-  readonly failed: AttemptFailure | undefined;
+  /** What it answered, or why it failed, with its kind. */
+  readonly answer: AttemptAnswer;
 }
 
 /** The caller stops waiting for an attempt. */

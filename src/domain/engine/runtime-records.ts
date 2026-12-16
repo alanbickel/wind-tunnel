@@ -5,6 +5,7 @@ import type {
 } from "../components/component-behavior";
 import type { ErrorKind, RejectionReasons } from "../components/error-kind";
 import type { Edge, Step } from "../model/project";
+import type { Answer, CallSucceeded, OnSettled } from "./call-outcome";
 import type { ResolvedRetryPolicy } from "./resolve-retry";
 import type { Failure } from "./simulation-events";
 
@@ -63,6 +64,7 @@ export interface RuntimeAccount {
  * component it passes through (ADR-0025 decision 1.4).
  */
 export interface AttemptFailure {
+  readonly succeeded: false;
   readonly failure: Failure;
   readonly kind: ErrorKind;
 }
@@ -96,7 +98,7 @@ export interface Call {
   readonly request: UserRequest;
   attempts: number;
   /** Called once, when the call succeeds or its last attempt fails. */
-  readonly onSettled: (failure: Failure | undefined) => void;
+  readonly onSettled: OnSettled;
 }
 
 export interface Attempt {
@@ -112,4 +114,12 @@ export interface Visit {
   readonly arrivedMs: number;
   /** Index of the next nested call to make. */
   nextCall: number;
+  /**
+   * What the visit answers when it completes: `denied` once its type
+   * returns a `denied` effect for it, else `allowed`.
+   */
+  answer: Answer;
 }
+
+/** What an attempt answers its caller: a success with its answer, or a failure. */
+export type AttemptAnswer = CallSucceeded | AttemptFailure;

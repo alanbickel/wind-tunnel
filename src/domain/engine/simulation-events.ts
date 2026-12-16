@@ -23,13 +23,22 @@ export const TIMEOUT_REASON = "timeout";
  */
 export const AUTHORIZER_FAILED_REASON = "authorizer-failed";
 
+/**
+ * The reason on a failure the engine makes when a component's authorizer
+ * step denies the request: the calling component stops (ADR-0029 decision
+ * 2.2). No component may reject with it, and unlike the engine's other
+ * failures it's non-retryable, as API Gateway answers a deny with a 401 or
+ * 403 (ADR-0025's addendum of 2026-12-15).
+ */
+export const DENIED_REASON = "denied";
+
 /** Why a call failed, and where. */
 export interface Failure {
   /** The component that rejected the request, or that the caller gave up on. */
   readonly componentId: string;
   /**
    * The component's rejection reason (e.g. `"throttled"`), or one of the
-   * engine's: `"timeout"` or `"authorizer-failed"`.
+   * engine's: `"timeout"`, `"authorizer-failed"`, or `"denied"`.
    */
   readonly reason: string;
   /**

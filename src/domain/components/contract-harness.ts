@@ -7,6 +7,7 @@ import { SeededRandom } from "../random/seeded-random";
 import { handleKind, type KindHandlers } from "../shared/kind-handlers";
 import type {
   ComponentBehavior,
+  DeniedEffect,
   DispatchedEffect,
   Effect,
   LimitGauge,
@@ -364,7 +365,28 @@ export class ContractHarness<Config> {
     dispatched: (effect) => (state) => {
       this.dispatch(effect, state);
     },
+    denied: (effect) => (state) => {
+      this.deny(effect, state);
+    },
   };
+
+  /**
+   * A deny comes only from a type the engine sends authorizer requests to,
+   * and only before the request finishes (ADR-0029 decision 2.5).
+   */
+  private deny({ request }: DeniedEffect<number>, state: Tracked): void {
+    const authorizer = this.definition.authorizer;
+    if (authorizer === undefined || authorizer.checkedByCaller) {
+      this.violate(
+        request,
+        "denied, but the definition doesn't declare an authorizer the engine sends requests to.",
+      );
+      return;
+    }
+    if (state.phase === "finished" || state.phase === "rejected") {
+      this.violate(request, `denied while ${state.phase}.`);
+    }
+  }
 
   private start(
     { request, serviceMs }: StartedEffect<number>,
@@ -550,6 +572,7 @@ const EFFECT_DETAILS: KindHandlers<Effect<number>, string> = {
   rejected: ({ reason }) => ` ${reason}`,
   queued: () => "",
   dispatched: () => "",
+  denied: () => "",
 };
 
 function describeEffect(nowMs: number, effect: Effect<number>): string {

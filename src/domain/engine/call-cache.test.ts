@@ -41,9 +41,13 @@ describe("CallCache", () => {
   it("hits a key whose entry hasn't expired, and misses once it has", () => {
     const cache = cacheOf(draws(0.1, 0.1, 0.1));
     const { key } = cache.lookup(0);
-    cache.settled(key, { nowMs: 500, succeeded: true });
+    cache.settled(key, { nowMs: 500, answer: "allowed" });
 
-    expect(cache.lookup(10_499)).toEqual({ hit: true, key: 0 });
+    expect(cache.lookup(10_499)).toEqual({
+      hit: true,
+      key: 0,
+      answer: "allowed",
+    });
     expect(cache.lookup(10_500)).toEqual({
       hit: false,
       key: 0,
@@ -51,10 +55,19 @@ describe("CallCache", () => {
     });
   });
 
+  // Fails if an entry doesn't keep the answer its call gave, so a hit on a
+  // denied call's entry allows.
+  it("answers a hit with the answer its entry stored", () => {
+    const cache = cacheOf(draws(0.1, 0.1));
+    cache.settled(cache.lookup(0).key, { nowMs: 0, answer: "denied" });
+
+    expect(cache.lookup(1)).toEqual({ hit: true, key: 0, answer: "denied" });
+  });
+
   // Fails if a failed call stores an entry.
   it("stores nothing for a call that failed", () => {
     const cache = cacheOf(draws(0.1, 0.1));
-    cache.settled(cache.lookup(0).key, { nowMs: 100, succeeded: false });
+    cache.settled(cache.lookup(0).key, { nowMs: 100, answer: undefined });
 
     expect(cache.lookup(200)).toEqual({ hit: false, key: 0, miss: "cold" });
   });
@@ -68,11 +81,11 @@ describe("CallCache", () => {
 
     expect(first).toEqual({ hit: false, key: 0, miss: "cold" });
     expect(second).toEqual({ hit: false, key: 0, miss: "in-flight" });
-    cache.settled(first.key, { nowMs: 10, succeeded: false });
+    cache.settled(first.key, { nowMs: 10, answer: undefined });
     const third = cache.lookup(20);
     expect(third).toEqual({ hit: false, key: 0, miss: "in-flight" });
-    cache.settled(second.key, { nowMs: 30, succeeded: false });
-    cache.settled(third.key, { nowMs: 30, succeeded: false });
+    cache.settled(second.key, { nowMs: 30, answer: undefined });
+    cache.settled(third.key, { nowMs: 30, answer: undefined });
     expect(cache.lookup(40)).toEqual({ hit: false, key: 0, miss: "cold" });
   });
 
@@ -80,7 +93,7 @@ describe("CallCache", () => {
   // expired rather than in flight.
   it("calls a miss in flight before expired", () => {
     const cache = cacheOf(draws(0.1, 0.1, 0.1));
-    cache.settled(cache.lookup(0).key, { nowMs: 0, succeeded: true });
+    cache.settled(cache.lookup(0).key, { nowMs: 0, answer: "allowed" });
 
     expect(cache.lookup(20_000)).toEqual({
       hit: false,

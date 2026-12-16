@@ -6,9 +6,17 @@ import { handleKind, type KindHandlers } from "../shared/kind-handlers";
 import type { ArrivalProcess } from "./arrival-process";
 import { backoffMs } from "./backoff";
 import { callThroughCache } from "./cached-call";
+import {
+  ALLOWED,
+  failureOf,
+  type Answer,
+  type CallOutcome,
+  type OnSettled,
+} from "./call-outcome";
 import type { EventQueue } from "./event-queue";
 import type {
   Attempt,
+  AttemptAnswer,
   AttemptFailure,
   Call,
   RuntimeComponent,
@@ -18,6 +26,7 @@ import type {
 import type { ScheduledWork } from "./scheduled-work";
 import {
   AUTHORIZER_FAILED_REASON,
+  DENIED_REASON,
   TIMEOUT_REASON,
   type ComponentEventBase,
   type Failure,
@@ -39,7 +48,7 @@ interface CallInput {
   /** The calling component, or undefined for the user. */
   readonly fromId: string | undefined;
   readonly request: UserRequest;
-  readonly onSettled: (failure: Failure | undefined) => void;
+  readonly onSettled: OnSettled;
 }
 
 export interface SimulationDependencies {
@@ -115,8 +124,8 @@ export class Simulation {
     "visit-service-done": ({ visit }) => {
       this.continueVisit(visit);
     },
-    "attempt-answered": ({ attempt, failed }) => {
-      this.respond(attempt, failed);
+    "attempt-answered": ({ attempt, answer }) => {
+      this.respond(attempt, answer);
     },
     "attempt-timed-out": ({ attempt }) => {
       this.timeOut(attempt);
@@ -156,6 +165,7 @@ export class Simulation {
       });
       const { target } = visit.attempt.call;
       this.respondLater(visit, {
+        succeeded: false,
         failure: { componentId: target.id, reason },
         kind: rejectionKind(target, reason),
       });
@@ -163,6 +173,10 @@ export class Simulation {
     dispatched: ({ request: visit }) => {
       this.observe({ kind: "component-dispatched", ...this.eventBase(visit) });
       this.dispatch(visit);
+    },
+    denied: ({ request: visit }) => {
+      throwUnlessAuthorizer(visit);
+      visit.answer = "denied";
     },
   };
 
@@ -190,8 +204,8 @@ export class Simulation {
       step: workflow.root,
       fromId: undefined,
       request,
-      onSettled: (failure) => {
-        this.finishUserRequest(request, failure);
+      onSettled: (outcome) => {
+        this.finishUserRequest(request, failureOf(outcome));
       },
     });
   }
@@ -219,7 +233,7 @@ export class Simulation {
    */
   private call(input: CallInput): void {
     if (this.topology.checkedByCaller(input.step)) {
-      input.onSettled(undefined);
+      input.onSettled(ALLOWED);
       return;
     }
     const cached = this.topology.cacheFor(input.step);
@@ -275,7 +289,12 @@ export class Simulation {
 
   private arrive(attempt: Attempt): void {
     const { target, step, request } = attempt.call;
-    const visit: Visit = { attempt, arrivedMs: this.nowMs, nextCall: 0 };
+    const visit: Visit = {
+      attempt,
+      arrivedMs: this.nowMs,
+      nextCall: 0,
+      answer: "allowed",
+    };
     this.observe({
       kind: "component-arrived",
       timeMs: this.nowMs,
@@ -316,7 +335,7 @@ export class Simulation {
     const { step, target, request } = visit.attempt.call;
     const child = step.calls?.[visit.nextCall];
     if (child === undefined) {
-      this.completeVisit(visit, undefined);
+      this.completeVisit(visit, { succeeded: true, answer: visit.answer });
       return;
     }
     visit.nextCall++;
@@ -324,39 +343,34 @@ export class Simulation {
       step: child,
       fromId: target.id,
       request,
-      onSettled: (failure) => {
+      onSettled: (outcome) => {
         this.childSettled(
           visit,
-          failure === undefined
-            ? undefined
-            : failureOfChild({ child, callerId: target.id, failure }),
+          stoppedBy({ child, callerId: target.id, outcome }),
         );
       },
     });
   }
 
   /** A nested call is done: carry on with the next, or fail the visit. */
-  private childSettled(visit: Visit, failure: Failure | undefined): void {
-    if (failure !== undefined) {
-      this.completeVisit(visit, failure);
+  private childSettled(visit: Visit, stop: AttemptFailure | undefined): void {
+    if (stop !== undefined) {
+      this.completeVisit(visit, stop);
       return;
     }
     this.continueVisit(visit);
   }
 
   /** Frees the visit's resources and sends its answer back to the caller. */
-  private completeVisit(visit: Visit, failure: Failure | undefined): void {
+  private completeVisit(visit: Visit, answer: AttemptAnswer): void {
     const { target } = visit.attempt.call;
     this.observe({
       kind: "component-finished",
       ...this.eventBase(visit),
       latencyMs: this.nowMs - visit.arrivedMs,
-      ...(failure === undefined ? {} : { failure }),
+      ...(answer.succeeded ? {} : { failure: answer.failure }),
     });
-    this.respondLater(
-      visit,
-      failure === undefined ? undefined : passedUp(failure),
-    );
+    this.respondLater(visit, answer);
     this.apply(
       target,
       target.behavior.finish({ request: visit, nowMs: this.nowMs }),
@@ -364,24 +378,28 @@ export class Simulation {
   }
 
   /** Sends the answer back along the edge, which takes its latency again. */
-  private respondLater(visit: Visit, failed: AttemptFailure | undefined): void {
+  private respondLater(visit: Visit, answer: AttemptAnswer): void {
     const { attempt } = visit;
     this.events.schedule(this.nowMs + (attempt.call.edge?.latencyMs ?? 0), {
       kind: "attempt-answered",
       attempt,
-      failed,
+      answer,
     });
   }
 
-  private respond(attempt: Attempt, failed: AttemptFailure | undefined): void {
+  /**
+   * The answer reaches the caller. A deny is a success, so its edge doesn't
+   * retry it (ADR-0029 decision 2.1; APIGW-9).
+   */
+  private respond(attempt: Attempt, answer: AttemptAnswer): void {
     // A caller that timed out has stopped waiting; the late answer is lost.
     if (attempt.settled) return;
-    if (failed !== undefined) {
-      this.failAttempt(attempt, failed);
+    if (!answer.succeeded) {
+      this.failAttempt(attempt, answer);
       return;
     }
     attempt.settled = true;
-    attempt.call.onSettled(undefined);
+    attempt.call.onSettled(answer);
   }
 
   /**
@@ -393,6 +411,7 @@ export class Simulation {
     if (attempt.settled) return;
     const componentId = attempt.call.target.id;
     this.failAttempt(attempt, {
+      succeeded: false,
       failure: { componentId, reason: TIMEOUT_REASON },
       kind: "transient",
     });
@@ -421,7 +440,7 @@ export class Simulation {
       });
     }
     if (retryAtMs === undefined) {
-      call.onSettled(failure);
+      call.onSettled({ succeeded: false, failure });
       return;
     }
     this.events.schedule(retryAtMs, { kind: "call-retry-due", call });
@@ -459,8 +478,8 @@ export class Simulation {
       step: step.async,
       fromId: queue.id,
       request,
-      onSettled: (failure) => {
-        this.dispatchFinished(visit, failure);
+      onSettled: (outcome) => {
+        this.dispatchFinished(visit, failureOf(outcome));
       },
     });
   }
@@ -500,6 +519,65 @@ function rejectionKind(component: RuntimeComponent, reason: string): ErrorKind {
   return kind;
 }
 
+/**
+ * Throws unless the visit is an authorizer step's: only an authorizer can
+ * deny (ADR-0029 decision 2.5), and no AWS type does yet (APIGW-5). A run
+ * check can't rule it out, since it's what a type returns at run time.
+ */
+function throwUnlessAuthorizer(visit: Visit): void {
+  const { step, target } = visit.attempt.call;
+  if (step.role === "authorizer") return;
+  throw new Error(
+    `Component "${target.id}" denied step "${step.id}", which isn't an authorizer step`,
+  );
+}
+
+interface StoppedByInput {
+  /** The step of the nested call that settled. */
+  readonly child: Step;
+  /** The component that made it. */
+  readonly callerId: string;
+  readonly outcome: CallOutcome;
+}
+
+/** Why an answer stops the calling component, or undefined if it carries on. */
+type AnswerStop = (callerId: string) => AttemptFailure | undefined;
+
+/** What each answer of a nested call does to the visit that made it. */
+const ANSWER_STOPS: Record<Answer, AnswerStop> = {
+  allowed: () => undefined,
+  denied: (callerId) => deniedAt(callerId),
+};
+
+/**
+ * Why a nested call's outcome stops the visit that made it, or undefined if
+ * it carries on: a failure, passed up, or a deny, which only an authorizer
+ * step answers (ADR-0029 decision 2.2).
+ */
+function stoppedBy({
+  child,
+  callerId,
+  outcome,
+}: StoppedByInput): AttemptFailure | undefined {
+  if (outcome.succeeded) return ANSWER_STOPS[outcome.answer](callerId);
+  return passedUp(
+    failureOfChild({ child, callerId, failure: outcome.failure }),
+  );
+}
+
+/**
+ * The calling component's failure when its authorizer step denies: its own
+ * `denied`, non-retryable, as API Gateway answers a deny with a 401 or 403
+ * (ADR-0025's addendum of 2026-12-15).
+ */
+function deniedAt(callerId: string): AttemptFailure {
+  return {
+    succeeded: false,
+    failure: { componentId: callerId, reason: DENIED_REASON },
+    kind: "non-retryable",
+  };
+}
+
 interface ChildFailureInput {
   /** The step of the nested call that failed. */
   readonly child: Step;
@@ -534,7 +612,7 @@ function failureOfChild({
  * with a 502, with its cause unchanged (ADR-0025 decision 1.3).
  */
 function passedUp(failure: Failure): AttemptFailure {
-  return { failure, kind: "transient" };
+  return { succeeded: false, failure, kind: "transient" };
 }
 
 function throwStuck(timeMs: number): never {

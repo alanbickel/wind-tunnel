@@ -723,3 +723,57 @@ export function describeAuthorizerFailuresReconcile(): void {
     });
   });
 }
+
+/**
+ * Failures by cause, with denies among them (ADR-0029 decision 2.2): each
+ * denied request is counted once, under its calling component's `denied`.
+ * Runs the fake cached project with the test denier as `pool`'s
+ * authorizer step, since nothing real denies: half its lookups hit, so
+ * denies come from the cache as well as from the denier.
+ */
+export function describeDeniesReconcile(): void {
+  describe("failures by cause, with denies", () => {
+    let snapshots: readonly MetricsSnapshot[];
+    let hits = 0;
+    beforeAll(() => {
+      ({ snapshots } = simulateWithMetrics({
+        project: cachedProject({
+          cache: { ttlSeconds: 1, hitRatio: 0.5 },
+          target: "denier",
+        }),
+        workloadId: "load",
+        registry: cachedRegistry,
+        observer: (e) => {
+          if (e.kind === "cache-lookup" && e.hit) hits++;
+        },
+      }));
+    });
+    const causesIn = (s: MetricsSnapshot) =>
+      Object.keys(s.workflows.main?.failures ?? {});
+
+    // Fails if the run has no deny, or none from the cache, so the check
+    // below doesn't cover a deny either way.
+    it("denies requests at the denier and from the cache, so the check below means something", () => {
+      expect(new Set(snapshots.flatMap(causesIn))).toEqual(
+        new Set(["pool: denied"]),
+      );
+      expect(hits).toBeGreaterThan(0);
+    });
+
+    // Guards the sum while denies are present; no change in the deny path
+    // can break it, since a request is counted failed only with its failure.
+    // Fails if `WorkflowTally.finish` (workflow-tally.ts) counts a failed
+    // request without recording its cause, so the denied requests' seconds
+    // have more failed requests than causes.
+    it("adds up each second's failures by cause to its failed requests", () => {
+      for (const [index, s] of snapshots.entries()) {
+        const w = s.workflows.main;
+        if (w === undefined) throw new Error("No workflow main");
+        expect(sum(Object.values(w.failures)), String(index)).toBe(w.failed);
+      }
+      expect(
+        sum(snapshots.map((s) => s.workflows.main?.failed ?? 0)),
+      ).toBeGreaterThan(0);
+    });
+  });
+}

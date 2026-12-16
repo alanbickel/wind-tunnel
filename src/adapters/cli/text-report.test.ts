@@ -6,6 +6,7 @@ import { sampleSnapshot } from "../../application/testing/sample-snapshots";
 import { formatReport } from "./text-report";
 import {
   describeAuthorizerFailuresReconcile,
+  describeDeniesReconcile,
   describeCacheReconciles,
 } from "./report-reconciles.suite";
 import {
@@ -110,3 +111,4 @@ describe("formatReport's Caches table", () => {
 
 describeCacheReconciles();
 describeAuthorizerFailuresReconcile();
+describeDeniesReconcile();

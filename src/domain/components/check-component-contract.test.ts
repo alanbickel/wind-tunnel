@@ -20,6 +20,7 @@ import {
 } from "./limit-gauges";
 import { z } from "zod";
 import {
+  denierDefinition,
   itemStoreDefinition,
   refuserDefinition,
   itemStoreReadSettings,
@@ -185,6 +186,28 @@ describe("checkComponentContract", () => {
       expect(report.stats.rejected).toBeGreaterThan(0);
     },
   );
+
+  // Fails if the contract flags a deny from a type that declares an
+  // authorizer the engine sends requests to, or a deny returned with the
+  // `started` it comes with.
+  it("passes a type that denies every request it starts", () => {
+    const report = checkComponentContract(denierDefinition);
+    expect(report.violations).toEqual([]);
+    expect(report.stats.started).toBeGreaterThan(0);
+  });
+
+  // Fails if the contract lets a type deny without declaring an authorizer
+  // the engine sends requests to.
+  it.each([
+    ["no authorizer", { authorizer: undefined }],
+    [
+      "an authorizer checked by its caller",
+      { authorizer: { action: "invoke", checkedByCaller: true } },
+    ],
+  ] as const)("flags a deny from a type with %s", (_name, overrides) => {
+    const def = { ...denierDefinition, ...overrides };
+    expect(firstViolation(def)).toContain("denied, but the definition");
+  });
 
   // Fails if the harness stops sending a read's default settings, so the store's read times are NaN.
   it("passes a type whose reads take request settings, sending their defaults", () => {

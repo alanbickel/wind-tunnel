@@ -53,9 +53,9 @@ Where Wind Tunnel's model of API Gateway differs from AWS. How to read an entry,
 
 - **Status:** Open
 - **Kind:** Behavior
-- **Depends on:** [#449](https://github.com/alanbickel/wind-tunnel/issues/449) for the engine's deny; nothing produces one yet ([ADR-0029](../../../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 6).
+- **Depends on:** Nothing; no Roadmap item yet. Nothing produces a deny ([ADR-0029](../../../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 6).
 - **Checked:** 2026-12-15
-- **Wind Tunnel:** an authorizer step ends allowed, or failed when the authorizer or anything under it fails. A failed one stops the calling component, which fails the request as `authorizer-failed`, with the authorizer's failure as its cause, transient.
+- **Wind Tunnel:** an authorizer step ends allowed, or failed when the authorizer or anything under it fails. A failed one stops the calling component, which fails the request as `authorizer-failed`, with the authorizer's failure as its cause, transient. The engine handles a deny, which fails the request at the calling component as `denied`, non-retryable, and a cache stores it, but no AWS type returns one: only a test type does.
 - **AWS:** a Lambda authorizer returns a policy whose `Effect` is `Allow` or `Deny`; on a deny, "API Gateway returns a `403 Forbidden` HTTP response and the method request fails". That a failed authorizer is answered with a 5xx, so a client may retry it, is an Assumption.
 - **Evidence:** Documented: [Lambda authorizer output](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-lambda-authorizer-output.html), [configure a Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html). Assumption: the 5xx.
 - **Skew:** Optimistic: every request an authorizer answers is allowed, so no request is refused for its caller's own reasons.
@@ -101,7 +101,7 @@ Where Wind Tunnel's model of API Gateway differs from AWS. How to read an entry,
 
 - **Status:** Open
 - **Kind:** Behavior
-- **Depends on:** [#449](https://github.com/alanbickel/wind-tunnel/issues/449), which adds the deny.
+- **Depends on:** Nothing; no Roadmap item yet.
 - **Checked:** 2026-12-15
 - **Wind Tunnel:** an edge retries failures only; a deny is an answer, so it's never retried.
 - **AWS:** a custom authorizer is code, and can call its policy service again after a DENY, a bug real authorizers have.

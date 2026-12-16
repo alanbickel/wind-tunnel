@@ -9,7 +9,11 @@ import type { StepAction } from "../model/project";
  * hold it while a request waits and hand it back in effects.
  */
 export type Effect<T> =
-  StartedEffect<T> | QueuedEffect<T> | RejectedEffect<T> | DispatchedEffect<T>;
+  | StartedEffect<T>
+  | QueuedEffect<T>
+  | RejectedEffect<T>
+  | DispatchedEffect<T>
+  | DeniedEffect<T>;
 
 /** `request` begins its work here now; its own work takes `serviceMs`. */
 export interface StartedEffect<T> {
@@ -37,6 +41,17 @@ export interface RejectedEffect<T> {
  */
 export interface DispatchedEffect<T> {
   readonly kind: "dispatched";
+  readonly request: T;
+}
+
+/**
+ * `request`'s answer is no (ADR-0029 decision 2.5): its work goes on as
+ * usual, and when it's done the request completes here as denied, not
+ * allowed. Return it before the request finishes. Only an authorizer step
+ * can be denied: the engine throws on a deny for any other step.
+ */
+export interface DeniedEffect<T> {
+  readonly kind: "denied";
   readonly request: T;
 }
 

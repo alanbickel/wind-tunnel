@@ -76,6 +76,7 @@ A behavior never schedules events and never reads a clock. The engine calls it a
 | `queued` | It's waiting inside the component | does nothing; a later call will return `started` for it |
 | `rejected` (+ reason) | It didn't get in (e.g. `"throttled"`) | fails the call; the edge's retry policy may try again |
 | `dispatched` | Start this request's `async` step now (queue types only) | runs the async step, then reports back with `dispatchFinished` |
+| `denied` | This request's answer is no (authorizer types only), returned before it finishes | lets its work finish, then answers its authorizer step with a deny; throws for any other step |
 
 The life of one request at one component:
 
@@ -202,7 +203,7 @@ Give each reason the error kind the AWS SDKs would give the error AWS answers wi
 - **`transient`:** a failure that may pass, such as a 500, a 503 with no throttling code, or a dropped connection. Retryable.
 - **`non-retryable`:** an error retrying can't fix, such as a `ValidationException`. The engine never retries it, however many attempts the edge has left.
 
-The engine's own failures are transient: a timeout; `authorizer-failed`, when a component's authorizer step fails, with the authorizer's failure as its `cause` ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 2.3); and a failure from further down when it reaches the caller of the component it passed through (its cause stays the same; see [ENG-8](../design/fidelity/engine-and-edges.md#eng-8-a-failure-from-further-down-is-retryable-at-every-caller)). A cause never nests: it's always the innermost failure. No type rejects with the engine's reasons or lists them. A different kind means a different reason: a type can't reject one reason with two kinds.
+The engine's own failures are transient, except one: a timeout; `authorizer-failed`, when a component's authorizer step fails, with the authorizer's failure as its `cause` ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 2.3); and a failure from further down when it reaches the caller of the component it passed through (its cause stays the same; see [ENG-8](../design/fidelity/engine-and-edges.md#eng-8-a-failure-from-further-down-is-retryable-at-every-caller)). The exception is `denied`, when a component's authorizer step denies, which is non-retryable, as API Gateway answers a deny with a 401 or 403 (ADR-0029 decision 2.2). A cause never nests: it's always the innermost failure. No type rejects with the engine's reasons or lists them. A different kind means a different reason: a type can't reject one reason with two kinds.
 
 Keep each reason in one constant, used by the rejection, the list, and the limit that declares it, if any. `rds-behavior.ts` exports `TOO_MANY_CONNECTIONS`, and `rds.ts` gives its `reason` a kind. A type on the shared base gives its one reason's kind as the spec's `refusalKind`.
 

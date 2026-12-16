@@ -1,14 +1,8 @@
 import type { CacheLookup } from "./call-cache";
+import type { OnSettled } from "./call-outcome";
 import type { CachedCall } from "./guarded-calls";
 import type { UserRequest } from "./runtime-records";
-import type {
-  CacheLookupEvent,
-  Failure,
-  SimulationEvent,
-} from "./simulation-events";
-
-/** Called once with a call's final outcome: undefined for a success. */
-export type OnSettled = (failure: Failure | undefined) => void;
+import type { CacheLookupEvent, SimulationEvent } from "./simulation-events";
 
 export interface CallThroughCacheInput {
   /** The guarded call and its cache. */
@@ -27,9 +21,10 @@ export interface CallThroughCacheContext {
 
 /**
  * Looks the call up in its cache, once, before its first attempt
- * (ADR-0028 decisions 2.3 and 4.1). A hit succeeds at once and makes no
- * call. A miss makes the call, and its final outcome, after any retries,
- * settles the key before the caller hears it, so a success stores an entry.
+ * (ADR-0028 decisions 2.3 and 4.1). A hit succeeds at once with the answer
+ * its entry stored, allowed or denied, and makes no call (ADR-0029 decision
+ * 4.4). A miss makes the call, and its final outcome, after any retries,
+ * settles the key before the caller hears it, so a success stores its answer.
  */
 export function callThroughCache(
   { cached, request, onSettled }: CallThroughCacheInput,
@@ -38,13 +33,13 @@ export function callThroughCache(
   const lookup = cached.cache.lookup(nowMs());
   observe(lookupEvent({ cached, request, lookup, timeMs: nowMs() }));
   if (lookup.hit) {
-    onSettled(undefined);
+    onSettled({ succeeded: true, answer: lookup.answer });
     return;
   }
-  makeCall((failure) => {
-    const succeeded = failure === undefined;
-    cached.cache.settled(lookup.key, { nowMs: nowMs(), succeeded });
-    onSettled(failure);
+  makeCall((outcome) => {
+    const answer = outcome.succeeded ? outcome.answer : undefined;
+    cached.cache.settled(lookup.key, { nowMs: nowMs(), answer });
+    onSettled(outcome);
   });
 }
 

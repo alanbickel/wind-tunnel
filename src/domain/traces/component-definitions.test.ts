@@ -24,6 +24,7 @@ const EFFECT_TEXT: KindHandlers<Effect<string>, string> = {
   rejected: (e) => `rejected ${e.request}: ${e.reason}`,
   queued: (e) => `queued ${e.request}`,
   dispatched: (e) => `dispatched ${e.request}`,
+  denied: (e) => `denied ${e.request}`,
 };
 
 /** Effects as text, e.g. "started a (10 ms), queued b". */

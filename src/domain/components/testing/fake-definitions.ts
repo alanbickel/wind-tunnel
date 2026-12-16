@@ -11,6 +11,7 @@ import type {
   ComponentDefinition,
 } from "../component-definition";
 import type { RejectionReasons } from "../error-kind";
+import { DenierBehavior } from "./denier-behavior";
 import { ItemStoreBehavior } from "./item-store-behavior";
 import { MessageQueueBehavior } from "./message-queue-behavior";
 import { RefuserBehavior } from "./refuser-behavior";
@@ -197,5 +198,28 @@ export const refuserDefinition: ComponentDefinition<RefuserConfig> = {
   edgeDefaults: TEST_EDGE_DEFAULTS,
   build<T>(config: RefuserConfig): ComponentBehavior<T> {
     return new RefuserBehavior<T>(config);
+  },
+};
+
+const denierConfig = z.object({ serviceMs: z.number().nonnegative() });
+type DenierConfig = z.infer<typeof denierConfig>;
+
+/**
+ * An authorizer the engine sends requests to, which denies every one
+ * (ADR-0029 decision 2.5). No AWS type denies yet (APIGW-5), so this is
+ * the only producer of a deny.
+ */
+export const denierDefinition: ComponentDefinition<DenierConfig> = {
+  type: "test-denier",
+  displayName: "Test denier",
+  configSchema: denierConfig,
+  defaultConfig: { serviceMs: 2 },
+  actions: ["invoke"],
+  authorizer: { action: "invoke", checkedByCaller: false },
+  deliversAsync: false,
+  rejectionReasons: {},
+  edgeDefaults: TEST_EDGE_DEFAULTS,
+  build<T>(config: DenierConfig): ComponentBehavior<T> {
+    return new DenierBehavior<T>(config);
   },
 };

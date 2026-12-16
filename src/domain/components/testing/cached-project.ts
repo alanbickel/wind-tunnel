@@ -3,12 +3,15 @@ import type {
   Edge,
   EdgeRetry,
   Project,
+  Step,
   StepCache,
+  StepRole,
   Workflow,
   Workload,
 } from "../../model/project";
 import { ComponentRegistryMap } from "../component-registry-map";
 import {
+  denierDefinition,
   itemStoreDefinition,
   refuserDefinition,
   workerPoolDefinition,
@@ -16,13 +19,15 @@ import {
 
 // A project with one guarded call (ADR-0028). The worker pool `pool` owns
 // the cache and makes two calls: the guarded one to `target`, then an
-// unguarded one to `after`, so only the guarded step calls `target`.
+// unguarded one to `after`, so only the guarded step calls `target`. A
+// guarded call to `denier` is an authorizer step (ADR-0029).
 
 /** The fake registry with the types `cachedProject` uses. */
 export const cachedRegistry = new ComponentRegistryMap()
   .register(workerPoolDefinition)
   .register(itemStoreDefinition)
-  .register(refuserDefinition);
+  .register(refuserDefinition)
+  .register(denierDefinition);
 
 const NO_RETRIES: EdgeRetry = {
   maxAttempts: 1,
@@ -55,13 +60,27 @@ const components: readonly Component[] = [
     name: "Refuser",
     config: { reason: "busy" },
   },
+  {
+    id: "denier",
+    type: "test-denier",
+    name: "Denier",
+    config: { serviceMs: 2 },
+  },
 ];
 
 /** The guarded call's cache, and what to change of the project's defaults. */
 export interface CachedProjectInput {
   readonly cache: Omit<StepCache, "ownerId">;
-  /** The guarded call's component: `store` succeeds, `refuser` always fails. */
-  readonly target?: "store" | "refuser";
+  /**
+   * The guarded call's component: `store` succeeds, `refuser` always
+   * fails, `denier` always denies.
+   */
+  readonly target?: "store" | "refuser" | "denier";
+  /**
+   * The guarded step's role. A `denier` target is an authorizer step
+   * unless this says otherwise; `null` gives it no role.
+   */
+  readonly targetRole?: StepRole | null;
   readonly targetRetry?: EdgeRetry;
   readonly requestsPerSec?: number;
   readonly durationMs?: number;
@@ -91,16 +110,29 @@ export function cachedProject(input: CachedProjectInput): Project {
       edges: [edge(target, input.targetRetry), edge("after")],
       accountGroups: [],
     },
-    workflows: [guardedWorkflow(target, input.cache)],
+    workflows: [guardedWorkflow(guardedStep(input))],
     workloads: [steadyLoad(input)],
   };
 }
 
-/** `main`: `pool` calls `target` through its own cache, then `after`. */
-function guardedWorkflow(
-  target: string,
-  cache: CachedProjectInput["cache"],
-): Workflow {
+/** The call to `target` through `pool`'s cache; a denier's is an authorizer step. */
+function guardedStep(input: CachedProjectInput): Step {
+  const target = input.target ?? "store";
+  const step: Step = {
+    id: "guarded",
+    componentId: target,
+    action: target === "denier" ? "invoke" : "read",
+    cache: { ownerId: "pool", ...input.cache },
+  };
+  const role =
+    input.targetRole === undefined && target === "denier"
+      ? "authorizer"
+      : input.targetRole;
+  return role === undefined || role === null ? step : { ...step, role };
+}
+
+/** `main`: `pool` makes the guarded call, then calls `after`. */
+function guardedWorkflow(guarded: Step): Workflow {
   return {
     id: "main",
     name: "Main",
@@ -109,12 +141,7 @@ function guardedWorkflow(
       componentId: "pool",
       action: "invoke",
       calls: [
-        {
-          id: "guarded",
-          componentId: target,
-          action: "read",
-          cache: { ownerId: "pool", ...cache },
-        },
+        guarded,
         { id: "after-call", componentId: "after", action: "write" },
       ],
     },

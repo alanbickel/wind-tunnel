@@ -92,6 +92,37 @@ describe("failed-requests", () => {
     });
   });
 
+  // Fails if a failed authorizer's limit is looked up at the calling
+  // component (fn has none) rather than at the authorizer that refused, or
+  // if the finding's headline moves from the calling component to it.
+  it("names the authorizer's limit for a failed authorizer, at the calling component", () => {
+    const cause = "fn: authorizer-failed (table: throttled)";
+    const snapshots = throttled.map((s) => ({
+      ...s,
+      workflows: Object.fromEntries(
+        Object.entries(s.workflows).map(([id, w]) => [
+          id,
+          {
+            ...w,
+            failures: Object.fromEntries(
+              Object.entries(w.failures).map(([, n]) => [cause, n]),
+            ),
+          },
+        ]),
+      ),
+    }));
+    const [finding] = detector.detect(sampleRun(snapshots));
+    expect(finding).toMatchObject({
+      key: {
+        kind: "failed-requests",
+        componentId: "fn",
+        reason: "authorizer-failed (table: throttled)",
+      },
+      limitNames: ["readUnits"],
+      affected: 3,
+    });
+  });
+
   // Fails if the cause window is read only from the failing seconds: the
   // bucket ran out a second before the first read failed.
   it("walks back to where the limit first ran out", () => {

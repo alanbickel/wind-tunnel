@@ -3,6 +3,7 @@ import type { TimeWindow } from "../finding";
 import { spanOf } from "../time-window";
 import type { CauseStatement } from "./cause-parts-phrases";
 import {
+  authorizerCauseOf,
   endedByRejections,
   isTimeout,
   type FailureCause,
@@ -20,14 +21,30 @@ export interface CauseContext {
   readonly causes: RunCauses;
 }
 
-/** The limit-refused part, for a rejection; a timeout has none. */
+/**
+ * The limit-refused part, for a rejection; a timeout has none. A failed
+ * authorizer is explained by the authorizer's failure: its limit, at its
+ * component, though the cause stays at the calling component.
+ */
 export function refusalOf(
   cause: FailureCause,
   { run, causes }: CauseContext,
 ): LimitRefusal | undefined {
-  if (isTimeout(cause)) return undefined;
-  const endedAtComponent = endedByRejections(causes, cause.componentId);
-  return limitRefused({ run, cause, endedAtComponent });
+  const refused = refusedBy(cause, run);
+  if (isTimeout(refused)) return undefined;
+  const endedAtComponent = endedByRejections(causes, refused.componentId);
+  return limitRefused({ run, cause: refused, endedAtComponent });
+}
+
+/**
+ * The cause as the component that refused it, for the limit, the advice,
+ * and the reasons: the authorizer's component and reason, for a failed
+ * authorizer; any other cause unchanged.
+ */
+export function refusedBy(cause: FailureCause, run: RunSoFar): FailureCause {
+  const componentIds = run.project.architecture.components.map((c) => c.id);
+  const inner = authorizerCauseOf(cause, componentIds);
+  return inner === undefined ? cause : { ...cause, ...inner };
 }
 
 /** From the start of the cause's first second to the end of its last. */

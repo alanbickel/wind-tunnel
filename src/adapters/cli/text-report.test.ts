@@ -4,7 +4,10 @@ import type { ComponentMetrics } from "../../domain/metrics/metrics-collector";
 import { sampleRecord } from "../../application/testing/sample-record";
 import { sampleSnapshot } from "../../application/testing/sample-snapshots";
 import { formatReport } from "./text-report";
-import { describeCacheReconciles } from "./report-reconciles.suite";
+import {
+  describeAuthorizerFailuresReconcile,
+  describeCacheReconciles,
+} from "./report-reconciles.suite";
 import {
   cachedProject,
   cachedRegistry,
@@ -106,3 +109,4 @@ describe("formatReport's Caches table", () => {
 });
 
 describeCacheReconciles();
+describeAuthorizerFailuresReconcile();

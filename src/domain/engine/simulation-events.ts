@@ -14,12 +14,31 @@ import type { GuardedCallPlan } from "./guarded-calls";
  */
 export const TIMEOUT_REASON = "timeout";
 
+/**
+ * The reason on a failure the engine makes when a component's authorizer
+ * step fails: the calling component fails the request, with the
+ * authorizer's failure as its `cause` (ADR-0029 decision 2.3). No component
+ * may reject with it, and like a timeout it's transient (ADR-0025's
+ * addendum of 2026-12-15).
+ */
+export const AUTHORIZER_FAILED_REASON = "authorizer-failed";
+
 /** Why a call failed, and where. */
 export interface Failure {
   /** The component that rejected the request, or that the caller gave up on. */
   readonly componentId: string;
-  /** The component's rejection reason (e.g. `"throttled"`), or `"timeout"`. */
+  /**
+   * The component's rejection reason (e.g. `"throttled"`), or one of the
+   * engine's: `"timeout"` or `"authorizer-failed"`.
+   */
   readonly reason: string;
+  /**
+   * What made the engine fail the request, for `"authorizer-failed"`: the
+   * authorizer step's failure. A cause never nests: it's the innermost
+   * failure, so an authorizer whose own authorizer failed has that
+   * authorizer's failure as its cause, and a cause never has one of its own.
+   */
+  readonly cause?: Failure;
 }
 
 /** One component's state at a metrics tick. */

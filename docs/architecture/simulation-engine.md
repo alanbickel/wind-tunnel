@@ -238,6 +238,7 @@ classDiagram
         workflow(id)
         settingsFor(step)
         cacheFor(step)
+        checkedByCaller(step)
     }
     class ArrivalProcess {
         <<interface>>
@@ -365,6 +366,15 @@ flowchart LR
 - **Each lookup is reported as a `cache-lookup` event,** with the step, the owner, the workflow, and whether it hit, or why it missed. The [metrics](metrics.md#caches) count them.
 
 So the hit share a run gets differs from the ratio set wherever the traffic does. A cold cache misses at first, a burst raises the share and a quiet stretch lowers it, and a slow call adds `in-flight` misses. ENG-10 to ENG-14 on the [engine's fidelity page](../design/fidelity/engine-and-edges.md) list where this differs from AWS.
+
+## Authorizer steps: a call the caller can't do without
+
+An authorizer step (`role: "authorizer"`) is its calling component's first call, and the engine runs it like any other call, through its cache if it has one, with two differences ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)):
+
+- **A token check makes no call.** When the authorizer's type declares `checkedByCaller` (Cognito), `Topology.checkedByCaller(step)` is true and `call` settles the step as a success at once: no arrival, no edge, no event, and no latency. The engine asks the topology, never a type's name.
+- **A failed authorizer is the caller's failure.** When the step fails, the calling component's visit fails with `{ componentId: <the caller>, reason: "authorizer-failed", cause: <the authorizer's failure> }` (`failureOfChild` in [`simulation.ts`](../../src/domain/engine/simulation.ts)), and that passes up unchanged like any failure from further down. The cause is the innermost failure, so an authorizer whose own authorizer failed passes on that failure, and a cause never has one of its own. Metrics count it once, as `"api: authorizer-failed (auth-fn: throttled)"`; the findings look up the refusing limit, and its advice, at the cause's component.
+
+APIGW-5 to APIGW-12 on [API Gateway's fidelity page](../design/fidelity/api-gateway/api-gateway-fidelity.md) list where this differs from AWS.
 
 ## Traces are tests
 

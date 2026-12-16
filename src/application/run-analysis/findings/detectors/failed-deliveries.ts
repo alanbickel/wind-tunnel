@@ -21,6 +21,7 @@ import {
   causeWindowOf,
   refusalOf,
   refusalReasons,
+  refusedBy,
   windowOf,
   type CauseContext,
 } from "./cause-parts";
@@ -84,7 +85,7 @@ function deliveryFinding(
     summary: summaryOf(cause, window),
     reasons: [
       ...queues.flatMap(queueStatements),
-      ...refusalReasons(cause, refusal),
+      ...refusalReasons(refusedBy(cause, run), refusal),
       lookup(END_STATEMENTS, end)({ cause, run }),
       ...queues.map(waitingAtEnd),
     ],
@@ -276,7 +277,11 @@ function adviceOf({ cause, limitNames, context }: AdviceInput): FindingAdvice {
       componentIds: [...cause.bySource.keys()],
       kind: FAILED_DELIVERIES,
     }),
-    adviceFor(catalog, { project, componentId: cause.componentId, limitNames }),
+    adviceFor(catalog, {
+      project,
+      componentId: refusedBy(cause, run).componentId,
+      limitNames,
+    }),
   ]);
 }
 

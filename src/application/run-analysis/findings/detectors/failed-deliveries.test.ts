@@ -229,6 +229,59 @@ describe("failed-deliveries", () => {
     });
   });
 
+  // Fails if a failed authorizer's limit and advice are looked up at the
+  // consumer that called it (api has none) rather than at the authorizer
+  // that refused (table), or the finding's headline moves off the consumer.
+  it("names the authorizer's limit for a delivery whose consumer's authorizer failed", () => {
+    const cause = "api: authorizer-failed (table: throttled)";
+    const snapshots = recovered.map((s) => {
+      const fn = s.components["fn"];
+      if (fn === undefined) throw new Error("recovered has no fn");
+      const failures = Object.values(fn.asyncFailures).reduce(
+        (sum, n) => sum + n,
+        0,
+      );
+      const asyncFailures: Record<string, number> = {};
+      if (failures > 0) asyncFailures[cause] = failures;
+      return {
+        ...s,
+        components: { ...s.components, fn: { ...fn, asyncFailures } },
+      };
+    });
+    const provision = {
+      scope: "wind-tunnel",
+      message: say`Provision more reads.`,
+      claim: { kind: "assumption" },
+      fidelityIds: [],
+    } satisfies Fix;
+    const catalog: FindingsCatalog = new Map<string, TypeAdvice>([
+      [
+        "dynamodb",
+        {
+          type: "dynamodb",
+          limits: { readUnits: { fixes: [provision], learnMore: "reads" } },
+          kinds: {},
+          wording: { reasons: {}, limits: {} },
+        },
+      ],
+    ]);
+    const [finding] = failedDeliveriesDetector(catalog).detect(
+      sampleRun(snapshots),
+    );
+    expect(finding).toMatchObject({
+      key: {
+        kind: FAILED_DELIVERIES,
+        componentId: "api",
+        reason: "authorizer-failed (table: throttled)",
+      },
+      limitNames: ["readUnits"],
+      fixes: [provision],
+    });
+    expect(statements(finding)).toContainEqual(
+      expect.objectContaining({ kind: "bucket-ran-out", componentId: "table" }),
+    );
+  });
+
   // Fails if the kind's advice for the queue's type is left out, comes
   // after the refusing limit's, or its Learn more loses to the limit's.
   it("gives the queue's advice for failed deliveries, then the refusing limit's", () => {

@@ -760,10 +760,11 @@ export function describeDeniesReconcile(): void {
       expect(hits).toBeGreaterThan(0);
     });
 
-    // Fails if a denied request is counted as failed but its failure never
-    // reaches the cause counts (say, a deny from the cache or the denier
-    // finishes the request without the `denied` failure the caller stops
-    // with), so a second's causes no longer add up to its failed requests.
+    // Guards the sum while denies are present; no change in the deny path
+    // can break it, since a request is counted failed only with its failure.
+    // Fails if `WorkflowTally.finish` (workflow-tally.ts) counts a failed
+    // request without recording its cause, so the denied requests' seconds
+    // have more failed requests than causes.
     it("adds up each second's failures by cause to its failed requests", () => {
       for (const [index, s] of snapshots.entries()) {
         const w = s.workflows.main;

@@ -3,9 +3,9 @@ import type { TimeWindow } from "../finding";
 import { spanOf } from "../time-window";
 import type { CauseStatement } from "./cause-parts-phrases";
 import {
-  authorizerCauseOf,
   endedByRejections,
   isTimeout,
+  refusedCause,
   type FailureCause,
   type RunCauses,
 } from "./failure-causes";
@@ -43,8 +43,7 @@ export function refusalOf(
  */
 export function refusedBy(cause: FailureCause, run: RunSoFar): FailureCause {
   const componentIds = run.project.architecture.components.map((c) => c.id);
-  const inner = authorizerCauseOf(cause, componentIds);
-  return inner === undefined ? cause : { ...cause, ...inner };
+  return refusedCause(cause, componentIds);
 }
 
 /** From the start of the cause's first second to the end of its last. */

@@ -22,8 +22,11 @@ const run = accountRun(
     limits: [accountConcurrency(10, 3)],
   })),
 );
-
-const causes = { requests: [throttled], deliveries: [] };
+const causes = {
+  requests: [throttled],
+  refusedRequests: [throttled],
+  deliveries: [],
+};
 
 describe("cause-parts at an account's limit", () => {
   // Fails if a component's rejections aren't explained by the concurrency

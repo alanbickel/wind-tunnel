@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { LatencySummary } from "../../../../domain/metrics/latency-histogram";
 import type {
   LimitUse,
@@ -11,6 +11,8 @@ import { sampleSnapshot } from "../../../testing/sample-snapshots";
 import { createFindingsCatalog } from "../catalog/create-findings-catalog";
 import type { DetectedFinding } from "../finding";
 import type { Statement } from "../phrase";
+import { authorizerThrottleRun } from "../testing/authorizer-throttle-run";
+import type { RunSoFar } from "../../run-so-far";
 import { retriesAbsorbedDetector } from "./retries-absorbed";
 
 const detector = retriesAbsorbedDetector(createFindingsCatalog());
@@ -300,5 +302,36 @@ describe("retries-absorbed", () => {
       "attempts-are-not-requests",
       "refusal-reasons",
     ]);
+  });
+});
+
+describe("retries-absorbed under a Lambda authorizer", () => {
+  let plain: RunSoFar;
+  let retried: RunSoFar;
+  beforeAll(() => {
+    plain = authorizerThrottleRun("none");
+    retried = authorizerThrottleRun("aws-sdk-standard");
+  });
+
+  const noteFor = (run: RunSoFar) =>
+    detector.detect(run).find((f) => f.key.componentId === "policies");
+
+  // Fails if policies' refusals that failed requests as
+  // `api: authorizer-failed (policies: throttled)` aren't counted as its
+  // own (#457): the note then says callers retried every refusal.
+  it("says nothing when every refusal failed a request through the authorizer", () => {
+    expect(noteFor(plain)).toBeUndefined();
+  });
+
+  // Fails if the refusals that failed requests through the authorizer are
+  // left out of the count, so the note says none failed, or if the note
+  // goes when some refusals were retried and served.
+  it("notes the retried refusals, counting those that failed through the authorizer", () => {
+    expect(noteFor(retried)?.summary).toMatchObject({
+      kind: "retries-absorbed",
+      rejected: 126,
+      failedRequests: 10,
+      failedDeliveries: 0,
+    });
   });
 });

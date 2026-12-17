@@ -77,6 +77,7 @@ export const rdsAdvice: TypeAdvice = {
       learnMore: undefined,
     },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

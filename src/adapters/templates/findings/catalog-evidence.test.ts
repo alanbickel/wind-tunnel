@@ -15,12 +15,14 @@ const TEST_SOURCES: Readonly<Record<string, string>> = import.meta.glob(
   { query: "?raw", import: "default", eager: true },
 );
 
-/** Each limit's and each finding kind's advice, labeled "type key". */
+/** Each limit's, engine reason's, and finding kind's advice, labeled "type key". */
 const entries = [...createFindingsCatalog().values()].flatMap((advice) =>
-  Object.entries({ ...advice.limits, ...advice.kinds }).map(([key, entry]) => ({
-    label: `${advice.type} ${key}`,
-    entry,
-  })),
+  Object.entries({ ...advice.limits, ...advice.reasons, ...advice.kinds }).map(
+    ([key, entry]) => ({
+      label: `${advice.type} ${key}`,
+      entry,
+    }),
+  ),
 );
 
 /** Each fix, labeled by its limit and position. */
@@ -38,10 +40,11 @@ function escapeRegExp(text: string): string {
 }
 
 describe("the findings catalog", () => {
-  // Fails if an entry is added with no fixes, a type with no limits, or a
-  // finding kind's entry is left out of these checks.
-  it("has advice for the limits and kinds the findings name", () => {
+  // Fails if an entry is added with no fixes, a type with no limits, or an
+  // engine reason's or a finding kind's entry is left out of these checks.
+  it("has advice for the limits, reasons, and kinds the findings name", () => {
     expect(entries.map((e) => e.label)).toEqual([
+      "api-gateway authorizer-failed",
       "lambda requestRate",
       "rds connections",
       "rds queryWorkers",

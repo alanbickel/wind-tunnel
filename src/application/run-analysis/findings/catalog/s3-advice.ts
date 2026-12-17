@@ -67,6 +67,7 @@ export const s3Advice: TypeAdvice = {
     readRate: RATE_ADVICE,
     writeRate: RATE_ADVICE,
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

@@ -1,6 +1,12 @@
 import { allWorkflows, workflowTotals } from "../../run-totals";
 import type { RunSoFar } from "../../run-so-far";
-import { adviceFor, type FindingsCatalog } from "../catalog/type-advice";
+import {
+  adviceFor,
+  mergedAdvice,
+  reasonAdviceFor,
+  type FindingAdvice,
+  type FindingsCatalog,
+} from "../catalog/type-advice";
 import type { Detector } from "../detector";
 import type { DetectedFinding, Evidence, TimeWindow } from "../finding";
 import { findingKey } from "../finding-key";
@@ -19,6 +25,7 @@ import {
 } from "./failed-requests-phrases";
 import {
   isTimeout,
+  reasonWithoutCause,
   runCauses,
   type FailureCause,
   type RunCauses,
@@ -76,14 +83,41 @@ function failureFinding(
     summary: summaryOf(cause, window),
     reasons: reasonsOf({ cause, context, refusal }),
     evidence: [...causeEvidence(cause, context), ...(refusal?.evidence ?? [])],
-    ...adviceFor(context.catalog, {
-      project: run.project,
-      componentId: refusedBy(cause, run).componentId,
-      limitNames,
-    }),
+    ...causeAdvice(cause, { context, limitNames }),
     explains: undefined,
     affected: cause.failed,
   };
+}
+
+/** The cause's context, and the limits that refused it. */
+interface CauseAdviceInput {
+  readonly context: FailureContext;
+  readonly limitNames: readonly string[];
+}
+
+/**
+ * The calling type's advice for an engine reason such as a failed
+ * authorizer, first, then the advice for the limits that refused, at the
+ * component that refused.
+ */
+function causeAdvice(
+  cause: FailureCause,
+  { context, limitNames }: CauseAdviceInput,
+): FindingAdvice {
+  const { run, catalog } = context;
+  const project = run.project;
+  return mergedAdvice([
+    reasonAdviceFor(catalog, {
+      project,
+      componentId: cause.componentId,
+      reason: reasonWithoutCause(cause),
+    }),
+    adviceFor(catalog, {
+      project,
+      componentId: refusedBy(cause, run).componentId,
+      limitNames,
+    }),
+  ]);
 }
 
 /** A cause, what's read besides it, and the limit-refused part, if any. */

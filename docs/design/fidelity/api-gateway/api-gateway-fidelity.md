@@ -54,10 +54,10 @@ Where Wind Tunnel's model of API Gateway differs from AWS. How to read an entry,
 - **Status:** Open
 - **Kind:** Behavior
 - **Depends on:** Nothing; no Roadmap item yet. Nothing produces a deny ([ADR-0029](../../../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md) decision 6).
-- **Checked:** 2026-12-15
+- **Checked:** 2026-12-16
 - **Wind Tunnel:** an authorizer step ends allowed, or failed when the authorizer or anything under it fails. A failed one stops the calling component, which fails the request as `authorizer-failed`, with the authorizer's failure as its cause, transient. The engine handles a deny, which fails the request at the calling component as `denied`, non-retryable, and a cache stores it, but no AWS type returns one: only a test type does.
-- **AWS:** a Lambda authorizer returns a policy whose `Effect` is `Allow` or `Deny`; on a deny, "API Gateway returns a `403 Forbidden` HTTP response and the method request fails". That a failed authorizer is answered with a 5xx, so a client may retry it, is an Assumption.
-- **Evidence:** Documented: [Lambda authorizer output](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-lambda-authorizer-output.html), [configure a Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html). Assumption: the 5xx.
+- **AWS:** a Lambda authorizer returns a policy whose `Effect` is `Allow` or `Deny`; on a deny, "API Gateway returns a `403 Forbidden` HTTP response and the method request fails". An authorizer that fails, or that API Gateway can't reach, is answered with a 500 (`AUTHORIZER_FAILURE`, `AUTHORIZER_CONFIGURATION_ERROR`), which the SDKs retry as transient; the docs don't say which of the two a throttled or timed-out authorizer function gets.
+- **Evidence:** Documented: [Lambda authorizer output](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-lambda-authorizer-output.html), [configure a Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html), [gateway response types](https://docs.aws.amazon.com/apigateway/latest/developerguide/supported-gateway-response-types.html), [AWS SDKs retry behavior](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html).
 - **Skew:** Optimistic: every request an authorizer answers is allowed, so no request is refused for its caller's own reasons.
 - **To close:** a deny share or a caller's attributes, as ADR-0029 decision 6 leaves out.
 

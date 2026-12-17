@@ -25,6 +25,7 @@ export const lambdaAdvice: TypeAdvice = {
         "fast-lambda-functions-hit-a-request-rate-limit-before-concurrency",
     },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

@@ -17,6 +17,7 @@ Read this index, then only the section you need.
 - [Request settings](#request-settings): what one call tells the component about itself
 - [Account limits](#account-limits): limits shared by every component of a type in an account
 - [Caches](#caches): how a type's components come to own the cache that guards a call
+- [Authorizers](#authorizers): how a type opts in to authorizing another component's requests
 - [The contract every definition must pass](#the-contract-every-definition-must-pass): what `checkComponentContract` enforces
 - [Type-specific validation](#type-specific-validation): the three checks that ask the registry about types
 - [Writing a new definition: checklist](#writing-a-new-definition-checklist): the steps, and which test fails for each missed piece
@@ -283,13 +284,31 @@ export const workerPoolDefinition: ComponentDefinition<WorkerPoolConfig> = {
 };
 ```
 
-- **The type declares only the TTL:** its bounds, and AWS's default as the `.default()`. A TTL of 0 must be allowed, because it disables the cache, as it does in AWS. Mark the default's evidence in the profile's defaults table, as for any setting.
+- **The type declares only the TTL:** its bounds, and AWS's default as the `.default()`. A TTL of 0 must be allowed, because it disables the cache, as it does in AWS. Mark the default's evidence in the type's profile (API Gateway's is under its [Authorizers](../design/fidelity/api-gateway/api-gateway-profile.md#authorizers)); the defaults table is for `defaultConfig`.
 - **The engine adds `hitRatio`,** from 0 to below 1 and 0 by default, for every type ([`cache-settings.ts`](../../src/domain/components/cache-settings.ts) `cacheSettingsSchema`). A hit ratio has no AWS default, so a cache makes every call until a step sets one.
 - **A step stores only what differs from the defaults,** in `Step.cache` next to the owner's id ([The domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture)).
 - **The registry checks and parses them:** `declaresCaches`, `checkCacheSettings`, and `parseCacheSettings`. `findStepIssues` reports a cache on a step that isn't a call, an owner whose type declares no caches, and settings that don't fit.
 - **The contract checks the declaration:** the TTL's default is within its own bounds (Zod doesn't check a default), and a negative TTL is refused.
 
 What a cache does in a run is in [the engine guide](simulation-engine.md#caches-a-lookup-before-the-call), and what it reports is in [the metrics guide](metrics.md#caches).
+
+## Authorizers
+
+A calling component (an API) can make its first call an authorizer step (`role: "authorizer"`), and makes its other calls only if the authorizer allows the request ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)). The role names no kind of authorizer, and the calling component's type declares nothing. The authorizer's type opts in by declaring `authorizer`:
+
+```ts
+// aws/lambda.ts: the API invokes the function.
+authorizer: { action: "invoke", checkedByCaller: false },
+// aws/cognito.ts: the API checks the token itself; the pool gets no request.
+authorizer: { action: "check-token", checkedByCaller: true },
+```
+
+- **`action` is what an authorizer step names** on the type. The run checks accept it only on an authorizer step, so it needn't be one of the type's `actions` (Cognito's isn't); the [domain model](domain-model.md#workflows-are-call-trees-laid-over-the-architecture) lists the checks.
+- **`checkedByCaller` says how the engine runs the step,** not what kind of authorizer it is. False: it's a real call, with its edge's timeout and retries, the type's limits, calls of its own, and a cache if the step has one. True: the step ends at once, allowed, with no arrival, edge, or latency, and a cache on it is a run issue.
+- **An authorizer step ends one of three ways.** Allowed: the calling component goes on. Denied: the calling component fails the request as `denied`, non-retryable. Failed: it fails the request as `authorizer-failed`, with the authorizer's failure as the cause, so a run counts `"api: authorizer-failed (auth-fn: throttled)"` once and the findings look for the limit at `auth-fn`.
+- **Only an authorizer can deny.** A behavior denies by returning a `denied` effect; the engine throws if a step that isn't an authorizer step is denied. No AWS type denies yet (APIGW-5).
+
+What the engine does with each outcome is in [the engine guide](simulation-engine.md#authorizer-steps-a-call-the-caller-cant-do-without); what API Gateway's authorizers stand for in AWS is in its [profile](../design/fidelity/api-gateway/api-gateway-profile.md#authorizers).
 
 ## The contract every definition must pass
 

@@ -51,6 +51,7 @@ export const sqsAdvice: TypeAdvice = {
       learnMore: "sqs-messages-expire-if-the-backlog-lasts-too-long",
     },
   },
+  reasons: {},
   kinds: {
     [FAILED_DELIVERIES]: {
       fixes: [

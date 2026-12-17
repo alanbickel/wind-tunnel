@@ -237,6 +237,7 @@ describe("waiting-holds-limit", () => {
         "dynamodb",
         {
           type: "dynamodb",
+          reasons: {},
           kinds: {},
           wording: { reasons: {}, limits: {} },
           limits: {

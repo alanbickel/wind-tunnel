@@ -22,6 +22,13 @@ export interface TypeAdvice {
   readonly type: string;
   readonly limits: Readonly<Record<string, Advice>>;
   /**
+   * Advice for a failure the engine makes at a component of this type,
+   * keyed by the engine's reason: API Gateway's for `authorizer-failed`
+   * (ADR-0029 decision 2.3), which points at fixes in the architecture
+   * around the authorizer, not at the limit that refused inside it.
+   */
+  readonly reasons: Readonly<Record<string, Advice>>;
+  /**
    * Advice that depends on what happened at a component rather than on one
    * of its limits, keyed by the finding's `key.kind`: SQS's redrive policy
    * under failed deliveries (ADR-0015's second addendum).
@@ -113,6 +120,29 @@ export function kindAdviceFor(
       adviceEntry(catalog, { type, entries: (a) => a.kinds, name: kind }),
     ),
   );
+}
+
+/** A failure the engine made at a component, by its reason. */
+export interface ReasonAdviceInput {
+  readonly project: Project;
+  readonly componentId: string;
+  /** The engine's reason, without any cause: `"authorizer-failed"`. */
+  readonly reason: string;
+}
+
+/**
+ * The catalog's advice for the reason at the component's type, or none.
+ * A type's own rejection reasons have no entry: their advice is under
+ * the limit that refused.
+ */
+export function reasonAdviceFor(
+  catalog: FindingsCatalog,
+  { project, componentId, reason }: ReasonAdviceInput,
+): FindingAdvice {
+  const type = typeOf(project, componentId);
+  return mergedAdvice([
+    adviceEntry(catalog, { type, entries: (a) => a.reasons, name: reason }),
+  ]);
 }
 
 /**

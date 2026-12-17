@@ -157,6 +157,7 @@ describe("late-async-work", () => {
         "dynamodb",
         {
           type: "dynamodb",
+          reasons: {},
           kinds: {},
           wording: { reasons: {}, limits: {} },
           limits: {

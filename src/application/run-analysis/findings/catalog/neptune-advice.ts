@@ -47,6 +47,7 @@ export const neptuneAdvice: TypeAdvice = {
       learnMore: undefined,
     },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

@@ -15,6 +15,13 @@ import {
   type CachedProjectInput,
 } from "../../domain/components/testing/cached-project";
 import { simulateWithMetrics } from "../../domain/metrics/metrics-collector";
+import {
+  apiCalling,
+  authorizerProject,
+  authorizerRegistry,
+  HANDLER,
+  LAMBDA_AUTHORIZER,
+} from "../../domain/components/testing/authorizer-project";
 
 const { project } = sampleRecord;
 const registry = createAwsComponentRegistry();
@@ -106,6 +113,63 @@ describe("formatReport's Caches table", () => {
       /^Pool +Store +main +no hit ratio +1 +0\.0% +- +0 /m,
     );
     expect(caches).toContain("Pool's cache of Store (main): No hit ratio set");
+  });
+
+  // Fails if an authorizer step's cache names only the guarded component,
+  // so a reader can't tell it's the authorizer's result cache. The test
+  // above checks that an ordinary guarded call isn't marked.
+  it("marks the cache of an authorizer step as the authorizer's", () => {
+    const caches = cachesSection(
+      cachedReport({
+        cache: { ttlSeconds: 1, hitRatio: 0.5 },
+        target: "denier",
+      }),
+    );
+
+    expect(caches).toMatch(/^Pool +authorizer Denier +main /m);
+    expect(caches).toContain("Pool's cache of authorizer Denier (main)");
+  });
+});
+
+/**
+ * The report of a run where the API's authorizer Lambda and its handler
+ * share four slots, sent 40 requests a second: both are throttled.
+ */
+function authorizerReport(): string {
+  const project = authorizerProject(apiCalling(LAMBDA_AUTHORIZER, HANDLER), {
+    requestsPerSec: 40,
+    accountGroups: [
+      {
+        id: "one",
+        name: "One",
+        componentIds: ["auth-fn", "handler"],
+        quotas: { lambda: { concurrency: 4 } },
+      },
+    ],
+  });
+  const [workload] = project.workloads;
+  if (workload === undefined) throw new Error("No workload");
+  const registry = authorizerRegistry();
+  const run = simulateWithMetrics({ project, workloadId: "load", registry });
+  return formatReport({ project, workload, run, registry });
+}
+
+/** The report's Failures section, up to the next one. */
+function failuresSection(report: string): string {
+  const start = report.indexOf("Failures\n");
+  return report.slice(start, report.indexOf("Components\n", start));
+}
+
+describe("formatReport's Failures table", () => {
+  // Fails if a failed authorizer is printed as the raw cause key
+  // ("authorizer-failed (auth-fn: throttled)"), or drops the authorizer's
+  // failure, or the handler's own throttles change.
+  it("names a failed authorizer and its cause in words", () => {
+    const failures = failuresSection(authorizerReport());
+
+    expect(failures).toContain("api: authorizer failed: auth-fn: throttled");
+    expect(failures).toContain("handler: throttled");
+    expect(failures).not.toContain("authorizer-failed");
   });
 });
 

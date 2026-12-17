@@ -32,6 +32,7 @@ export const dynamoDbAdvice: TypeAdvice = {
       learnMore: "dynamodb-saves-up-unused-capacity-for-bursts",
     },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

@@ -14,6 +14,7 @@ import {
   componentIn,
 } from "../../../../domain/metrics/testing/snapshot-lookups";
 import type { Project } from "../../../../domain/model/project";
+import { messageText } from "../../../testing/sample-findings";
 import { sampleRecord } from "../../../testing/sample-record";
 import { createDetectors } from "../create-detectors";
 import { findRun } from "../find-run";
@@ -161,5 +162,20 @@ describe("an authorizer Lambda's throttle in a run's findings", () => {
     expect(failed?.key.componentId).toBe("api");
     expect(failed?.limitNames).toContain("concurrency");
     expect(failed?.fixes.length).toBeGreaterThan(0);
+  });
+
+  // Fails if the failed-requests finding for a failed authorizer leaves out
+  // API Gateway's advice for `authorizer-failed`, or puts it after the
+  // refusing limit's, or if a fix points at the cache's hit ratio, which is
+  // a setting of the model, not of AWS.
+  it("gives API Gateway's authorizer fixes first: the result cache, then reserved concurrency", () => {
+    const failed = flatten(
+      findRun(authorizerRun(), createDetectors()).findings,
+    ).find((f) => f.key.reason === "authorizer-failed (auth-fn: throttled)");
+    const texts = (failed?.fixes ?? []).map((f) => messageText(f.message));
+
+    expect(texts[0]).toMatch(/result cache on, or lengthen its TTL/);
+    expect(texts[1]).toMatch(/give it reserved concurrency/);
+    expect(texts.join(" ")).not.toMatch(/hit ratio/i);
   });
 });

@@ -38,6 +38,7 @@ const named = detectorWith({ named: NAMED });
 const dynamoDb: TypeAdvice = {
   type: "dynamodb",
   limits: {},
+  reasons: {},
   kinds: {},
   wording: {
     reasons: { throttled: { long: "throttling", short: "throttled" } },
@@ -95,6 +96,40 @@ describe("createPhrasebook", () => {
     );
   });
 
+  // Fails if a failed authorizer's reason is looked up whole, so neither
+  // part gets its type's words, or either part is looked up at the other's
+  // type: `authorizer-failed` at the calling API's, the failure in
+  // brackets at the component that refused.
+  it("words a failed authorizer's reason in two parts, each at its own type", () => {
+    const AUTHORIZER: Phrase<NamedStatement> = {
+      long: ({ componentId }, v) =>
+        say`${v.reason({ componentId, id: "authorizer-failed (table: throttled)" })}`,
+      short: () => say``,
+    };
+    const api: TypeAdvice = {
+      ...dynamoDb,
+      type: "api-gateway",
+      wording: {
+        reasons: {
+          "authorizer-failed": { long: "authorizer failure", short: "" },
+        },
+        limits: {},
+      },
+    };
+    const phrasebook = createPhrasebook({
+      project: sampleRecord.project,
+      detectors: [detectorWith({ named: AUTHORIZER })],
+      catalog: new Map([
+        ["dynamodb", dynamoDb],
+        ["api-gateway", api],
+      ]),
+    });
+    const statement: NamedStatement = { kind: "named", componentId: "api" };
+    expect(messageText(phrasebook.word(statement, "long"))).toBe(
+      "authorizer failure (table: throttling)",
+    );
+  });
+
   // Fails if a statement no detector registered is worded as something
   // else, or silently as nothing.
   it("throws for a kind no detector registered", () => {
@@ -143,14 +178,28 @@ describe("the default catalog's wording", () => {
   });
 
   // Fails if a type declares a rejection reason the catalog has no words
-  // for.
-  it("words every reason a type declares", () => {
+  // for, or API Gateway loses its words for the engine's
+  // `authorizer-failed`, the one engine reason a type words (ADR-0029
+  // decision 2.3).
+  it("words every reason a type declares, and API Gateway's authorizer-failed", () => {
     const declared = createAwsComponentRegistry()
       .list()
       .flatMap((t) =>
         Object.keys(t.rejectionReasons).map((id) => `${t.type} ${id}`),
       );
-    expect(new Set(wordedIn("reasons"))).toEqual(new Set(declared));
+    expect(new Set(wordedIn("reasons"))).toEqual(
+      new Set([...declared, "api-gateway authorizer-failed"]),
+    );
+  });
+
+  // Fails if a type has advice for an engine reason it has no words for,
+  // or for a reason that's one of its own rejections, whose advice belongs
+  // under the limit that refused.
+  it("has reason advice only for the engine reasons it words", () => {
+    const advised = [...createFindingsCatalog().values()].flatMap((advice) =>
+      Object.keys(advice.reasons).map((id) => `${advice.type} ${id}`),
+    );
+    expect(advised).toEqual(["api-gateway authorizer-failed"]);
   });
 
   // Fails if a type's limits are removed from the catalog. Types name their

@@ -260,6 +260,7 @@ describe("failed-deliveries", () => {
         {
           type: "dynamodb",
           limits: { readUnits: { fixes: [provision], learnMore: "reads" } },
+          reasons: {},
           kinds: {},
           wording: { reasons: {}, limits: {} },
         },
@@ -299,6 +300,7 @@ describe("failed-deliveries", () => {
         {
           type: "lambda",
           limits: {},
+          reasons: {},
           kinds: {
             [FAILED_DELIVERIES]: { fixes: [redrive], learnMore: "dlq" },
           },
@@ -310,6 +312,7 @@ describe("failed-deliveries", () => {
         {
           type: "dynamodb",
           limits: { readUnits: { fixes: [provision], learnMore: "reads" } },
+          reasons: {},
           kinds: {},
           wording: { reasons: {}, limits: {} },
         },

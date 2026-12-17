@@ -64,6 +64,7 @@ export const cognitoAdvice: TypeAdvice = {
         "token-refreshes-share-cognitos-sign-in-quota-and-so-do-all-your-user-pools",
     },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

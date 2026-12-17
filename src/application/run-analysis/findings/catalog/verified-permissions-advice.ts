@@ -50,6 +50,7 @@ export const verifiedPermissionsAdvice: TypeAdvice = {
     isAuthorizedRate: { fixes: FIXES, learnMore: LEARN_MORE },
     isAuthorizedWithTokenRate: { fixes: FIXES, learnMore: LEARN_MORE },
   },
+  reasons: {},
   kinds: {},
   wording: {
     reasons: {

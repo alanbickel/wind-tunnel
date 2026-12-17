@@ -199,6 +199,13 @@ When a Lambda authorizer's result caching is on (300 s by default, up to 3,600 s
 **At scale:** the cache is what keeps an authorizer Lambda from doubling your Lambda invocations: it shares its account's concurrency with your handlers, so with caching off, a traffic spike throttles authorizers and handlers together. Return a wildcard resource in the policy, or turn caching off only for an authorizer that truly decides per method. Wind Tunnel gives each method its own cache (APIGW-6), so it shows more authorizer invocations than AWS would.
 **Source:** [Configure a Lambda authorizer](https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html), [Lambda authorizer output](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-lambda-authorizer-output.html)
 
+### A throttled authorizer is a 500 your clients retry, not a 401 or 403
+
+When API Gateway can't get an answer from an authorizer (its Lambda function errors, is throttled, or times out), the caller gets a **500**: `AUTHORIZER_FAILURE` or `AUTHORIZER_CONFIGURATION_ERROR`. Only a real answer is a 4xx: a deny is a 403, an unauthenticated caller a 401. The AWS SDKs class a 500 as transient and retry it, up to 3 attempts in standard mode, with a 50 ms base delay rather than the 1,000 ms they give a throttle, because nothing in the 500 says "throttled".
+
+**At scale:** an authorizer whose function is throttled looks like a server fault, and its clients retry quickly, which sends more invocations to the function that's already out of concurrency. Watch the authorizer function's `Throttles` metric, not only the API's 5xx count; give it reserved concurrency, and keep its result cache on. Wind Tunnel reports it as `authorizer failed`, with the authorizer's own failure as the cause.
+**Source:** [Gateway response types](https://docs.aws.amazon.com/apigateway/latest/developerguide/supported-gateway-response-types.html), [AWS SDKs retry behavior](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html)
+
 ### A Neptune instance runs 2 queries per vCPU, and its line is the same on every size
 
 Each Neptune instance has **2 query threads per vCPU**, so a large instance runs 4 queries at once and a 4xlarge 32. Queries past the threads wait in a first-in, first-out line of **8,192**, whatever the instance's size, and past that they're refused with `ThrottlingException`. Neptune doesn't spread queries across a cluster either: the reader endpoint picks a replica per connection, by DNS, so a client that keeps its connection open sends every query to one replica.

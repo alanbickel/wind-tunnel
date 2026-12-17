@@ -54,6 +54,14 @@ export function isAuthorizerFailed(cause: CauseParts): boolean {
 }
 
 /**
+ * The reason without the authorizer's failure in brackets: `"authorizer-failed"`
+ * for a failed authorizer, any other reason as it is.
+ */
+export function reasonWithoutCause(cause: CauseParts): string {
+  return isAuthorizerFailed(cause) ? AUTHORIZER_FAILED_REASON : cause.reason;
+}
+
+/**
  * The authorizer's failure inside an `authorizer-failed` cause, its
  * component and reason, or undefined for any other cause. A cause never
  * nests, so the brackets hold one `"<component ID>: <reason>"`.

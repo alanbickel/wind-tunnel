@@ -1,4 +1,6 @@
+import { stepsOfWorkflow } from "../../domain/model/step-tree";
 import type {
+  CacheMetrics,
   ComponentMetrics,
   LimitUse,
   MetricsRun,
@@ -30,7 +32,10 @@ import {
 import { createDetectors } from "../../application/run-analysis/findings/create-detectors";
 import { createPhrasebook } from "../../application/run-analysis/findings/create-phrasebook";
 import { findRun } from "../../application/run-analysis/findings/find-run";
-import { splitCause } from "../../application/run-analysis/findings/detectors/failure-causes";
+import {
+  authorizerCauseOf,
+  splitCause,
+} from "../../application/run-analysis/findings/detectors/failure-causes";
 import {
   componentNames,
   type ComponentNames,
@@ -202,12 +207,18 @@ function failureTotals(
 
 /**
  * A failure cause as the snapshots key it, `"<component ID>: <reason>"`,
- * with the component by name: "orders (RDS): too-many-connections".
+ * with the component by name: "orders (RDS): too-many-connections". A
+ * failed authorizer names the failure in it, at the component that
+ * refused: "API (API Gateway): authorizer failed: auth-fn (Lambda):
+ * throttled".
  */
 function causeText(cause: string, { project, nameOf }: ReportContext): string {
   const ids = project.architecture.components.map((c) => c.id);
-  const { componentId, reason } = splitCause(cause, ids);
-  return `${nameOf(componentId)}: ${reason}`;
+  const parts = splitCause(cause, ids);
+  const inner = authorizerCauseOf(parts, ids);
+  const at = `${nameOf(parts.componentId)}: `;
+  if (inner === undefined) return at + parts.reason;
+  return `${at}authorizer failed: ${nameOf(inner.componentId)}: ${inner.reason}`;
 }
 
 /**
@@ -373,18 +384,35 @@ const CACHE_NOTES = [
 /** The Caches section, or none when the run has no caches. */
 function cacheSection(
   caches: readonly CacheInRun[],
-  { nameOf }: ReportContext,
+  context: ReportContext,
 ): string[] {
   if (caches.length === 0) return [];
+  const { nameOf } = context;
   const rows = caches.map((c) => ({
     ...c,
     ownerName: nameOf(c.cache.ownerId),
-    componentName: nameOf(c.cache.componentId),
+    componentName: guardedName(c.cache, context),
   }));
   const notes = [...CACHE_NOTES, ...rows.flatMap(cacheReading)];
   return [
     section("Caches", notedTable({ columns: CACHE_COLUMNS, rows, notes })),
   ];
+}
+
+/**
+ * The guarded component by name, with "authorizer" before it when the
+ * guarded step is an authorizer step, so its cache reads as the
+ * authorizer's result cache: "authorizer auth-fn (Lambda)".
+ */
+function guardedName(
+  cache: CacheMetrics,
+  { project, nameOf }: ReportContext,
+): string {
+  const workflow = project.workflows.find((w) => w.id === cache.workflowId);
+  const steps = workflow === undefined ? [] : stepsOfWorkflow(workflow);
+  const step = steps.find((s) => s.id === cache.stepId);
+  const name = nameOf(cache.componentId);
+  return step?.role === "authorizer" ? `authorizer ${name}` : name;
 }
 
 /** A cache's state, why its share differs from the one set, and the rates. */

@@ -1,6 +1,8 @@
 import type { Project } from "../../../domain/model/project";
 import { lookup } from "../../../domain/shared/kind-handlers";
 import { createFindingsCatalog } from "./catalog/create-findings-catalog";
+import { authorizerCauseOf } from "./detectors/failure-causes";
+import { AUTHORIZER_FAILED_REASON } from "../../../domain/engine/simulation-events";
 import {
   typeOf,
   type FindingsCatalog,
@@ -93,12 +95,31 @@ interface VocabularyInput {
 function vocabularyOf(input: VocabularyInput): Vocabulary {
   const names = new Map(input.project.workflows.map((w) => [w.id, w.name]));
   return {
-    reason: (word) => typeWord(input, { word, entries: (w) => w.reasons }),
+    reason: (word) => reasonWord(input, word),
     limit: (word) => typeWord(input, { word, entries: (w) => w.limits }),
     workflow: (id) => names.get(id) ?? id,
     typeName: input.typeNameOf,
     quote: input.quote,
   };
+}
+
+/**
+ * The reason's words at its component's type. A failed authorizer's
+ * reason words its two parts at their own types: `authorizer-failed` at
+ * the calling component's, and the authorizer's failure, in brackets, at
+ * the component that refused (ADR-0029 decision 2.3).
+ */
+function reasonWord(input: VocabularyInput, word: ComponentWordInput): string {
+  const reasons = (w: TypeWording) => w.reasons;
+  const ids = input.project.architecture.components.map((c) => c.id);
+  const inner = authorizerCauseOf(
+    { componentId: word.componentId, reason: word.id },
+    ids,
+  );
+  if (inner === undefined) return typeWord(input, { word, entries: reasons });
+  const outer = { componentId: word.componentId, id: AUTHORIZER_FAILED_REASON };
+  const cause = { componentId: inner.componentId, id: inner.reason };
+  return `${typeWord(input, { word: outer, entries: reasons })} (${inner.componentId}: ${typeWord(input, { word: cause, entries: reasons })})`;
 }
 
 /** Which of a type's IDs to word. */

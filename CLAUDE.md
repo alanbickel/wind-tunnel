@@ -19,6 +19,7 @@ Read `CONTRIBUTING.md` (the hub: setup, architecture rules, the rule headlines, 
 | write or change a doc, a guide, or an ADR | `docs/contributing/documentation.md` |
 | decide where new code goes | the "Where does my code go?" table in `docs/architecture/architecture-overview.md`, then the guide it names |
 | add a component type | CONTRIBUTING's "Adding a component type" |
+| add a starter template | CONTRIBUTING's "Adding a template" |
 | review a PR, or answer a review | `.claude/commands/pr-review.md` or `pr-address.md`, which say what else to read |
 
 ## While working

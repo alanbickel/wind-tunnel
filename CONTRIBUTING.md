@@ -59,6 +59,19 @@ Then the type touches these places, all in the same change:
 
 A test fails for a registered type missing any piece a test can find; the guide's [checklist](docs/architecture/component-definitions.md#writing-a-new-definition-checklist) says which test checks which, and what's left to the reviewer.
 
+## Adding a template
+
+A starter template is a project document that ships with the app, built to teach one lesson. Design it first, in its own section of [MVP design §7](docs/design/mvp-design.md#7-templates): what it models, each setting that isn't its type's default and why, and what it shows under each workload. Measure that with a prototype rather than guessing: add the JSON to the catalog locally and run `npm run simulate -- --template <id> --workload <id> --seed <n>` on each workload and on several seeds, and change one setting at a time. A template uses the same workloads as the others (`templates.test.ts` checks), so their results compare.
+
+Then it touches these places. They can land in a few PRs, in this order:
+
+1. **The template.** `src/adapters/templates/template-<x>.json`, and its entry in `BUNDLED_TEMPLATES` in [`bundled-template-catalog.ts`](src/adapters/templates/bundled-template-catalog.ts), whose order is the order users see. A later change to it that alters what users see in a run raises its `version`.
+2. **The lists of templates kept by hand.** The template ids in `templates.test.ts`, `make-account-of-default.test.ts`, and `bundled-template-catalog.test.ts` in `src/adapters/templates/`; `src/adapters/persistence/project-document-mapper.test.ts`; `details/workflow-outlines.test.ts` and `details/workload-details.test.ts`; `src/adapters/cli/simulate-command.test.ts`; and the `it.each` lists in `src/integration/` (`workload-list`, `details-tab`, `edit-settings`). The project its runs use goes in `src/adapters/templates/testing/scenario-runs.ts`.
+3. **Its runs and its lesson.** One file per run in `src/adapters/templates/runs/`, following [Tests](docs/contributing/testing.md)' rules for whole-template runs: the lunch rush on every seed in `SEEDS`, another workload only where it teaches something the lunch rush doesn't, and a variant run for each setting the lesson changes. The lesson is a scenario suite in `scenarios/` that the runs call, with loose thresholds, so it pins the lesson rather than one run's numbers.
+4. **Its findings.** A case for each run on the reading seed in `findings/findings-cases.ts`, a reading in [findings §1](docs/design/findings.md#1-hand-written-readings) that quotes the run's verdict, and the rejection reasons each run expects, in its file. A run with a finding gets a run-panel test in `src/integration/run-panel-findings.test.tsx`.
+5. **The snapshots.** Refresh the Details outlines (`src/adapters/templates/details/`), the CLI report (`src/adapters/cli/reports/template-<x>.txt`), and the findings reports, and read every new line: they're the template as a user sees it.
+6. **The docs.** MVP design §7's numbers, measured from the shipped template; a [fidelity](docs/design/fidelity.md) entry for each way a setting knowingly simplifies AWS; and anything surprising at scale in [AWS: Did you know?](docs/learning/aws-did-you-know.md). The docs in Tests' [Docs backed by tests](docs/contributing/testing.md#docs-backed-by-tests) change only if an excerpt they quote does.
+
 ## Tests and documentation
 
 - [Tests](docs/contributing/testing.md): where tests go, what makes a good one, and the docs that quote test output.

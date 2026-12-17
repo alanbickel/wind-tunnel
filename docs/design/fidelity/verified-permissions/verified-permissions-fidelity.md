@@ -73,3 +73,15 @@ Where Wind Tunnel's model of Amazon Verified Permissions differs from AWS. How t
 - **Evidence:** Documented: [quotas](https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/quotas.html), [authorization with Verified Permissions](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-authorization-with-avp.html).
 - **Skew:** Minor.
 - **To close:** nothing planned.
+
+#### AVP-7: Template C's authorizer doesn't retry a throttled call
+
+- **Status:** Open
+- **Kind:** Behavior
+- **Depends on:** findings that trace Lambda concurrency held by retries back to the throttled call they wait on; no Roadmap item yet.
+- **Checked:** 2026-12-17
+- **Wind Tunnel:** Template C's edge from its authorizer function to the policy store makes one attempt, so a throttled `IsAuthorizedWithToken` fails the request at once ([MVP design §7](../../mvp-design.md#template-c-serverless-api-with-an-authorizer)).
+- **AWS:** the Lambda authorizer that Verified Permissions sets up for an API calls it through an AWS SDK, which retries a throttling error: three attempts by default, backing off between them.
+- **Evidence:** Assumption that the authorizer uses the SDK's default retries; the SDK's retry behavior is Documented: [AWS SDKs retry behavior](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html).
+- **Skew:** Optimistic. In a prototype with the SDK's retries and the cache off, the authorizer's invocations held their Lambda slots while they backed off, the account's 1,000 ran out during the lunch rush, and the order handler was throttled too: a limit on authorization became an outage of every function in the account. The findings named Lambda concurrency first, without tying it to Verified Permissions or to the retries, so the template leaves the retries out to keep its lesson clear.
+- **To close:** give the edge the `aws-sdk-standard` preset once the findings explain that chain.

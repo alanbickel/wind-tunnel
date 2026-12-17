@@ -313,7 +313,7 @@ interface StepDocument {
 
 ## 7. Templates
 
-Both templates use the **same workloads**, so their results can be compared directly. Each workload has the same mix (80% *Get order*, 20% *Create order*) and seed 42; only the shape of the traffic differs. The lunch rush comes first, so it's the default.
+Every template uses the **same workloads**, so their results can be compared directly. Each workload has the same mix (80% *Get order*, 20% *Create order*) and seed 42; only the shape of the traffic differs. The lunch rush comes first, so it's the default.
 
 | Workload | Profile | Length | What it tests |
 |---|---|---|---|
@@ -402,6 +402,61 @@ The other two workloads split the templates differently: under the steady day bo
 | **Long rush: writes** | Same as the response | Answered within 114 ms (p99), but land 32.6 s later (p99), past API Gateway's 29 s timeout |
 
 Under the long rush, Template B degrades without failing: a finding for it is a warning, not an error. It's also the only workload that would catch a read capacity too small to last a long peak: with `readUnitsPerSec` cut to 1,500 and *Get order*'s read strongly consistent, so each read takes a whole unit ([findings §1.7](findings.md#17-variant-template-b-long-rush-read-capacity-cut-to-1500-a-second-failing)), the lunch rush still fails nothing, because the 5 s burst bucket covers its 20 s peak, but the long rush empties the bucket. Reads then fail as `orders-read: throttled` after their retries, and `fn-api` throttles too, because its invocations hold their concurrency while they wait to retry. Findings §1.7 explains the run.
+
+### Template C: "Serverless API with an authorizer"
+
+An API whose bottleneck is authorization, and whose fix is the authorizer's cache. It's the path Verified Permissions sets up when a policy store is linked to an API and a Cognito user pool: API Gateway sends each request's token to a Lambda authorizer, which asks Verified Permissions (`IsAuthorizedWithToken`) whether to allow it. A policy store answers 200 of those a second (AVP-1), a tenth of the lunch rush's peak.
+
+```mermaid
+flowchart LR
+    U((Users)) --> API[API Gateway]
+    API -->|authorizer, cache off| AUTH[Lambda: fn-authorizer]
+    AUTH --> AVP[Verified Permissions: policy-store<br/>200 token checks/s]
+    API --> FN[Lambda: fn-orders]
+    FN --> DDB[(DynamoDB: orders-table)]
+    POOL[Cognito: user-pool]
+```
+
+- *Get order:* api → fn-authorizer → policy-store (`is-authorized-with-token`), then api → fn-orders → orders-table (read)
+- *Create order:* the same authorizer, then api → fn-orders → orders-table (write)
+
+The authorizer is API Gateway's first call, with the authorizer role ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md)). The integration behind it is one function and a table with capacity to spare, so the only limit a run reaches is Verified Permissions'.
+
+**The user pool is on the canvas, but no workflow calls it.** Users sign in once a session, and each request's token is checked by Verified Permissions, not by the pool, so a request sends the pool nothing. These workloads have no sign-in workflow; the pool's own quota (120 sign-ins a second per account) is a lesson for a workload that has one.
+
+**The template ships with the cache off,** so a run shows the problem. Each authorizer step carries API Gateway's cache with `ttlSeconds` 0, which turns it off, and `hitRatio` 0.99, so turning it on means only setting the TTL to 120 s, the TTL of the authorizer Verified Permissions sets up. Until a user can do that in the app ([#450](https://github.com/alanbickel/wind-tunnel/issues/450)), a variant run does it.
+
+**Expected behavior:** With the cache off, every request calls Verified Permissions. At 200 requests a second it's at its limit already, and during the spike it refuses nine calls in ten. API Gateway fails each such request as `authorizer-failed`, with the throttle as its cause, and the finding's fixes lead with the cache. With the cache on, a cached decision skips both the authorizer's invocation and its Verified Permissions call ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)), so about 50 calls a second reach Verified Permissions at most, and nothing fails.
+
+> **Key concept: a cache needs a margin for its warm-up.** At the peak, 2,000 requests a second against a limit of 200 means the cache must answer nine lookups in ten. A 90% hit ratio isn't enough, though: the cache starts empty, and every caller's first request misses. Those first requests crowd into the ramp, so misses run well above the steady rate just when traffic climbs.
+
+#### Template C's settings
+
+The template is `src/adapters/templates/template-c.json`. Components use their type's defaults except where noted:
+
+| Setting | Value | Why |
+|---|---|---|
+| Authorizer cache `ttlSeconds` | 0 (off); 120 in the cache-on variant | Ships off so the run shows the problem. 120 s is the TTL of the authorizer Verified Permissions sets up for an API (Documented: [policy stores linked to an API and a user pool](https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html)) |
+| Authorizer cache `hitRatio` | 0.99 | One request in a hundred misses: each signed-in user makes about 100 requests in 2 minutes, about one a second at the peak, a chatty client such as one polling for its order's status. Tried in a prototype: 0.95 still failed 12% of the cache-on lunch rush during the cache's warm-up, because the ratio sets the number of distinct callers (about 7,000) and each one's first request misses during the ramp; 0.98 cleared the lunch rush but failed 117 requests in the long rush's warm-up, whose higher mean rate gives it more callers. At 0.99, Verified Permissions' bucket was never more than 29% drawn on any workload or seed |
+| fn-authorizer `computeTime` | lognormal, median 5 ms, p99 20 ms | Assumption: the authorizer only reads the token and forwards it; its time is its Verified Permissions call |
+| fn-authorizer → policy-store edge | 1 attempt, 5 s timeout | AVP-7: in AWS the authorizer's SDK retries a throttle, which this template leaves out |
+| API Gateway → Lambda edges | 1 attempt, 29 s timeout | As Templates A and B (APIGW-3, ENG-5) |
+| orders-table | 2,500 read and 500 write units a second, 5 s burst, as Template B's orders-read | Capacity to spare at the peak: 1,600 reads and 400 writes a second |
+| Account group | Every component in one account, `prod` | The authorizer and the handler share the account's Lambda concurrency (1,000), as they do in AWS. At the peak they hold about 110 slots |
+
+#### What Template C shows
+
+A prototype of the template, on seed 42. The implementing issue records the shipped template's numbers here, and `src/adapters/templates/scenarios/` asserts the lessons with loose thresholds on three seeds.
+
+| | Cache off (as shipped) | Cache on (variant) |
+|---|---|---|
+| **Lunch rush: failed requests** | 82% (53,898), all `API Gateway: authorizer-failed (policy-store: throttled)`, from 11 s to 52 s | 0 |
+| **Lunch rush: Verified Permissions** | Its bucket out in every second of the spike; up to 318 calls a second asked of 200 | At most 50 of 200 tokens drawn; 98% of lookups hit (all the misses are each caller's first) |
+| **Lunch rush: user-facing p99** | About 194 ms, of the requests that succeed | About 114 ms: a hit skips the authorizer's invocation |
+| **Steady day** | At the limit: 200 requests a second against 200. Seed 42 fails 3 requests at 56–57 s; seeds 7 and 1,234 fail none, with the bucket up to about 50% drawn | No failures; after the first second, at most 3 of the bucket's 200 tokens drawn |
+| **Long rush** | 85% failed, as the lunch rush but longer. No run is recorded: it adds nothing the lunch rush doesn't show | No failures in the prototype; no run is recorded |
+
+The steady day with the cache off is a lesson of its own: calm traffic already uses the whole quota, so there's no headroom, and whether a second throttles is down to chance. Lambda concurrency never comes near its limit (about 110 of 1,000), so the finding is Verified Permissions', not the authorizer function's.
 
 ## 8. Testing strategy
 

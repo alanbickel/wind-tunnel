@@ -76,8 +76,22 @@ export function authorizerCauseOf(
 }
 
 /**
+ * The cause as the component that refused it: the authorizer's component
+ * and reason, for a failed authorizer; any other cause unchanged.
+ */
+export function refusedCause(
+  cause: FailureCause,
+  componentIds: readonly string[],
+): FailureCause {
+  const inner = authorizerCauseOf(cause, componentIds);
+  return inner === undefined ? cause : { ...cause, ...inner };
+}
+
+/**
  * The causes at the component that are its own rejections; the engine's
  * failures at the component, a timeout or a failed authorizer, don't count.
+ * Pass `RunCauses.refusedRequests` to count, as the component's own, the
+ * requests its refusals failed through an authorizer.
  */
 export function rejectionCauses(
   causes: readonly FailureCause[],
@@ -100,6 +114,12 @@ export function failedWithRejections(
 /** Every cause of failed requests and of failed deliveries so far. */
 export interface RunCauses {
   readonly requests: readonly FailureCause[];
+  /**
+   * The same causes as the component that refused them (`refusedCause`):
+   * a failed authorizer's at the authorizer's component. Deliveries have no
+   * such list: an authorizer guards only requests (ADR-0029).
+   */
+  readonly refusedRequests: readonly FailureCause[];
   readonly deliveries: readonly FailureCause[];
 }
 
@@ -109,20 +129,29 @@ export interface EndedByRejections {
   readonly deliveries: number;
 }
 
-/** The requests and deliveries that failed with the component's rejections. */
+/**
+ * The requests and deliveries that failed with the component's rejections,
+ * those that failed through an authorizer included.
+ */
 export function endedByRejections(
   causes: RunCauses,
   componentId: string,
 ): EndedByRejections {
   return {
-    requests: failedWithRejections(causes.requests, componentId),
+    requests: failedWithRejections(causes.refusedRequests, componentId),
     deliveries: failedWithRejections(causes.deliveries, componentId),
   };
 }
 
 /** Both kinds of cause, each read in one pass over the snapshots. */
 export function runCauses(run: RunSoFar): RunCauses {
-  return { requests: failureCauses(run), deliveries: deliveryCauses(run) };
+  const requests = failureCauses(run);
+  const componentIds = run.project.architecture.components.map((c) => c.id);
+  return {
+    requests,
+    refusedRequests: requests.map((c) => refusedCause(c, componentIds)),
+    deliveries: deliveryCauses(run),
+  };
 }
 
 /**

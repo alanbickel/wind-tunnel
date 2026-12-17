@@ -1,5 +1,10 @@
 import { runFinished, type RunSoFar } from "../../run-so-far";
-import { accountLimitName, isAccountRef, limitUseIn } from "../limit-ref";
+import {
+  accountLimitName,
+  isAccountRef,
+  limitUseIn,
+  type LimitRef,
+} from "../limit-ref";
 import type { FailureCause } from "./failure-causes";
 import type { RefusedLimit } from "./limit-refused";
 import type {
@@ -54,10 +59,19 @@ function peakAfter({
   const peak = Math.max(...peaks);
   return {
     kind: "limit-peaked-after",
-    componentId: cause.componentId,
+    componentId: ownerOf(ref, cause),
     limitName: use.name,
     account: isAccountRef(ref) ? accountLimitName(run.project, ref) : undefined,
     limit: { kind: use.kind, limit: use.limit },
     peak,
   };
+}
+
+/**
+ * The component whose limit it is: the refusing component, not the API a
+ * failed authorizer's cause is at. An account's limit is worded by the
+ * account, so the cause's component stands in.
+ */
+function ownerOf(ref: LimitRef, cause: FailureCause): string {
+  return isAccountRef(ref) ? cause.componentId : ref.componentId;
 }

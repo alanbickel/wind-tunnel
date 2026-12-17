@@ -453,7 +453,7 @@ A prototype of the template, on seed 42. The implementing issue records the ship
 | **Lunch rush: failed requests** | 82% (53,898), all `API Gateway: authorizer-failed (policy-store: throttled)`, from 11 s to 52 s | 0 |
 | **Lunch rush: Verified Permissions** | Its bucket out in every second of the spike; up to 318 calls a second asked of 200 | At most 50 of 200 tokens drawn; 98% of lookups hit (all the misses are each caller's first) |
 | **Lunch rush: user-facing p99** | About 194 ms, of the requests that succeed | About 114 ms: a hit skips the authorizer's invocation |
-| **Steady day** | At the limit: 200 requests a second against 200. Seed 42 fails 3 requests at 56–57 s; seeds 7 and 1,234 fail none, with the bucket up to about 50% drawn | No failures; after the first second, at most 3 of the bucket's 200 tokens drawn |
+| **Steady day** | At the limit: 200 requests a second against 200. Seed 42 fails 3 requests at 56–57 s; seeds 7 and 2026 fail none, with the bucket up to about 55% drawn | No failures; after the first second, at most 3 of the bucket's 200 tokens drawn |
 | **Long rush** | 85% failed, as the lunch rush but longer. No run is recorded: it adds nothing the lunch rush doesn't show | No failures in the prototype; no run is recorded |
 
 The steady day with the cache off is a lesson of its own: calm traffic already uses the whole quota, so there's no headroom, and whether a second throttles is down to chance. Lambda concurrency never comes near its limit (about 110 of 1,000), so the finding is Verified Permissions', not the authorizer function's.

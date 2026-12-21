@@ -360,6 +360,21 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
       expect(rows.length).toBeGreaterThanOrEqual(snapshots.length);
     });
 
+    // Fails if a component's steps cost differently while they run the same
+    // action, such as a write misparsed as a read: the token-cost check below
+    // leaves such a component out, so this is where the mismatch shows. Only a
+    // component with several actions (Template C's orders-table) may differ.
+    it("leaves a component out of the token-cost check only if its steps run different actions", () => {
+      for (const id of mixedCosts(project)) {
+        const actions = new Set(
+          [...stepsOf(project)]
+            .filter(({ step }) => step.componentId === id)
+            .map(({ step }) => step.action),
+        );
+        expect(actions.size, id).toBeGreaterThan(1);
+      }
+    });
+
     // Fails if a rate limit, a component's or its account's, stops counting
     // admitted requests' costs as tokens taken, or a request's cost differs
     // from AWS's: a DynamoDB read charged a whole unit, as before DDB-1

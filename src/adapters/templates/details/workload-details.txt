@@ -74,6 +74,44 @@ Profile (time in s, rate in requests/s)
   140  2000
   150  200
 
+Template C: Serverless API with an authorizer
+
+Lunch rush, 20 s at 2,000 requests/s
+Duration: 60 s. Seed: 42.
+Mix
+  Get order  weight 80  80.0%
+  Create order  weight 20  20.0%
+  Shares total 100%
+Profile (time in s, rate in requests/s)
+  0  200
+  10  200
+  20  2000
+  40  2000
+  50  200
+
+Steady day, 200 requests/s
+Duration: 60 s. Seed: 42.
+Mix
+  Get order  weight 80  80.0%
+  Create order  weight 20  20.0%
+  Shares total 100%
+Profile (time in s, rate in requests/s)
+  0  200
+  60  200
+
+Long rush, 2 min at 2,000 requests/s
+Duration: 200 s. Seed: 42.
+Mix
+  Get order  weight 80  80.0%
+  Create order  weight 20  20.0%
+  Shares total 100%
+Profile (time in s, rate in requests/s)
+  0  200
+  10  200
+  20  2000
+  140  2000
+  150  200
+
 A hand-broken workload
 
 Steady day, broken

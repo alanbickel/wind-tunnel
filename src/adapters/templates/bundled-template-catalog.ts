@@ -9,6 +9,7 @@ import type {
 import { loadProject } from "../persistence/load-project";
 import templateA from "./template-a.json";
 import templateB from "./template-b.json";
+import templateC from "./template-c.json";
 
 /** A template document that ships with the app, and its version. */
 export interface BundledTemplate {
@@ -25,6 +26,7 @@ export interface BundledTemplate {
 export const BUNDLED_TEMPLATES: readonly BundledTemplate[] = [
   { version: 1, document: templateA },
   { version: 1, document: templateB },
+  { version: 1, document: templateC },
 ];
 
 export interface BundledTemplateCatalogDependencies {

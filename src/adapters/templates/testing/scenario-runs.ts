@@ -5,6 +5,7 @@ import { componentIn } from "../../../domain/metrics/testing/snapshot-lookups";
 import type { Project } from "../../../domain/model/project";
 import templateA from "../template-a.json";
 import templateB from "../template-b.json";
+import templateC from "../template-c.json";
 import { loadTemplate } from "./run-template";
 
 // Shared by the files in `../runs/`, each of which runs one template and
@@ -23,6 +24,7 @@ export const READING_SEED = SEEDS[0] ?? 42;
 
 export const projectA = loadTemplate(templateA);
 export const projectB = loadTemplate(templateB);
+export const projectC = loadTemplate(templateC);
 
 /** A stretch of a run, in whole seconds from its start. */
 export interface Phase {

@@ -1,20 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createAwsComponentRegistry } from "../../domain/components/aws";
-import { loadProject } from "../persistence/load-project";
 import { BUNDLED_PROJECTS } from "./testing/bundled-projects";
 
-const registry = createAwsComponentRegistry();
 const [first, ...others] = BUNDLED_PROJECTS;
 if (first === undefined) throw new Error("no bundled templates");
 
-describe.each(BUNDLED_PROJECTS)("$id", ({ document, record }) => {
-  // Fails if the template breaks any project check, e.g. two of its Lambdas
-  // share a name, so no project made from it could open.
-  it("loads through every validation stage", () => {
-    const result = loadProject(document, registry);
-    if (!result.ok) throw new Error(JSON.stringify(result.issues, null, 2));
-  });
-
+// That every template loads through every validation stage is checked where
+// `BUNDLED_PROJECTS` is built, which throws on an invalid template.
+describe.each(BUNDLED_PROJECTS)("$id", ({ record }) => {
   // Fails if a component of the template has no position in its layout, or
   // the layout places one the architecture doesn't have.
   it("places every component on the canvas", () => {

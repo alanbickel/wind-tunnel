@@ -222,3 +222,40 @@ export const LONG_RUSH_10_CONNECTIONS: FindingsCase = {
     { key: cause },
   ],
 };
+
+// findings.md §1.9 to §1.11: Template C. Every request asks Verified
+// Permissions through the authorizer, so the policy store's throttle fails
+// requests at API Gateway, as authorizer-failed with the refusal in
+// brackets (#457). The drained bucket shows as a note of its own, not
+// beneath the failure as in §1.7: `linkCauses` nests a note under a
+// failure of the component it explains, and the failure is API Gateway's,
+// not policy-store's (#465).
+const authorizerThrottled = failedRequests(
+  "api",
+  "authorizer-failed (policy-store: throttled)",
+);
+const quotaDrained = bucketDrained("policy-store", "isAuthorizedWithTokenRate");
+
+export const TEMPLATE_C_LUNCH_RUSH: FindingsCase = {
+  name: "Template C, lunch rush",
+  reading: "1.9",
+  findings: [
+    { key: authorizerThrottled },
+    { key: quotaDrained, causeFromMs: 7_000 },
+  ],
+};
+
+export const TEMPLATE_C_LUNCH_RUSH_CACHE_ON: FindingsCase = {
+  name: "Template C, lunch rush, cache on",
+  reading: "1.10",
+  findings: [],
+};
+
+export const TEMPLATE_C_STEADY_DAY: FindingsCase = {
+  name: "Template C, steady day",
+  reading: "1.11",
+  findings: [
+    { key: authorizerThrottled },
+    { key: quotaDrained, causeFromMs: 0 },
+  ],
+};

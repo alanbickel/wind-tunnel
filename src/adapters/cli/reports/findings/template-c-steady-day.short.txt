@@ -1,0 +1,14 @@
+Verdict: 4 of 12,101 answered requests failed
+
+1. 4 requests failed with API Gateway: authorizer-failed (policy-store: throttled)
+   - that's 0.0% of the 12,101 answered
+   - the most in one second was 3, ending at 57 s
+   - policy-store's isAuthorizedWithTokenRate bucket ran out
+   - every attempt policy-store refused failed a request
+   - the last failure was at 57 s, with none in the 3 s after it
+   - after the last failure, policy-store's isAuthorizedWithTokenRate peaked at 195 of 200 tokens drawn
+
+2. policy-store's isAuthorizedWithTokenRate bucket drained from 0 s and ran out by 56 s
+   - requests took 203 tokens a second on average, against a refill of 200
+   - its burst of 200 tokens lasted at most 56 s
+   - at that flow, a full bucket empties in about 73.7 s

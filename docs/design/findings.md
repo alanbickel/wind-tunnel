@@ -27,7 +27,7 @@ Read this index, then only the section you need.
 
 A claim about AWS uses the levels in [fidelity.md](fidelity.md#how-to-read-an-entry): **Documented** (with a link, checked 2026-10-21), **Observed** (with its source), or **Assumption**. A claim about what a change *would do in Wind Tunnel* is Observed, with the test or run that shows it. A fix with no source is an assumption and says so. Where a known difference from AWS could change a sentence, the fidelity entry is named.
 
-All runs are seed 42, from `npm run simulate -- --template <id> --workload <id>`. The scenario suites in `src/adapters/templates/scenarios/` check the same lessons on three seeds.
+All runs are seed 42, from `npm run simulate -- --template <id> --workload <id>`. The scenario suites in `src/adapters/templates/scenarios/` check the same lessons on three seeds, except Template C's steady day (§1.11).
 
 ## 1. Hand-written readings
 
@@ -151,6 +151,39 @@ Lambda's concurrency and request rate are the account's, shared by fn-api and fn
 The run also gets §1.4's backlog note. The note above doesn't explain it, though the failures added to it: the metrics can't say which deliveries were redelivered messages (§2.3).
 
 **The long rush.** Under the long rush, the same change makes 445 deliveries fail (442 messages), from 16 s to 185 s, and the run is **Degraded** by §1.5's late-writes warning, which now quotes a slowest delivery of 59.8 s, not 32.8 s: every delivery slower than 33.4 s was of a message that had failed. The warning is right, but no detector can link the two (§2.3). The per-second counts also don't line up even when every refusal is a delivery's, because a delivery fails a moment after its refusal: orders-db refused 2 attempts in the second ending at 119 s, and orders-queue counted 1 failed delivery in it and 1 in the next. [snapshots: orders-db `rejected`, orders-queue `asyncFailed`]
+
+### 1.9 Template C, lunch rush: failing
+
+> **Failing.** 53,898 of 65,960 answered requests failed (81.7%); 14 were still in progress when the run ended.
+
+1. **What, where, when.** From 11 s to 52 s, 53,898 requests failed with `API Gateway: authorizer failed: policy-store: throttled`: 43,292 *Get order* and 10,606 *Create order*, up to 1,880 in the second ending at 32 s. Every request calls the authorizer before its handler, and the authorizer asks policy-store, so a refusal there fails the request at API Gateway, with the refusal in brackets. [totals: Failures; policy-store `rejected` 53,898 = the workflows' failures] [snapshots: the failing seconds]
+2. **The limit.** policy-store's `IsAuthorizedWithToken` quota is a bucket of 200 tokens refilled at 200 a second ([AVP-1](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-1-each-rates-burst-is-one-second-of-requests)), and it had less than one token left in every failing second. At the peak (20–40 s), 2,002 calls a second arrived and 1,802 (90%) were refused. [snapshots: `isAuthorizedWithTokenRate`; policy-store `arrivals` and `rejected`, means over the seconds ending 21–40 s] [config: `isAuthorizedWithTokenPerSec` 200]
+3. **Why: the cause started 4 s earlier.** The bucket was last full at 7 s; from then the ramp took 237 tokens a second against the refill of 200, and it ran out in the second ending at 12 s. That's the second finding, a note. It shows at the top level, not beneath the failure as §1.7's does, because the failure is API Gateway's and the note is policy-store's ([#465](https://github.com/alanbickel/wind-tunnel/issues/465)). [snapshots: `current`, `takenPerSec`]
+4. **Not the authorizer's function.** The account's Lambda concurrency, which fn-authorizer shares with fn-orders, peaked at 105 of 1,000. The authorizer ran and returned the policy store's refusal; nothing in Lambda ran out. [totals: Limits]
+5. **Latency of what succeeded.** p99 185 ms for *Get order* and 260 ms for *Create order*; failures were quick, so the failure rate carries the lesson. [totals: Workflows]
+6. **Recovery.** The last failure was in the second ending at 52 s, and none followed in the 8 s after it. [snapshots]
+7. **Fix, in Wind Tunnel.** Turn the authorizer's cache on: at a TTL of 120 s, nothing fails (§1.10). **Observed:** `auth-path.suite.ts`, "serves every request without a failure".
+8. **Fixes in AWS, and what would change this.** The advice is the catalog's (`api-gateway-advice.ts` first: the authorizer's result cache), then Verified Permissions' (raise the quota, cache decisions). [AVP-7](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-7-template-cs-authorizer-doesnt-retry-a-throttled-call): the authorizer Verified Permissions sets up retries a throttle through the AWS SDK, so in AWS fewer requests would fail, but each retry holds the authorizer's Lambda slot, and a spike can use up the account's concurrency and throttle the handlers too (sentence 4 is optimistic). [APIGW-6](fidelity/api-gateway/api-gateway-fidelity.md#apigw-6-two-methods-behind-one-authorizer-have-two-caches). Learn more: [An authorizer that asks Verified Permissions caps your API at 200 requests a second](../learning/aws-did-you-know.md#an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second).
+
+### 1.10 Variant: Template C, lunch rush, authorizer cache on: healthy
+
+Template C's fix, as a test builds it: both authorizer steps' cache with a `ttlSeconds` of 120, the TTL of the authorizer Verified Permissions sets up (`withAuthorizerCacheTtl`). To reproduce, set each `cache.ttlSeconds` in `template-c.json` to 120 (don't commit it) and run the lunch rush.
+
+> **Healthy.** All 65,964 answered requests succeeded; 10 were still in progress when the run ended.
+> Closest to failing: policy-store isAuthorizedWithTokenRate, at most 55 of 200 tokens drawn (27.4%) from 0 s to 1 s, while fn-authorizer had 57 cold starts; at most 54 of 200 tokens drawn (26.7%) in the seconds without cold starts; its busiest second took 206 tokens, against a refill of 200 a second.
+
+1. **What changed.** 98% of the authorizer caches' lookups hit, so policy-store got 1,345 calls instead of §1.9's 65,970. Every miss was a key's first lookup or one whose call was still in flight; none expired, since the 120 s TTL outlasts the 60 s run. [totals: Caches; policy-store `arrivals`]
+2. **The headroom line.** The busiest second took 206 tokens, over the refill, but the bucket started full, so it was never more than 55 tokens down. [snapshots: `isAuthorizedWithTokenRate`]
+3. **Latency.** p99 114 ms for *Get order* and 108 ms for *Create order*, against §1.9's 185 ms and 260 ms: a hit skips the authorizer's invocation and its call. [totals: Workflows]
+
+### 1.11 Template C, steady day: failing
+
+> **Failing.** 4 of 12,101 answered requests failed (0.0%); 15 were still in progress when the run ended.
+
+1. **What, where, when.** 4 *Get order* requests failed with `API Gateway: authorizer failed: policy-store: throttled`, from 55 s to 57 s, 3 of them in the second ending at 57 s. Any failed request makes a run failing (§3.2), even when the share rounds to 0.0%. [totals: Failures] [snapshots]
+2. **Why: no headroom.** The steady day sends 200 requests a second against the quota's 200. From the start, requests took 203 tokens a second on average, so the bucket drained slowly and ran out in the second ending at 56 s. The note says so, at the top level as in §1.9. [snapshots: `isAuthorizedWithTokenRate`] [config]
+3. **Down to chance.** At the quota, whether a second throttles depends on how the requests fall. On seeds 7 and 2026 nothing fails, and the bucket is at most about half drawn (96 and 101 of 200). **Observed:** runs of those seeds; no test checks them. The lesson is checked on seed 42 only (`template-c-steady-day.test.ts`), because two known gaps decide these few failures: [AVP-1](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-1-each-rates-burst-is-one-second-of-requests) (the bucket's size is an assumption) and [AVP-7](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-7-template-cs-authorizer-doesnt-retry-a-throttled-call) (in AWS, the SDK would retry them).
+4. **Fix.** The cache, as in §1.10: with it on, nothing fails, and after the first second at most 3 of the bucket's 200 tokens are drawn. **Observed:** a run of the variant; no test checks it.
 
 ## 2. Detectors
 

@@ -1,0 +1,4 @@
+Healthy. All 65,964 answered requests succeeded; 10 were still in progress when the run ended.
+Closest to failing: policy-store isAuthorizedWithTokenRate, at most 55 of 200 tokens drawn (27.4%) from 0 s to 1 s, while fn-authorizer had 57 cold starts; at most 54 of 200 tokens drawn (26.7%) in the seconds without cold starts; its busiest second took 206 tokens, against a refill of 200 a second.
+
+None.

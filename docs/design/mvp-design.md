@@ -448,17 +448,17 @@ The template is `src/adapters/templates/template-c.json`. Components use their t
 
 #### What Template C shows
 
-A prototype of the template, on seed 42. The implementing issue records the shipped template's numbers here, and `src/adapters/templates/scenarios/` asserts the lessons with loose thresholds on three seeds.
+The shipped template, on seed 42 ([findings §1.9 to §1.11](findings.md#19-template-c-lunch-rush-failing)). `src/adapters/templates/scenarios/auth-path.suite.ts` asserts the lessons with loose thresholds: the lunch rush's on three seeds, and the steady day's on seed 42 only, because two known fidelity gaps ([AVP-1](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-1-each-rates-burst-is-one-second-of-requests), [AVP-7](fidelity/verified-permissions/verified-permissions-fidelity.md#avp-7-template-cs-authorizer-doesnt-retry-a-throttled-call)) decide its few failures.
 
 | | Cache off (as shipped) | Cache on (variant) |
 |---|---|---|
-| **Lunch rush: failed requests** | 82% (53,898), all `API Gateway: authorizer-failed (policy-store: throttled)`, from 11 s to 52 s | 0 |
-| **Lunch rush: Verified Permissions** | Its bucket out in every second of the spike; every request calls it, so at the 2,000 a second peak 1,800 of 2,000 calls (90%) are refused, and over the run 53,898 of about 66,000 (82%) | At most 50 of 200 tokens drawn; 98% of lookups hit (all the misses are each caller's first) |
-| **Lunch rush: user-facing p99** | About 194 ms, of the requests that succeed | About 114 ms: a hit skips the authorizer's invocation |
-| **Steady day** | At the limit: 200 requests a second against 200. Seed 42 fails 3 requests at 56–57 s; seeds 7 and 2026 fail none, with the bucket up to about 55% drawn | No failures; after the first second, at most 3 of the bucket's 200 tokens drawn |
-| **Long rush** | 85% failed, as the lunch rush but longer. No run is recorded: it adds nothing the lunch rush doesn't show | No failures in the prototype; no run is recorded |
+| **Lunch rush: failed requests** | 82% (53,898), all `API Gateway: authorizer failed: policy-store: throttled`, from 11 s to 52 s | 0 |
+| **Lunch rush: Verified Permissions** | Its bucket out in every second of the spike; every request calls it, so at the 2,000 a second peak 1,800 of 2,000 calls (90%) are refused, and over the run 53,898 of 65,970 (82%) | At most 55 of 200 tokens drawn; 98% of lookups hit (every miss is a key's first lookup, or one whose call is in flight) |
+| **Lunch rush: user-facing p99** | 185 ms (*Get order*) and 260 ms (*Create order*), of the requests that succeed | 114 ms and 108 ms: a hit skips the authorizer's invocation |
+| **Steady day** | At the limit: 200 requests a second against 200. Seed 42 fails 4 requests from 55 s to 57 s; seeds 7 and 2026 fail none, with the bucket up to about half drawn | No failures; after the first second, at most 3 of the bucket's 200 tokens drawn |
+| **Long rush** | 85% failed, as the lunch rush but longer. No run is recorded: it adds nothing the lunch rush doesn't show | No failures; no run is recorded |
 
-The steady day with the cache off is a lesson of its own: calm traffic already uses the whole quota, so there's no headroom, and whether a second throttles is down to chance. Lambda concurrency never comes near its limit (about 110 of 1,000), so the finding is Verified Permissions', not the authorizer function's.
+The steady day with the cache off is a lesson of its own: calm traffic already uses the whole quota, so there's no headroom, and whether a second throttles is down to chance. Lambda concurrency never comes near its limit (at most 105 of 1,000 in the lunch rush), so the finding is Verified Permissions', not the authorizer function's.
 
 ## 8. Testing strategy
 

@@ -18,6 +18,7 @@ import { RUN_TIMEOUT_MS } from "../adapters/templates/testing/run-template";
 import {
   projectA,
   projectB,
+  projectC,
 } from "../adapters/templates/testing/scenario-runs";
 import type {
   SimulationOutcome,
@@ -246,6 +247,71 @@ describe("the run panel's findings, Template A, lunch rush", () => {
     expect(runStatus()).toBe(
       "Finished Lunch rush, 20 s at 2,000 requests/s. Failing.",
     );
+  });
+});
+
+/** The fixes the run's explanation lists under Try, in order. */
+function tryFixes(): string[] {
+  const explanation = screen.getByRole("region", { name: /^Run: / });
+  const tryList = within(explanation).getByRole("heading", { name: "Try" })
+    .nextElementSibling as HTMLElement;
+  return within(tryList)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+}
+
+describe("the run panel's findings, Template C, lunch rush", () => {
+  let cli: PanelRun;
+  beforeAll(async () => {
+    cli = await runInPanel({ project: projectC, workloadName: "Lunch rush" });
+  }, RUN_TIMEOUT_MS);
+  afterAll(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  // Fails if the panel words the verdict or a finding other than the CLI.
+  it("says what the CLI says", () => {
+    expect(panelVerdict()).toBe(cli.cliVerdict);
+    expect(panelSummaries()).toEqual(cli.cliSummaries);
+  });
+
+  // Fails if the failure stops naming the policy store's throttle inside
+  // the authorizer's, or API Gateway's advice for authorizer-failed stops
+  // coming first, so Try no longer leads with the template's fix.
+  it("is failing at the authorizer, and Try leads with the authorizer's cache", () => {
+    expect(verdictRegion().querySelector("h4")?.textContent).toBe("Failing");
+    expect(findingItem("1").querySelector("p")?.textContent).toMatch(
+      /^1\. Failure: 53,898 requests failed with API Gateway: authorizer-failed \(policy-store: throttled\)/,
+    );
+    expect(tryFixes()[0]).toMatch(/turn the authorizer's result cache on/);
+  });
+});
+
+describe("the run panel's findings, Template C, steady day", () => {
+  let cli: PanelRun;
+  beforeAll(async () => {
+    cli = await runInPanel({ project: projectC, workloadName: "Steady day" });
+  }, RUN_TIMEOUT_MS);
+  afterAll(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  // Fails if the panel words the verdict or a finding other than the CLI,
+  // or reads a run with a handful of failures as anything but failing.
+  it("is failing, with the authorizer failure first and the drained bucket after it", () => {
+    expect(panelVerdict()).toBe(cli.cliVerdict);
+    expect(panelSummaries()).toEqual(cli.cliSummaries);
+    expect(verdictRegion().querySelector("h4")?.textContent).toBe("Failing");
+    expect(panelSummaries()).toEqual([
+      expect.stringMatching(
+        /^1\. Failure: 4 requests failed with API Gateway: authorizer-failed/,
+      ),
+      expect.stringMatching(
+        /^2\. Note: policy-store's isAuthorizedWithTokenRate bucket drained/,
+      ),
+    ]);
   });
 });
 

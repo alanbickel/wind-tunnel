@@ -1,0 +1,237 @@
+Serverless API with an authorizer (template-c)
+Workload: Lunch rush, 20 s at 2,000 requests/s (lunch-rush), 60 s, seed 42
+Events processed: 795,324
+
+Verdict
+=======
+Failing. 53,898 of 65,960 answered requests failed (81.7%); 14 were still in progress when the run ended.
+
+Findings
+========
+1. Failure: 53,898 requests failed with API Gateway: authorizer-failed (policy-store: throttled), from 11 s to 52 s.
+   - That's 43,292 Get order and 10,606 Create order requests, 81.7% of the 65,960 answered.
+   - The most in one second was 1,880, in the second ending at 32 s.
+   - policy-store's isAuthorizedWithTokenRate bucket, which holds 200 tokens, had less than one left in every second with these failures.
+   - policy-store refused 53,898 attempts, and each one failed a request.
+   - The last failure was in the second ending at 52 s, and none followed in the 8 s after it.
+   - After it, policy-store's isAuthorizedWithTokenRate peaked at 194 of 200 tokens drawn.
+   Fixes:
+   - In AWS: Look at the authorizer's failure, in brackets, for what refused. Then turn the authorizer's result cache on, or lengthen its TTL (300 s by default, up to 3,600 s): a cached answer skips the authorizer's invocation and everything it calls, so fewer requests reach what refused. (Documented: Configure an API Gateway Lambda authorizer, https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html; fidelity APIGW-6)
+   - In AWS: If the authorizer's function was throttled, give it reserved concurrency: no other function can use it, so the handlers it shares the account with can't take its slots, and every request needs it before any handler runs. (Documented: Configuring reserved concurrency, https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
+   - In AWS: Raise the quota: request a higher rate for this API in Service Quotas. The quotas are per policy store, and IsAuthorized and IsAuthorizedWithToken have one each, so raising one doesn't raise the other. (Documented: Quotas for Amazon Verified Permissions, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/quotas.html; fidelity AVP-1)
+   - In AWS: Cache decisions in the Lambda authorizer: the authorizer's cache answers a repeat request without calling Verified Permissions (120 seconds by default for an API-linked policy store), so a cached decision saves both the Lambda invocation and the call. (Documented: Policy stores linked to an API and a user pool, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html; fidelity AVP-1)
+   - In AWS: Look for ThrottlingException in latency, not only in errors: the AWS SDKs retry it as a throttling error, three attempts by default, so a request may only be slower. Give the calling edge the AWS SDK standard retries to see it here. (Documented: AWS SDKs retry behavior, https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html; fidelity ENG-2)
+   Learn more: docs/learning/aws-did-you-know.md#an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second
+
+2. Note: policy-store's isAuthorizedWithTokenRate bucket drained from 7 s and ran out in the second ending at 12 s.
+   - It was last full at 7 s. From then, requests took 237 tokens a second on average, against a refill of 200.
+   - Its burst of 200 tokens lasted between 4 s and 5 s.
+   - At that flow, a full bucket empties in about 5.4 s: burst ÷ (flow − refill). It runs out a little sooner, once it holds less than the next request costs.
+   Cause began at 7 s.
+   Fixes:
+   - In AWS: Raise the quota: request a higher rate for this API in Service Quotas. The quotas are per policy store, and IsAuthorized and IsAuthorizedWithToken have one each, so raising one doesn't raise the other. (Documented: Quotas for Amazon Verified Permissions, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/quotas.html; fidelity AVP-1)
+   - In AWS: Cache decisions in the Lambda authorizer: the authorizer's cache answers a repeat request without calling Verified Permissions (120 seconds by default for an API-linked policy store), so a cached decision saves both the Lambda invocation and the call. (Documented: Policy stores linked to an API and a user pool, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html; fidelity AVP-1)
+   - In AWS: Look for ThrottlingException in latency, not only in errors: the AWS SDKs retry it as a throttling error, three attempts by default, so a request may only be slower. Give the calling edge the AWS SDK standard retries to see it here. (Documented: AWS SDKs retry behavior, https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html; fidelity ENG-2)
+   Learn more: docs/learning/aws-did-you-know.md#an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second
+
+Workflows
+=========
+workflow      started     ok  failed  in progress  failed %  p50  p95  p99    max
+------------  -------  -----  ------  -----------  --------  ---  ---  ---  -----
+get-order      52,871  9,569  43,292           10     81.9%   73  114  185  1,301
+create-order   13,103  2,493  10,606            4     81.0%   70  114  260    902
+
+started = ok + failed + in progress. "in progress" requests had no answer yet when the run ended.
+"failed %" is of answered requests (ok + failed). Latencies are in ms, of ok requests.
+
+Failures
+========
+workflow      cause                                                    failed requests
+------------  -------------------------------------------------------  ---------------
+get-order     API Gateway: authorizer failed: policy-store: throttled           43,292
+create-order  API Gateway: authorizer failed: policy-store: throttled           10,606
+
+Each workflow's rows add up to its "failed" count above. The cause is the component and reason where the failure started; the callers it passed through count it as "failed" in Components.
+
+Components
+==========
+component      arrivals      ok  failed  rejected  unfinished  timeouts  p50  p99  peak busy  peak queue  other
+-------------  --------  ------  ------  --------  ----------  --------  ---  ---  ---------  ----------  -------------
+API Gateway      65,974  12,062  53,898         0          14         0   73  185        111           0
+fn-authorizer    65,972  12,068  53,898         0           6         0   21   66         57           0  coldStarts=57
+policy-store     65,970  12,068       0    53,898           4         0   12   50         13           0
+user-pool             0       0       0         0           0         0    -    -          0           0
+fn-orders        12,067  12,062       0         0           5         0   29  108         85           0  coldStarts=85
+orders-table     12,064  12,063       0         0           1         0    5   21         10           0
+
+arrivals = ok + failed + rejected + unfinished. "unfinished" work was still running or waiting when the run ended.
+"timeouts" isn't part of that sum: the caller stopped waiting, but the component still finished the work as ok or failed.
+Latencies are in ms (bucket upper bounds, up to 5% high), of ok work. "busy" is work running; "queue" is work waiting.
+Queues: "ok" counts messages accepted. Each is then delivered (async ok), waiting in the backlog, or being delivered.
+"async failed" counts failed deliveries, with their causes in parentheses; those messages go back to the backlog and are tried again.
+
+Limits
+======
+component           limit                      peak      of  unit          peak %  exhausted  busiest flow
+------------------  -------------------------  ----  ------  ------------  ------  ---------  ---------------------
+policy-store        isAuthorizedRate              0     200  tokens drawn    0.0%  -          0 of 200 per s
+policy-store        isAuthorizedWithTokenRate   200     200  tokens drawn   99.9%  yes        319 of 200 per s
+orders-table        readUnits                     1  12,500  tokens drawn    0.0%  -          127 of 2,500 per s
+orders-table        writeUnits                    3   2,500  tokens drawn    0.1%  -          77 of 500 per s
+prod's API Gateway  requestRate                   5   5,000  tokens drawn    0.0%  -          2,076 of 10,000 per s
+prod's Lambda       concurrency                 105   1,000  slots held     10.5%  -          -
+prod's Lambda       requestRate                   4  10,000  tokens drawn    0.0%  -          2,278 of 10,000 per s
+prod's Cognito      userAuthentication            0     120  tokens drawn    0.0%  -          0 of 120 per s
+
+"peak" is the most used at once during the run, against the limit in "of": slots held, or tokens drawn out of a full bucket.
+"peak %" rounds down. "exhausted" means the limit ran out: every slot held, or a request refused for want of tokens in the bucket, so a request arriving then waited or was rejected (see "peak queue" and "rejected" in Components).
+A rate limit's bucket refills at a steady rate. "busiest flow" is the busiest second's tokens taken, against that rate: above it, the bucket drains.
+
+Caches
+======
+owner        guards                    workflow      state     ttl (s)  ratio set  keys  lookups  hits  misses  cold  expired  in flight  share
+-----------  ------------------------  ------------  --------  -------  ---------  ----  -------  ----  ------  ----  -------  ---------  -----
+API Gateway  authorizer fn-authorizer  get-order     disabled        0      99.0%     -        0     0       0     0        0          0      -
+API Gateway  authorizer fn-authorizer  create-order  disabled        0      99.0%     -        0     0       0     0        0          0      -
+
+Each row is a cache guarding one call: "owner" holds it, and a hit answers the call without reaching "guards". hits + misses = lookups, and cold + expired + in flight = misses: each miss made the call.
+"share" is hits / lookups, rounded down, against the hit ratio set. A cache that is off looks nothing up, and every call is made.
+
+API Gateway's cache of authorizer fn-authorizer (get-order): Disabled: a TTL of 0 turns the cache off, as in AWS, so every call was made.
+
+API Gateway's cache of authorizer fn-authorizer (create-order): Disabled: a TTL of 0 turns the cache off, as in AWS, so every call was made.
+
+Workflows per second
+====================
+t (s)  started   ok  failed  in progress  get-order p99  create-order p99
+-----  -------  ---  ------  -----------  -------------  ----------------
+    1      224  190       0           34            840               902
+    2      172  192       0           14          1,241               119
+    3      201  201       0           14            128               122
+    4      191  188       0           17            145               110
+    5      181  183       0           15            152                96
+    6      170  169       0           16            138               115
+    7      194  199       0           11            152               118
+    8      210  204       0           17            119               126
+    9      189  188       0           18            131               137
+   10      198  205       0           11            132               115
+   11      275  250       0           36            145               108
+   12      492  333     171           24            132               123
+   13      647  203     441           27            142               110
+   14      830  200     630           27            138               125
+   15    1,006  199     795           39            125               115
+   16    1,185  197     987           40            132               136
+   17    1,378  206   1,170           42            132               143
+   18    1,487  196   1,282           51            132               102
+   19    1,774  201   1,581           43            194               115
+   20    1,922  200   1,693           72            125               141
+   21    1,990  200   1,805           57            152               127
+   22    1,989  199   1,793           54            176               112
+   23    1,957  201   1,754           56            133               113
+   24    2,041  195   1,837           65            145               132
+   25    1,953  206   1,762           50            138               116
+   26    1,945  198   1,739           58            114               123
+   27    2,010  199   1,805           64            125               111
+   28    2,003  201   1,809           57            180               182
+   29    1,959  199   1,757           60            145               108
+   30    2,044  203   1,838           63            145               159
+   31    1,981  197   1,778           69            119               105
+   32    2,076  202   1,880           63            145               122
+   33    2,015  201   1,828           49            152               104
+   34    2,000  198   1,792           59            138               123
+   35    1,990  201   1,792           56            152               134
+   36    2,048  198   1,838           68            145               114
+   37    2,025  202   1,841           50            138               181
+   38    1,978  199   1,778           51            145               129
+   39    2,038  198   1,831           60            160               124
+   40    1,992  201   1,784           67            145               131
+   41    1,871  199   1,684           55            152               100
+   42    1,750  203   1,551           51            194               149
+   43    1,513  199   1,322           43            160               111
+   44    1,423  202   1,226           38            145               154
+   45    1,207  199   1,002           44            152               119
+   46      981  201     792           32            121               127
+   47      859  200     663           28            131               128
+   48      671  199     478           22            132               135
+   49      480  198     290           14            148               123
+   50      278  198      82           12            125               148
+   51      204  203       2           11            125               127
+   52      207  190      15           13            145               147
+   53      191  188       0           16            138               153
+   54      211  211       0           16            145               116
+   55      188  190       0           14            132               126
+   56      199  195       0           18            132               145
+   57      202  201       0           19            162               122
+   58      152  161       0           10            138               117
+   59      218  209       0           19            116               147
+   60      209  214       0           14            132               129
+
+Each row covers the second ending at t. "started" counts requests that arrived in it; "ok" and "failed" count those answered in it, whenever they started.
+"in progress" is at the end of the second: the previous row's, plus started, minus ok and failed. The last row matches the Workflows total.
+
+Components per second
+=====================
+t (s)  API Gateway busy  fn-authorizer busy  policy-store isAuthorizedRate  policy-store isAuthorizedWithTokenRate  user-pool busy  fn-orders busy  orders-table readUnits  orders-table writeUnits  prod's API Gateway requestRate  prod's Lambda concurrency  prod's Lambda requestRate  prod's Cognito userAuthentication
+-----  ----------------  ------------------  -----------------------------  --------------------------------------  --------------  --------------  ----------------------  -----------------------  ------------------------------  -------------------------  -------------------------  ---------------------------------
+    1               111                  57                              0                                      63               0              85                       1                        3                               2                        105                          2                                  0
+    2                34                  13                              0                                      67               0              20                       1                        2                               1                         29                          2                                  0
+    3                27                  13                              0                                      40               0              16                       1                        2                               1                         23                          3                                  0
+    4                22                  10                              0                                      46               0              12                       1                        2                               2                         18                          2                                  0
+    5                23                  10                              0                                      34               0              13                       1                        2                               2                         19                          2                                  0
+    6                24                  11                              0                                      15               0              14                       1                        2                               2                         20                          1                                  0
+    7                23                  12                              0                                      16               0              14                       1                        1                               2                         18                          2                                  0
+    8                26                  10                              0                                      24               0              14                       1                        2                               2                         22                          2                                  0
+    9                27                  12                              0                                      25               0              14                       1                        2                               2                         22                          3                                  0
+   10                22                  11                              0                                      19               0              12                       1                        2                               2                         18                          2                                  0
+   11                39                  16                              0                                      80               0              19                       1                        3                               2                         29                          2                                  0
+   12                45                  18                              0                                     200               0              22                       1                        3                               2                         38                          3                                  0
+   13                42                  16                              0                                     200               0              11                       1                        3                               2                         23                          3                                  0
+   14                45                  25                              0                                     200               0              11                       1                        2                               3                         30                          3                                  0
+   15                45                  20                              0                                     200               0              11                       1                        1                               3                         26                          3                                  0
+   16                51                  22                              0                                     200               0              11                       1                        2                               3                         29                          3                                  0
+   17                60                  25                              0                                     200               0              12                       1                        2                               4                         33                          3                                  0
+   18                61                  27                              0                                     200               0              10                       1                        2                               4                         35                          3                                  0
+   19                78                  29                              0                                     200               0              13                       1                        2                               3                         37                          4                                  0
+   20                79                  30                              0                                     200               0              11                       1                        2                               4                         37                          4                                  0
+   21                74                  34                              0                                     200               0              11                       1                        2                               4                         42                          4                                  0
+   22                75                  32                              0                                     200               0              14                       1                        2                               3                         40                          3                                  0
+   23                85                  34                              0                                     200               0              10                       1                        2                               4                         40                          4                                  0
+   24                77                  34                              0                                     200               0              13                       1                        2                               3                         41                          4                                  0
+   25                88                  33                              0                                     200               0              12                       1                        2                               3                         41                          4                                  0
+   26                73                  33                              0                                     200               0              10                       1                        2                               4                         38                          3                                  0
+   27                76                  30                              0                                     200               0              10                       1                        2                               4                         35                          3                                  0
+   28                81                  35                              0                                     200               0              12                       1                        2                               3                         41                          4                                  0
+   29                73                  32                              0                                     200               0              12                       1                        2                               4                         42                          3                                  0
+   30                78                  33                              0                                     200               0              11                       1                        2                               4                         40                          4                                  0
+   31                72                  32                              0                                     200               0              11                       1                        2                               3                         38                          4                                  0
+   32                80                  35                              0                                     200               0              11                       1                        2                               4                         41                          3                                  0
+   33                73                  35                              0                                     200               0              11                       1                        2                               4                         41                          3                                  0
+   34                74                  33                              0                                     200               0              12                       1                        2                               3                         40                          4                                  0
+   35                82                  33                              0                                     200               0              11                       1                        2                               3                         39                          4                                  0
+   36                82                  39                              0                                     200               0              11                       1                        2                               3                         45                          4                                  0
+   37                79                  34                              0                                     200               0              12                       1                        2                               4                         41                          4                                  0
+   38                78                  34                              0                                     200               0              11                       1                        2                               5                         42                          3                                  0
+   39                84                  35                              0                                     200               0              12                       1                        2                               4                         43                          4                                  0
+   40                74                  32                              0                                     200               0              12                       1                        1                               3                         39                          3                                  0
+   41                76                  33                              0                                     200               0              11                       1                        2                               3                         41                          3                                  0
+   42                71                  31                              0                                     200               0              11                       1                        2                               4                         39                          4                                  0
+   43                62                  30                              0                                     200               0              11                       1                        2                               3                         36                          4                                  0
+   44                61                  29                              0                                     200               0              11                       1                        1                               3                         35                          3                                  0
+   45                58                  27                              0                                     200               0              13                       1                        2                               3                         32                          4                                  0
+   46                45                  23                              0                                     200               0              11                       1                        2                               3                         29                          3                                  0
+   47                42                  22                              0                                     200               0              10                       1                        2                               3                         28                          2                                  0
+   48                38                  19                              0                                     200               0              11                       1                        1                               3                         26                          3                                  0
+   49                36                  16                              0                                     200               0              11                       1                        2                               2                         22                          2                                  0
+   50                25                  12                              0                                     200               0              12                       1                        2                               2                         18                          2                                  0
+   51                26                  11                              0                                     200               0              13                       1                        2                               2                         21                          2                                  0
+   52                25                  11                              0                                     200               0              13                       1                        2                               2                         21                          2                                  0
+   53                24                  11                              0                                     194               0              14                       1                        2                               2                         19                          3                                  0
+   54                23                  11                              0                                     192               0              12                       1                        1                               2                         19                          2                                  0
+   55                23                  11                              0                                     192               0              13                       1                        2                               2                         19                          2                                  0
+   56                29                  12                              0                                     188               0              15                       1                        2                               2                         23                          2                                  0
+   57                21                  12                              0                                     188               0              13                       1                        1                               2                         20                          2                                  0
+   58                20                   9                              0                                     180               0              12                       1                        2                               2                         15                          2                                  0
+   59                27                  13                              0                                     147               0              15                       1                        2                               2                         22                          2                                  0
+   60                24                  12                              0                                     161               0              13                       1                        2                               1                         19                          2                                  0
+
+Each column is a peak during the second: a component's use of each of its limits (slots held, or tokens drawn out of a full bucket; see Limits), or, for a component without limits, its busy work; then its queue. Gauges are values at the second's end.

@@ -360,7 +360,7 @@ If M1 shows these two behaviors clearly, the concept works.
 
 ### Template files and their settings
 
-The templates are `src/adapters/templates/template-a.json` and `template-b.json` (ADR-0004), and load through `loadProject`. Components use their type's defaults except where noted. JSON can't hold comments, so the reasons for the other settings are recorded here:
+Templates A and B are `src/adapters/templates/template-a.json` and `template-b.json` (ADR-0004), and load through `loadProject`. Their components use their type's defaults except where noted. JSON can't hold comments, so the reasons for their other settings are recorded here; Template C's are in [its own table](#template-cs-settings):
 
 | Setting | Value | Why |
 |---|---|---|
@@ -441,6 +441,8 @@ The template is `src/adapters/templates/template-c.json`. Components use their t
 | fn-authorizer `computeTime` | lognormal, median 5 ms, p99 20 ms | Assumption: the authorizer only reads the token and forwards it; its time is its Verified Permissions call |
 | fn-authorizer → policy-store edge | 1 attempt, 5 s timeout | AVP-7: in AWS the authorizer's SDK retries a throttle, which this template leaves out |
 | API Gateway → Lambda edges | 1 attempt, 29 s timeout | As Templates A and B (APIGW-3, ENG-5) |
+| fn-orders → orders-table | AWS SDK standard retries, 5 s timeout | As Template B's fn-api → orders-read: the AWS SDK's DynamoDB client retries a throttle on its own (ENG-2) |
+| Edge latencies | 1–2 ms | As Templates A and B: same-Region calls |
 | orders-table | 2,500 read and 500 write units a second, 5 s burst, as Template B's orders-read | Capacity to spare at the peak: 1,600 reads and 400 writes a second |
 | Account group | Every component in one account, `prod` | The authorizer and the handler share the account's Lambda concurrency (1,000), as they do in AWS. At the peak they hold about 110 slots |
 

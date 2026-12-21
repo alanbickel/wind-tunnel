@@ -1,0 +1,389 @@
+{
+  "schemaVersion": 5,
+  "id": "template-c",
+  "name": "Serverless API with an authorizer",
+  "description": "API Gateway checks each request with a Lambda authorizer, which asks Verified Permissions whether the caller's token allows it, before one Lambda function reads or writes a DynamoDB table. Run the lunch rush and watch Verified Permissions throttle the authorizer: a policy store answers 200 token checks a second, a tenth of the peak. The authorizer's cache ships off; turning it on is the setting to try. The steady day already uses the whole quota, and the long rush holds the spike for two minutes.",
+  "createdAt": "2026-12-21T00:00:00Z",
+  "updatedAt": "2026-12-21T00:00:00Z",
+  "architecture": {
+    "components": [
+      {
+        "id": "api",
+        "type": "api-gateway",
+        "name": "API Gateway",
+        "config": {
+          "overhead": {
+            "kind": "lognormal",
+            "medianMs": 10,
+            "p99Ms": 25
+          }
+        }
+      },
+      {
+        "id": "fn-authorizer",
+        "type": "lambda",
+        "name": "fn-authorizer",
+        "config": {
+          "coldStart": {
+            "kind": "lognormal",
+            "medianMs": 300,
+            "p99Ms": 1000
+          },
+          "idleTimeoutSec": 600,
+          "computeTime": {
+            "kind": "lognormal",
+            "medianMs": 5,
+            "p99Ms": 20
+          }
+        }
+      },
+      {
+        "id": "policy-store",
+        "type": "verified-permissions",
+        "name": "policy-store",
+        "config": {
+          "isAuthorizedPerSec": 200,
+          "isAuthorizedWithTokenPerSec": 200,
+          "isAuthorizedLatency": {
+            "kind": "lognormal",
+            "medianMs": 10,
+            "p99Ms": 40
+          },
+          "isAuthorizedWithTokenLatency": {
+            "kind": "lognormal",
+            "medianMs": 12,
+            "p99Ms": 50
+          }
+        }
+      },
+      {
+        "id": "user-pool",
+        "type": "cognito",
+        "name": "user-pool",
+        "config": {
+          "signInLatency": {
+            "kind": "lognormal",
+            "medianMs": 200,
+            "p99Ms": 800
+          },
+          "refreshLatency": {
+            "kind": "lognormal",
+            "medianMs": 100,
+            "p99Ms": 400
+          }
+        }
+      },
+      {
+        "id": "fn-orders",
+        "type": "lambda",
+        "name": "fn-orders",
+        "config": {
+          "coldStart": {
+            "kind": "lognormal",
+            "medianMs": 300,
+            "p99Ms": 1000
+          },
+          "idleTimeoutSec": 600,
+          "computeTime": {
+            "kind": "lognormal",
+            "medianMs": 20,
+            "p99Ms": 80
+          }
+        }
+      },
+      {
+        "id": "orders-table",
+        "type": "dynamodb",
+        "name": "orders-table",
+        "config": {
+          "readUnitsPerSec": 2500,
+          "writeUnitsPerSec": 500,
+          "burstSec": 5,
+          "latency": {
+            "kind": "lognormal",
+            "medianMs": 5,
+            "p99Ms": 20
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "api->fn-authorizer",
+        "from": "api",
+        "to": "fn-authorizer",
+        "latencyMs": 2,
+        "timeoutMs": 29000,
+        "retry": {
+          "maxAttempts": 1,
+          "backoff": "none",
+          "baseDelayMs": 0
+        }
+      },
+      {
+        "id": "api->fn-orders",
+        "from": "api",
+        "to": "fn-orders",
+        "latencyMs": 2,
+        "timeoutMs": 29000,
+        "retry": {
+          "maxAttempts": 1,
+          "backoff": "none",
+          "baseDelayMs": 0
+        }
+      },
+      {
+        "id": "fn-authorizer->policy-store",
+        "from": "fn-authorizer",
+        "to": "policy-store",
+        "latencyMs": 1,
+        "timeoutMs": 5000,
+        "retry": {
+          "maxAttempts": 1,
+          "backoff": "none",
+          "baseDelayMs": 0
+        }
+      },
+      {
+        "id": "fn-orders->orders-table",
+        "from": "fn-orders",
+        "to": "orders-table",
+        "latencyMs": 1,
+        "timeoutMs": 5000,
+        "retry": {
+          "preset": "aws-sdk-standard"
+        }
+      }
+    ],
+    "accountGroups": [
+      {
+        "id": "prod-account",
+        "name": "prod",
+        "componentIds": [
+          "api",
+          "fn-authorizer",
+          "policy-store",
+          "user-pool",
+          "fn-orders",
+          "orders-table"
+        ]
+      }
+    ]
+  },
+  "workflows": [
+    {
+      "id": "get-order",
+      "name": "Get order",
+      "root": {
+        "id": "get-order-api",
+        "componentId": "api",
+        "action": "invoke",
+        "calls": [
+          {
+            "id": "get-order-fn-authorizer",
+            "componentId": "fn-authorizer",
+            "action": "invoke",
+            "role": "authorizer",
+            "cache": {
+              "ownerId": "api",
+              "ttlSeconds": 0,
+              "hitRatio": 0.99
+            },
+            "calls": [
+              {
+                "id": "get-order-policy-store",
+                "componentId": "policy-store",
+                "action": "is-authorized-with-token"
+              }
+            ]
+          },
+          {
+            "id": "get-order-fn-orders",
+            "componentId": "fn-orders",
+            "action": "invoke",
+            "calls": [
+              {
+                "id": "get-order-orders-table",
+                "componentId": "orders-table",
+                "action": "read"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create-order",
+      "name": "Create order",
+      "root": {
+        "id": "create-order-api",
+        "componentId": "api",
+        "action": "invoke",
+        "calls": [
+          {
+            "id": "create-order-fn-authorizer",
+            "componentId": "fn-authorizer",
+            "action": "invoke",
+            "role": "authorizer",
+            "cache": {
+              "ownerId": "api",
+              "ttlSeconds": 0,
+              "hitRatio": 0.99
+            },
+            "calls": [
+              {
+                "id": "create-order-policy-store",
+                "componentId": "policy-store",
+                "action": "is-authorized-with-token"
+              }
+            ]
+          },
+          {
+            "id": "create-order-fn-orders",
+            "componentId": "fn-orders",
+            "action": "invoke",
+            "calls": [
+              {
+                "id": "create-order-orders-table",
+                "componentId": "orders-table",
+                "action": "write"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "workloads": [
+    {
+      "id": "lunch-rush",
+      "name": "Lunch rush, 20 s at 2,000 requests/s",
+      "durationSec": 60,
+      "seed": 42,
+      "mix": [
+        {
+          "workflowId": "get-order",
+          "weight": 80
+        },
+        {
+          "workflowId": "create-order",
+          "weight": 20
+        }
+      ],
+      "profile": [
+        {
+          "atSec": 0,
+          "requestsPerSec": 200
+        },
+        {
+          "atSec": 10,
+          "requestsPerSec": 200
+        },
+        {
+          "atSec": 20,
+          "requestsPerSec": 2000
+        },
+        {
+          "atSec": 40,
+          "requestsPerSec": 2000
+        },
+        {
+          "atSec": 50,
+          "requestsPerSec": 200
+        }
+      ]
+    },
+    {
+      "id": "steady-day",
+      "name": "Steady day, 200 requests/s",
+      "durationSec": 60,
+      "seed": 42,
+      "mix": [
+        {
+          "workflowId": "get-order",
+          "weight": 80
+        },
+        {
+          "workflowId": "create-order",
+          "weight": 20
+        }
+      ],
+      "profile": [
+        {
+          "atSec": 0,
+          "requestsPerSec": 200
+        },
+        {
+          "atSec": 60,
+          "requestsPerSec": 200
+        }
+      ]
+    },
+    {
+      "id": "long-rush",
+      "name": "Long rush, 2 min at 2,000 requests/s",
+      "durationSec": 200,
+      "seed": 42,
+      "mix": [
+        {
+          "workflowId": "get-order",
+          "weight": 80
+        },
+        {
+          "workflowId": "create-order",
+          "weight": 20
+        }
+      ],
+      "profile": [
+        {
+          "atSec": 0,
+          "requestsPerSec": 200
+        },
+        {
+          "atSec": 10,
+          "requestsPerSec": 200
+        },
+        {
+          "atSec": 20,
+          "requestsPerSec": 2000
+        },
+        {
+          "atSec": 140,
+          "requestsPerSec": 2000
+        },
+        {
+          "atSec": 150,
+          "requestsPerSec": 200
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "nodes": {
+      "api": {
+        "x": 0,
+        "y": 100
+      },
+      "fn-authorizer": {
+        "x": 250,
+        "y": 0
+      },
+      "policy-store": {
+        "x": 500,
+        "y": 0
+      },
+      "user-pool": {
+        "x": 750,
+        "y": 0
+      },
+      "fn-orders": {
+        "x": 250,
+        "y": 200
+      },
+      "orders-table": {
+        "x": 500,
+        "y": 200
+      }
+    }
+  }
+}

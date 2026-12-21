@@ -5,17 +5,21 @@ import {
   createBundledTemplateCatalog,
 } from "./bundled-template-catalog";
 import templateA from "./template-a.json";
+import { BUNDLED_PROJECTS } from "./testing/bundled-projects";
 
 const registry = createAwsComponentRegistry();
 const catalog = createBundledTemplateCatalog(registry);
 
 describe("BundledTemplateCatalog", () => {
+  // Fails if the catalog doesn't match the loaded templates, e.g. two
+  // templates share an id (the catalog keeps one), a catalog id differs from
+  // its document's, or a version isn't 1. It can't catch a template removed
+  // from or reordered in `BUNDLED_TEMPLATES`: both sides read that list.
   it("lists the bundled templates in order, by document ID", async () => {
     const summaries = await catalog.list();
-    expect(summaries.map((s) => [s.id, s.version])).toEqual([
-      ["template-a", 1],
-      ["template-b", 1],
-    ]);
+    expect(summaries.map((s) => [s.id, s.version])).toEqual(
+      BUNDLED_PROJECTS.map(({ id }) => [id, 1]),
+    );
     expect(summaries[0]).toEqual({
       id: "template-a",
       version: 1,

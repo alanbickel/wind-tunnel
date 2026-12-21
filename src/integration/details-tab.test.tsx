@@ -16,6 +16,7 @@ import {
   projectA,
   projectB,
 } from "../adapters/templates/testing/scenario-runs";
+import { BUNDLED_PROJECTS } from "../adapters/templates/testing/bundled-projects";
 import { createFieldCatalog } from "../application/details/create-field-catalog";
 import { awsDescribeSelection } from "../application/testing/aws-describe-selection";
 import { sampleRecord } from "../application/testing/sample-record";
@@ -287,12 +288,9 @@ describe("the Details tab, for the templates", () => {
   // from the text version, or shows a setting without its value or help,
   // or any component can't be selected by a click on its box. (jsdom lays
   // nothing out, so React Flow draws no edges to click.)
-  it.each([
-    ["Template A", projectA],
-    ["Template B", projectB],
-  ])(
-    "selects every component and edge of %s, by keyboard and mouse",
-    async (_name, project) => {
+  it.each(BUNDLED_PROJECTS)(
+    "selects every component and edge of $title, by keyboard and mouse",
+    async ({ project }) => {
       renderProject(project);
       const { components, edges } = project.architecture;
 
@@ -358,18 +356,20 @@ describe("the Details tab and the Workflows tab, for the templates' workflows", 
   // Fails if any workflow of either template can't be selected from the
   // list, or any of its steps, async work included, can't be selected
   // from the outline, marked current, and shown on its own in Details.
-  it.each([
-    ["Template A", projectA],
-    ["Template B", projectB],
-  ])("selects every workflow and step of %s", (_name, project) => {
-    renderProject(project);
+  it.each(BUNDLED_PROJECTS)(
+    "selects every workflow and step of $title",
+    ({ project }) => {
+      renderProject(project);
 
-    for (const workflow of project.workflows) {
-      selectFromText(workflow.name);
-      expect(detailsHeading().textContent).toBe(`${workflow.name} · Workflow`);
-      selectEachStep();
-    }
-  });
+      for (const workflow of project.workflows) {
+        selectFromText(workflow.name);
+        expect(detailsHeading().textContent).toBe(
+          `${workflow.name} · Workflow`,
+        );
+        selectEachStep();
+      }
+    },
+  );
 
   /** Selects each step of the outline in turn, checking it's marked and shown. */
   function selectEachStep(): void {

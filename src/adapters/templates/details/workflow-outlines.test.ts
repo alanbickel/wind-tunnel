@@ -4,7 +4,7 @@ import { usedByLine } from "../../../application/details/workflow-details";
 import { workflowPathText } from "../../../application/details/workflow-path-text";
 import { awsDescribeSelection } from "../../../application/testing/aws-describe-selection";
 import type { Project, Workflow } from "../../../domain/model/project";
-import { projectA, projectB } from "../testing/scenario-runs";
+import { BUNDLED_PROJECTS } from "../testing/bundled-projects";
 import { outlineLines } from "./outline-lines";
 import { NO_LAYOUT } from "../../../application/testing/no-layout";
 
@@ -49,7 +49,8 @@ describe("traces", () => {
   // Fails if a template's outline, its numbers, its labels, its "Used by",
   // or its path line change without the guide's trace changing too.
   it("each template's workflows, as Details outlines them", async () => {
-    const text = `${trace("Template A", projectA)}\n\n${trace("Template B", projectB)}\n`;
+    const traces = BUNDLED_PROJECTS.map((t) => trace(t.title, t.project));
+    const text = `${traces.join("\n\n")}\n`;
 
     await expect(text).toMatchFileSnapshot("workflow-outlines.txt");
   });

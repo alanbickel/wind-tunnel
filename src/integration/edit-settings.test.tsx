@@ -15,6 +15,7 @@ import {
   projectA,
   projectB,
 } from "../adapters/templates/testing/scenario-runs";
+import { BUNDLED_PROJECTS } from "../adapters/templates/testing/bundled-projects";
 import { createFieldCatalog } from "../application/details/create-field-catalog";
 import type { ConfigFieldDescriptor } from "../application/details/field-descriptor";
 import type { ProjectRecord } from "../application/ports/project-record";
@@ -388,12 +389,9 @@ describe("every setting of the templates", () => {
 
   // Fails if any component setting in either template can't be edited and
   // saved from its field, or reset to its type's default.
-  it.each([
-    ["Template A", projectA],
-    ["Template B", projectB],
-  ])(
-    "edits, saves, and resets each of %s's settings",
-    async (_name, project) => {
+  it.each(BUNDLED_PROJECTS)(
+    "edits, saves, and resets each of $title's settings",
+    async ({ project }) => {
       for (const component of project.architecture.components) {
         const { projects, unmount } = openAndSelect(project, component.name);
         const described = catalog.get(component.type)?.fields ?? [];

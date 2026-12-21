@@ -4,10 +4,12 @@ import { createBundledTemplateCatalog } from "../templates/bundled-template-cata
 import { formatUsage, runSimulateCommand } from "./simulate-command";
 
 const catalog = createBundledTemplateCatalog(createAwsComponentRegistry());
-const USAGE = formatUsage(await catalog.list());
+const TEMPLATES = await catalog.list();
+const USAGE = formatUsage(TEMPLATES);
 
 describe("runSimulateCommand", () => {
-  it.each(["template-a", "template-b"])(
+  // Fails if a template's report changes without its snapshot changing too.
+  it.each(TEMPLATES.map(({ id }) => id))(
     "prints a report for %s",
     async (template) => {
       const result = await runSimulateCommand(["--template", template]);

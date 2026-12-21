@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { WorkloadDetails } from "../../../application/details/details";
 import { awsDescribeSelection } from "../../../application/testing/aws-describe-selection";
 import type { Project, Workload } from "../../../domain/model/project";
-import { projectA, projectB } from "../testing/scenario-runs";
+import { BUNDLED_PROJECTS } from "../testing/bundled-projects";
+import { projectA } from "../testing/scenario-runs";
 import { NO_LAYOUT } from "../../../application/testing/no-layout";
 
 // The worked example in docs/architecture/workload-editor.md: each
@@ -84,8 +85,7 @@ describe("traces", () => {
   // or notes past the run's end change without the guide's trace changing too.
   it("each template's workloads, as Details shows them", async () => {
     const text = `${[
-      trace("Template A", projectA),
-      trace("Template B", projectB),
+      ...BUNDLED_PROJECTS.map((t) => trace(t.title, t.project)),
       brokenTrace(projectA),
     ].join("\n\n")}\n`;
 

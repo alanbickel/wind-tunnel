@@ -9,7 +9,7 @@ import {
 } from "../../domain/components/testing/accounts-project";
 import type { AccountGroup } from "../../domain/model/project";
 import templateA from "../templates/template-a.json";
-import templateB from "../templates/template-b.json";
+import { BUNDLED_PROJECTS } from "../templates/testing/bundled-projects";
 import { loadProject } from "./load-project";
 import { toDocumentIssue, toProjectDocument } from "./project-document-mapper";
 
@@ -35,12 +35,14 @@ describe("the project document mapper", () => {
     expect(workload?.profile).toEqual([{ atSec: 0, requestsPerSec: 20 }]);
   });
 
-  it.each([
-    ["template-a", templateA],
-    ["template-b", templateB],
-  ])("round-trips %s from its JSON unchanged", (_id, template) => {
-    expect(toProjectDocument(load(template))).toStrictEqual(template);
-  });
+  // Fails if loading a template, or writing it back out, adds, drops, or
+  // changes a field of its JSON.
+  it.each(BUNDLED_PROJECTS)(
+    "round-trips $id from its JSON unchanged",
+    ({ document }) => {
+      expect(toProjectDocument(load(document))).toStrictEqual(document);
+    },
+  );
 
   // Fails if the schema refuses a step's settings, or either direction of
   // the mapper drops them, in the root or in a nested call.

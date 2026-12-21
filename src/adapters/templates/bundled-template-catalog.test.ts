@@ -5,17 +5,19 @@ import {
   createBundledTemplateCatalog,
 } from "./bundled-template-catalog";
 import templateA from "./template-a.json";
+import { BUNDLED_PROJECTS } from "./testing/bundled-projects";
 
 const registry = createAwsComponentRegistry();
 const catalog = createBundledTemplateCatalog(registry);
 
 describe("BundledTemplateCatalog", () => {
+  // Fails if the catalog drops a template, e.g. one whose id repeats
+  // another's, lists them out of order, or raises a version.
   it("lists the bundled templates in order, by document ID", async () => {
     const summaries = await catalog.list();
-    expect(summaries.map((s) => [s.id, s.version])).toEqual([
-      ["template-a", 1],
-      ["template-b", 1],
-    ]);
+    expect(summaries.map((s) => [s.id, s.version])).toEqual(
+      BUNDLED_PROJECTS.map(({ id }) => [id, 1]),
+    );
     expect(summaries[0]).toEqual({
       id: "template-a",
       version: 1,

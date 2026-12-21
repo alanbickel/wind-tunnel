@@ -255,10 +255,13 @@ function limitsNamedByFailures({
   return new Set(refusals.flatMap((r) => r.limits.map((l) => l.use.name)));
 }
 
-/** The component's own rejections that failed requests or deliveries. */
+/**
+ * The component's own rejections that failed requests or deliveries, as
+ * the component that refused them: those through an authorizer included.
+ */
 function rejectionsAt(causes: RunCauses, componentId: string): FailureCause[] {
   return [
-    ...rejectionCauses(causes.requests, componentId),
+    ...rejectionCauses(causes.refusedRequests, componentId),
     ...rejectionCauses(causes.deliveries, componentId),
   ];
 }

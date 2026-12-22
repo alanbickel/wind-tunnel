@@ -686,7 +686,7 @@
         "authorizer-finding": {
           label: "Authorizer failure",
           about:
-            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try names the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as disabled.",
+            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try, abbreviated here to two of the finding's five fixes, keeps the cache fix's AWS words and adds "In this project:" with the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as disabled.",
           selection: "auth-finding",
           run: "current",
           tab: "run",
@@ -1496,7 +1496,7 @@
 
       function authExplanation() {
         const on = "border-left:3px solid var(--fill-accent);padding-left:6px";
-        return `${head("Run: Lunch rush", true)}<div style="padding:6px 8px;background:var(--bg-danger);color:var(--text-danger)"><b>Failing</b><br>53,898 of 65,960 answered requests failed (81.7%).</div><div class="sect">Why</div><div style="${on}">1. 53,898 requests failed at <span class="link">API Gateway</span> from 11 s to 52 s: its authorizer failed, because <span class="link">policy-store</span> throttled fn-authorizer's token checks. policy-store takes 200 a second; at the peak, 2,002 a second arrived.</div><div>2. Not fn-authorizer's function: prod's Lambda concurrency peaked at 105 of 1,000.</div><div class="sect">Try</div><div>Turn on API Gateway's authorizer cache, on each authorizer step: <span class="link">Get order's</span> and <span class="link">Create order's</span>.</div><div>Ask for a higher policy-store quota.</div>`;
+        return `${head("Run: Lunch rush", true)}<div style="padding:6px 8px;background:var(--bg-danger);color:var(--text-danger)"><b>Failing</b><br>53,898 of 65,960 answered requests failed (81.7%).</div><div class="sect">Why</div><div style="${on}">1. 53,898 requests failed at <span class="link">API Gateway</span> from 11 s to 52 s: its authorizer failed, because <span class="link">policy-store</span> throttled fn-authorizer's token checks. policy-store takes 200 a second; at the peak, 2,002 a second arrived.</div><div>2. Not fn-authorizer's function: prod's Lambda concurrency peaked at 105 of 1,000.</div><div class="sect">Try</div><div>In AWS: … turn the authorizer's result cache on, or lengthen its TTL (300 s by default, up to 3,600 s): a cached answer skips the authorizer's invocation and everything it calls. In this project: <span class="link">Get order's</span>, <span class="link">Create order's</span>.</div><div>In AWS: Raise the quota: request a higher rate for this API in Service Quotas. …</div>`;
       }
 
       function authApiDetails() {

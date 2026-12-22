@@ -686,7 +686,7 @@
         "authorizer-finding": {
           label: "Authorizer failure",
           about:
-            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try, abbreviated here to two of the finding's five fixes, keeps the cache fix's AWS words and adds "In this project:" with the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as disabled.",
+            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try, abbreviated here to two of the finding's five fixes, keeps the cache fix's AWS words and adds \"In this project:\" with the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as disabled.",
           selection: "auth-finding",
           run: "current",
           tab: "run",
@@ -1421,13 +1421,13 @@
           ? row(
               "Get order 1.1",
               "Caching",
-              ["52,776", "51,700", "1,076"],
+              ["52,869", "51,795", "1,074"],
               ["99.0%", "97.9%"],
             ) +
             row(
               "Create order 1.1",
               "Caching",
-              ["13,194", "12,925", "269"],
+              ["13,103", "12,832", "271"],
               ["99.0%", "97.9%"],
             )
           : row(
@@ -1483,7 +1483,7 @@
       }
 
       function authCacheRun() {
-        return `<div class="sect">In this run</div><div>Caching: 97.9% of 52,776 lookups hit, against 99.0% expected, over 1,066 keys.</div><table><tr><th>Lookups</th><th>Hits</th><th>Misses</th></tr><tr><td>52,776</td><td>51,700</td><td>1,076</td></tr></table><div class="row"><span>Expected <b>99.0%</b></span><span>Got <b>97.9%</b></span></div><div class="muted">Why lower: 1,021 cold misses (1.9% of lookups), the cache warming up, each key's first lookup; 55 in-flight misses (0.1%), lookups made while their key's call hadn't finished.</div><div class="muted">Planned rate 880/s; the run's lookups came at 880/s (52,776 over 60 s).</div><div class="link">See the run →</div>`;
+        return `<div class="sect">In this run</div><div>Caching: 97.9% of 52,869 lookups hit, against 99.0% expected, over 1,067 keys.</div><table><tr><th>Lookups</th><th>Hits</th><th>Misses</th></tr><tr><td>52,869</td><td>51,795</td><td>1,074</td></tr></table><div class="row"><span>Expected <b>99.0%</b></span><span>Got <b>97.9%</b></span></div><div class="muted">Why lower: 1,067 cold misses (2.0% of lookups), the cache warming up, each key's first lookup; 7 in-flight misses (0.0%), lookups made while their key's call hadn't finished.</div><div class="muted">Planned rate 880/s; the run's lookups came at 881/s (52,869 over 60 s).</div><div class="link">See the run →</div>`;
       }
 
       function authStepRunDetails(s) {

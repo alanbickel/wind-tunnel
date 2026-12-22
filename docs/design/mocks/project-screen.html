@@ -363,6 +363,16 @@
       .screen.long .canvas {
         min-height: 420px;
       }
+      /* Room in the dock for the whole of the Run tab's evidence. */
+      .screen.evidence {
+        height: 726px;
+      }
+      .screen.long.evidence {
+        height: 820px;
+      }
+      .screen.evidence .dock {
+        height: 336px;
+      }
       .screen.tall {
         height: 880px;
       }
@@ -620,7 +630,7 @@
         "add-authorizer": {
           label: "Add an authorizer",
           about:
-            "A project shaped like Template C, whose Get order has no authorizer yet. With the workflow selected, the arrow to fn-authorizer offers a call, and since a Lambda function can authorize, its popover asks what to add it as: API Gateway's authorizer, which goes first, or an ordinary call, which goes last. The outline offers the same as Add an authorizer…, at the place the authorizer will go.",
+            "A project shaped like Template C, whose Get order has no authorizer yet. With the workflow selected, the arrow to fn-authorizer offers a call, and since a Lambda function can authorize, its popover asks what to add it as: API Gateway's authorizer, which goes first, or an ordinary call, which goes last. Choosing one adds it. The outline offers the same as Add an authorizer…, at the place the authorizer will go.",
           selection: "auth-workflow",
           run: "none",
           tab: "workflows",
@@ -657,6 +667,20 @@
           marked: ["auth-fn"],
           thick: ["e1"],
         },
+        "authorizer-no-hit-ratio": {
+          label: "Authorizer just added",
+          about:
+            "Right after Add an authorizer: the step is selected, first, with API Gateway's cache at its default TTL of 300 s and no hit ratio. The cache is on, but the state line says every request still calls fn-authorizer, the worst case, until you set the share you expect. The arrow's chip and the outline's tag say no hit ratio. It isn't a run issue, so Run stays on.",
+          selection: "auth-step",
+          run: "none",
+          tab: "workflows",
+          long: true,
+          auth: true,
+          flow: "lambda",
+          cache: "no-ratio",
+          marked: ["auth-fn"],
+          thick: ["e1"],
+        },
         "cognito-authorizer": {
           label: "Cognito authorizer",
           about:
@@ -686,11 +710,12 @@
         "authorizer-finding": {
           label: "Authorizer failure",
           about:
-            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try, abbreviated here to two of the finding's five fixes, keeps the cache fix's AWS words and adds \"In this project:\" with the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as disabled.",
+            "Template C's lunch rush with the cache off, its finding selected. policy-store refused, so it has the badge; the requests failed at API Gateway. The finding marks both, and the authorizer step's arrows between them. Both names are set apart and select their boxes; Try, abbreviated here to two of the finding's five fixes, keeps the cache fix's AWS words and adds \"In this project:\" with the two authorizer steps, each a link to the step, where the cache is set. The Run tab counts the failures by cause, and lists the caches as off.",
           selection: "auth-finding",
           run: "current",
           tab: "run",
           auth: true,
+          evidence: true,
           statuses: { avp: "refused" },
           verdict: "Failing · 81.7%",
           marked: ["gw", "avp"],
@@ -705,6 +730,7 @@
           tab: "run",
           long: true,
           auth: true,
+          evidence: true,
           statuses: { avp: "refused" },
           verdict: "Failing · 81.7%",
           marked: ["gw"],
@@ -720,7 +746,7 @@
           auth: true,
           flow: "lambda",
           cache: "on",
-          verdict: "Healthy · 0.0%",
+          verdict: "Healthy",
           marked: ["auth-fn"],
           thick: ["e1"],
         },
@@ -1078,7 +1104,9 @@
           : "";
         const rest = s.accounts
           ? "orders-db"
-          : "API Gateway, fn-orders, orders-db";
+          : s.groups
+            ? "API Gateway, fn-authorizer, fn-orders, orders-db"
+            : "API Gateway, fn-orders, orders-db";
         return `<div style="margin-top:6px"><b>Accounts</b><table>${prod}<tr style="${defaultOn}"><td style="white-space:nowrap">Default account</td><td class="muted">${rest} · AWS defaults</td></tr></table></div>`;
       }
 
@@ -1129,8 +1157,8 @@
         workflows: (s) => {
           if (s.auth) return authWorkflowsHtml(s);
           const step = (n, text, on) =>
-            `<div style="padding:3px 6px;${on ? "border-left:3px solid var(--fill-accent);background:var(--fill-ghost-hover)" : ""}">${n}. ${text}</div>`;
-          return `<div class="split"><div class="list"><div class="muted">Workflows <span class="pill">Add workflow</span></div><div class="on">Get order</div><div>Create order</div></div><div><b>Get order</b>${step(1, "API Gateway · request", false)}<div style="padding-left:16px">${step(2, "fn-orders · invoke", false)}<div style="padding-left:16px">${step(3, "orders-db · read", s.selection === "step")}<div class="link" style="padding:3px 6px">Add a call from orders-db…</div></div></div></div></div>`;
+            `<div style="padding:3px 6px;${on ? "border-left:3px solid var(--fill-accent);background:var(--fill-ghost-hover)" : ""}">${n}&nbsp; ${text}</div>`;
+          return `<div class="split"><div class="list"><div class="muted">Workflows <span class="pill">Add workflow</span></div><div class="on">Get order</div><div>Create order</div></div><div><b>Get order</b>${step("1", "API Gateway · invoke", false)}<div style="padding-left:16px">${step("1.1", "fn-orders · invoke", false)}<div style="padding-left:16px">${step("1.1.1", "orders-db · read", s.selection === "step")}<div class="link" style="padding:3px 6px">Add a call from orders-db…</div></div></div></div></div>`;
         },
         workloads: () =>
           `<div class="split"><div class="list"><div class="muted">Workloads <span class="pill">Add workload</span></div><div class="on">Lunch rush</div><div>Steady day</div><div>Long rush</div></div><div><div style="display:flex;gap:14px"><span><span class="muted">Duration</span> <span class="field">60</span> s</span><span><span class="muted">Seed</span> <span class="field">42</span></span><span class="muted">About 66,000 requests, peak 2,000/s</span></div><svg viewBox="0 0 400 60" style="width:100%;height:60px;margin:6px 0" role="img" aria-label="Request-rate profile"><polyline points="0,52 120,48 160,8 240,8 280,48 400,52" fill="none" stroke="#378add" stroke-width="2"/><line x1="0" y1="56" x2="400" y2="56" stroke="#8a8880"/></svg><div><span class="muted">Mix</span> Get order 80% · Create order 20%</div></div></div>`,
@@ -1243,24 +1271,24 @@
       // state calls it.
       const AUTH_NODES = [
         { id: "gw", name: "API Gateway", type: "API Gateway", x: 50, y: 70 },
-        { id: "auth-fn", name: "fn-authorizer", type: "Lambda", x: 240, y: 14 },
+        { id: "auth-fn", name: "fn-authorizer", type: "Lambda", x: 228, y: 14 },
         {
           id: "avp",
           name: "policy-store",
           type: "Verified Permissions",
-          x: 430,
+          x: 406,
           y: 14,
         },
-        { id: "fn", name: "fn-orders", type: "Lambda", x: 240, y: 140 },
-        { id: "tbl", name: "orders-table", type: "DynamoDB", x: 430, y: 140 },
+        { id: "fn", name: "fn-orders", type: "Lambda", x: 228, y: 140 },
+        { id: "tbl", name: "orders-table", type: "DynamoDB", x: 406, y: 140 },
         { id: "pool", name: "user-pool", type: "Cognito", x: 50, y: 196 },
       ].map((n) => ({ ...n, status: "ok" }));
 
       const AUTH_EDGES = {
-        e1: { from: [162, 93], to: [240, 37] },
-        e2: { from: [352, 37], to: [430, 37] },
-        e3: { from: [162, 93], to: [240, 163] },
-        e4: { from: [352, 163], to: [430, 163] },
+        e1: { from: [180, 93], to: [228, 37] },
+        e2: { from: [358, 37], to: [406, 37] },
+        e3: { from: [180, 93], to: [228, 163] },
+        e4: { from: [358, 163], to: [406, 163] },
         e5: { from: [106, 116], to: [106, 196] },
       };
 
@@ -1299,7 +1327,7 @@
 
       function cacheChip(s) {
         if (!s.cache) return "";
-        return `<span class="chip">cache ${s.cache === "on" ? "120 s" : "off"}</span>`;
+        return `<span class="chip">${CACHE_TAG[s.cache].toLowerCase()}</span>`;
       }
 
       function authLabel(id, call, s) {
@@ -1319,8 +1347,8 @@
 
       function authOffer(s) {
         if (!s.offer) return "";
-        const plus = `<div class="elabel" style="left:201px;top:65px"><span class="plus">+</span></div>`;
-        return `${plus}<div class="popover" style="left:290px;top:200px"><b>Add a call from API Gateway to fn-authorizer</b><span class="muted">Add as</span><label>◉ API Gateway's authorizer, its first call</label><label>○ A call, after fn-orders</label><span style="display:flex;gap:6px"><span class="pill run-btn">Add</span><span class="pill">Cancel</span></span></div>`;
+        const plus = `<div class="elabel" style="left:204px;top:65px"><span class="plus">+</span></div>`;
+        return `${plus}<div class="popover" style="left:300px;top:190px"><b>Add a call to fn-authorizer</b><span class="muted">Add as</span><span class="field row">Choose what it is <i class="ti ti-chevron-down" aria-hidden="true"></i></span><div class="menu"><div class="on">API Gateway's authorizer, its first call</div><div>A call, after fn-orders</div></div></div>`;
       }
 
       function authArrowsHtml(s) {
@@ -1351,11 +1379,23 @@
         return `<div class="node ${selected} ${faded}" style="left:${node.x}px;top:${node.y}px"><b>${node.name}</b><br><span class="muted">${node.type}</span>${badge(node, s)}</div>`;
       }
 
+      // Every component of Template C is in its one account, prod. None of
+      // prod's own limits refused work in these runs, so it has no badge.
+      function authAccountHtml(s) {
+        const boxes = AUTH_NODES.map((n) =>
+          s.run === "none" ? n : { ...n, y: n.y + 20 },
+        );
+        const fitted = boundsOf([...AUTH_NODES, ...boxes], 16, 26);
+        // A box is drawn 18px wider than boundsOf counts: its padding.
+        fitted.right += 18;
+        return `<div class="acct" style="${boxStyle(fitted)}"><div class="acct-name"><i class="ti ti-cloud" aria-hidden="true"></i>prod <span class="muted" style="font-weight:400">· Account</span></div></div>`;
+      }
+
       function authCanvasHtml(s) {
         const nodes = AUTH_NODES.map((n) => authNodeHtml(n, s)).join("");
         const rail = `<div class="rail"><i class="ti ti-zoom-in" aria-label="Zoom in"></i><i class="ti ti-zoom-out" aria-label="Zoom out"></i><i class="ti ti-maximize" aria-label="Fit"></i></div>`;
         // The "+" and its popover go last, above the boxes.
-        return `<div class="canvas"><div class="stage"><div style="position:absolute;inset:0">${authArrowsHtml(s)}${nodes}${authOffer(s)}</div></div>${rail}</div>`;
+        return `<div class="canvas"><div class="stage"><div style="position:absolute;inset:0;transform:translate(14px,34px)">${authAccountHtml(s)}${authArrowsHtml(s)}${nodes}${authOffer(s)}</div></div>${rail}</div>`;
       }
 
       function outlineRow(number, text, opts = {}) {
@@ -1376,7 +1416,11 @@
         return `<div class="link" style="padding:2px 6px">${text}</div>`;
       }
 
-      const CACHE_TAG = { off: "Cache off", on: "Cache 120 s" };
+      const CACHE_TAG = {
+        off: "Cache off",
+        on: "Cache 120 s",
+        "no-ratio": "No hit ratio",
+      };
 
       function lambdaAuthorizerRows(number, s, on) {
         const authTag = `${SHIELD} Authorizer`;
@@ -1406,7 +1450,7 @@
           ? ` <span class="warn">· ▲ 1 problem</span>`
           : "";
         const tree = AUTH_OUTLINES[s.flow](s);
-        return `<div class="split"><div class="list"><div class="muted">Workflows <span class="pill">Add workflow</span></div><div class="on">Get order${problems}</div><div>Create order</div></div><div><b>Get order</b>${outlineRow("1", "API Gateway · request")}${nested(`${tree}${addLink("Add a call from API Gateway…")}`)}</div></div>`;
+        return `<div class="split"><div class="list"><div class="muted">Workflows <span class="pill">Add workflow</span></div><div class="on">Get order${problems}</div><div>Create order</div></div><div><b>Get order</b>${outlineRow("1", "API Gateway · invoke")}${nested(`${tree}${addLink("Add a call from API Gateway…")}`)}</div></div>`;
       }
 
       function authRunHtml(s) {
@@ -1432,23 +1476,26 @@
             )
           : row(
               "Get order 1.1",
-              "Disabled (TTL 0)",
+              "Off (TTL 0)",
               ["0", "0", "0"],
               ["99.0%", "–"],
             ) +
             row(
               "Create order 1.1",
-              "Disabled (TTL 0)",
+              "Off (TTL 0)",
               ["0", "0", "0"],
               ["99.0%", "–"],
             );
-        const caches = `<div><b>Caches</b> <span class="muted">· API Gateway's, for fn-authorizer</span><table><tr><th>Step</th><th>State</th><th>Lookups</th><th>Hits</th><th>Misses</th><th>Expected</th><th>Got</th></tr>${rows}</table><p class="muted">Hits + misses = lookups.${on ? "" : " A disabled cache makes every call, and looks nothing up."}</p></div>`;
+        const caches = `<div><b>Caches</b> <span class="muted">· API Gateway's, for fn-authorizer</span><table><tr><th>Step</th><th>State</th><th>Lookups</th><th>Hits</th><th>Misses</th><th>Expected</th><th>Got</th></tr>${rows}</table><p class="muted">Hits + misses = lookups.${on ? "" : " With its cache off, a step makes every call, and looks nothing up."}</p></div>`;
         // Each run leads with what explains it: the failures with the cache
         // off, the caches with it on.
         return on ? `${caches}${totals}` : `${totals}${caches}`;
       }
 
-      function roleSection(checked) {
+      function roleSection(checked, misplaced) {
+        if (misplaced) {
+          return `<div class="sect">Role</div><div>${SHIELD} <b>Authorizer,</b> but not API Gateway's first call. As placed, API Gateway calls fn-orders before fn-authorizer has allowed the request.</div><span class="pill" style="align-self:flex-start">Make it an ordinary call</span>`;
+        }
         if (checked) {
           return `<div class="sect">Role</div><div>${SHIELD} <b>Authorizer, checked by API Gateway.</b> API Gateway checks each token against user-pool's keys itself, so in a run nothing is sent to user-pool: the check adds no load, and never fails.</div>`;
         }
@@ -1457,13 +1504,34 @@
 
       const HIT_RATIO_INFO = `<div class="menu" style="padding:6px 8px;line-height:1.4"><b>Your assumption.</b> Wind Tunnel can't know how often your callers repeat a token, so you say what share of lookups will find an answer once the cache is warm.<br><br><b>It starts cold.</b> The cache starts empty and each caller's first request misses, so a run's share climbs toward this, and misses crowd into the ramp. At a peak ten times what fn-authorizer's calls can take, nine lookups in ten must hit even then: leave a margin.</div>`;
 
+      const CACHE_SECTIONS = {
+        off: {
+          state:
+            "<b>Off:</b> a TTL of 0 turns the cache off, as in AWS. Every request calls fn-authorizer.",
+          ttl: "0",
+          ttlNote: "0 is off; API Gateway's default is 300",
+          ratio: "99",
+        },
+        on: {
+          state:
+            "<b>Caching:</b> an answer is kept 120 s, and you expect 99% of lookups to hit once the cache is warm.",
+          ttl: "120",
+          ttlNote: '<span class="link">Reset to 300</span>',
+          ratio: "99",
+        },
+        "no-ratio": {
+          state:
+            "<b>No hit ratio:</b> every request still calls fn-authorizer, the worst case, until you set the share of lookups you expect to hit.",
+          ttl: "300",
+          ttlNote: "API Gateway's default",
+          ratio: "0",
+        },
+      };
+
       function cacheSection(s) {
-        const on = s.cache === "on";
-        const state = on
-          ? "<b>Caching:</b> an answer is kept 120 s, and you expect 99% of lookups to hit once the cache is warm."
-          : "<b>Off:</b> a TTL of 0 turns the cache off, as in AWS. Every request calls fn-authorizer.";
+        const { state, ttl, ttlNote, ratio } = CACHE_SECTIONS[s.cache];
         const info = s.info ? HIT_RATIO_INFO : "";
-        return `<div class="sect">Cache</div><div>${state}</div><div class="row"><span class="muted">TTL ${INFO}</span><span><span class="field">${on ? "120" : "0"}</span> s</span></div><div class="muted" style="text-align:right">${on ? '<span class="link">Reset to 300</span>' : "0 is off; API Gateway's default is 300"}</div><div class="row"><span class="muted">Expected hit ratio ${INFO}</span><span><span class="field">99</span> %</span></div>${info}<div class="muted">API Gateway's cache. It caches <span class="link">Create order's authorizer step</span> too, which is ${s.run === "none" ? "off" : "on, at 120 s"}: each step keeps its own entries, so set each.</div>`;
+        return `<div class="sect">Cache</div><div>${state}</div><div class="row"><span class="muted">TTL ${INFO}</span><span><span class="field">${ttl}</span> s</span></div><div class="muted" style="text-align:right">${ttlNote}</div><div class="row"><span class="muted">Expected hit ratio ${INFO}</span><span><span class="field">${ratio}</span> %</span></div>${info}<div class="muted">API Gateway's cache. It caches <span class="link">Create order's authorizer step</span> too, which is ${s.run === "none" ? "off" : "on, at 120 s"}: each step keeps its own entries, so set each.</div>`;
       }
 
       function stepHead(name, step) {
@@ -1475,11 +1543,11 @@
           ? `<div class="warn">▲ This authorizer isn't API Gateway's first call, so API Gateway would call fn-orders before the request is authorized. Runs of Lunch rush, Steady day, and Long rush stop until it's fixed.</div><span class="pill" style="align-self:flex-start">Move it first</span>`
           : "";
         const number = s.authIssue ? "1.2" : "1.1";
-        return `${stepHead("fn-authorizer", number)}<div class="muted">Called by API Gateway · request, along API Gateway → fn-authorizer.</div>${issue}${roleSection(false)}${cacheSection(s)}<span class="pill" style="align-self:flex-start">Remove</span>`;
+        return `${stepHead("fn-authorizer", number)}<div class="muted">Called by API Gateway · invoke, along API Gateway → fn-authorizer.</div>${issue}${roleSection(false, s.authIssue)}${cacheSection(s)}<span class="pill" style="align-self:flex-start">Remove</span>`;
       }
 
       function cognitoStepDetails() {
-        return `${stepHead("user-pool", "1.1")}<div class="muted">Called by API Gateway · request, along API Gateway → user-pool.</div>${roleSection(true)}<div class="sect">Cache</div><div class="muted">No cache: there's no call to skip.</div><span class="pill" style="align-self:flex-start">Remove</span>`;
+        return `${stepHead("user-pool", "1.1")}<div class="muted">Called by API Gateway · invoke, along API Gateway → user-pool.</div>${roleSection(true)}<div class="sect">Cache</div><div class="muted">No cache: there's no call to skip.</div><span class="pill" style="align-self:flex-start">Remove</span>`;
       }
 
       function authCacheRun() {
@@ -1487,16 +1555,16 @@
       }
 
       function authStepRunDetails(s) {
-        return `${stepHead("fn-authorizer", "1.1")}<div class="muted">Called by API Gateway · request, along API Gateway → fn-authorizer.</div>${roleSection(false)}${cacheSection(s)}${authCacheRun()}`;
+        return `${stepHead("fn-authorizer", "1.1")}<div class="muted">Called by API Gateway · invoke, along API Gateway → fn-authorizer.</div>${roleSection(false)}${cacheSection(s)}${authCacheRun()}`;
       }
 
       function authWorkflowDetails() {
-        return `${head("Get order · Workflow", true)}<span class="muted">Name</span><span class="field">Get order</span><div class="sect">Run by</div><div>Lunch rush, 80%</div><div>Steady day, 70%</div><div>Long rush, 80%</div><span class="pill" style="align-self:flex-start">Remove</span>`;
+        return `${head("Get order · Workflow", true)}<span class="muted">Name</span><span class="field">Get order</span><div class="sect">Run by</div><div>Lunch rush, 80%</div><div>Steady day, 80%</div><div>Long rush, 80%</div><span class="pill" style="align-self:flex-start">Remove</span>`;
       }
 
       function authExplanation() {
         const on = "border-left:3px solid var(--fill-accent);padding-left:6px";
-        return `${head("Run: Lunch rush", true)}<div style="padding:6px 8px;background:var(--bg-danger);color:var(--text-danger)"><b>Failing</b><br>53,898 of 65,960 answered requests failed (81.7%).</div><div class="sect">Why</div><div style="${on}">1. 53,898 requests failed at <span class="link">API Gateway</span> from 11 s to 52 s: its authorizer failed, because <span class="link">policy-store</span> throttled fn-authorizer's token checks. policy-store takes 200 a second; at the peak, 2,002 a second arrived.</div><div>2. Not fn-authorizer's function: prod's Lambda concurrency peaked at 105 of 1,000.</div><div class="sect">Try</div><div>In AWS: … turn the authorizer's result cache on, or lengthen its TTL (300 s by default, up to 3,600 s): a cached answer skips the authorizer's invocation and everything it calls. In this project: <span class="link">Get order's</span>, <span class="link">Create order's</span>.</div><div>In AWS: Raise the quota: request a higher rate for this API in Service Quotas. …</div>`;
+        return `${head("Run: Lunch rush", true)}<div style="padding:6px 8px;background:var(--bg-danger);color:var(--text-danger)"><b>Failing</b><br>53,898 of 65,960 answered requests failed (81.7%).</div><div class="sect">Why</div><div style="${on}">1. 53,898 requests failed at <span class="link">API Gateway</span> from 11 s to 52 s: its authorizer failed, because <span class="link">policy-store</span> throttled fn-authorizer's token checks. policy-store takes 200 a second; at the peak, 2,002 a second arrived.</div><div>2. Note: policy-store's isAuthorizedWithTokenRate bucket drained from 7 s and ran out in the second ending at 12 s.</div><div class="sect">Try</div><div>In AWS: … turn the authorizer's result cache on, or lengthen its TTL (300 s by default, up to 3,600 s): a cached answer skips the authorizer's invocation and everything it calls. In this project: <span class="link">Get order's</span>, <span class="link">Create order's</span>.</div><div>In AWS: Raise the quota: request a higher rate for this API in Service Quotas. …</div>`;
       }
 
       function authApiDetails() {
@@ -1529,11 +1597,11 @@
         },
         component: componentDetails,
         edge: () =>
-          `${head("fn-orders → orders-db", true)}<span class="muted">Latency</span><span class="field">2 ms</span><span class="muted">Timeout</span><span class="field">3 s</span><span class="muted">Retry</span><span class="field">None</span><div class="sect">Calls along it</div><div>Get order, step 3</div><div>Create order, step 3</div><span class="pill" style="align-self:flex-start">Remove</span>`,
+          `${head("fn-orders → orders-db", true)}<span class="muted">Latency</span><span class="field">2 ms</span><span class="muted">Timeout</span><span class="field">3 s</span><span class="muted">Retry</span><span class="field">None</span><div class="sect">Calls along it</div><div>Get order, step 1.1.1</div><div>Create order, step 1.1.1</div><span class="pill" style="align-self:flex-start">Remove</span>`,
         workflow: () =>
-          `${head("Get order · Workflow", true)}<span class="muted">Name</span><span class="field">Get order</span><div class="sect">Run by</div><div>Lunch rush, 80%</div><div>Steady day, 70%</div><div>Long rush, 80%</div><span class="pill" style="align-self:flex-start">Remove</span>`,
+          `${head("Get order · Workflow", true)}<span class="muted">Name</span><span class="field">Get order</span><div class="sect">Run by</div><div>Lunch rush, 80%</div><div>Steady day, 80%</div><div>Long rush, 80%</div><span class="pill" style="align-self:flex-start">Remove</span>`,
         step: () =>
-          `${head("Step 3 of Get order", true)}<div>Calls <b>orders-db</b> with <b>read</b></div><div class="muted">Along fn-orders → orders-db</div><span class="pill" style="align-self:flex-start">Change…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
+          `${head("Step 1.1.1 of Get order", true)}<div>Calls <b>orders-db</b> with <b>read</b></div><div class="muted">Along fn-orders → orders-db</div><span class="pill" style="align-self:flex-start">Change…</span><span class="pill" style="align-self:flex-start">Remove</span>`,
         workload: () =>
           `${head("Lunch rush · Workload", true)}<span class="muted">Name</span><span class="field">Lunch rush</span><p class="muted">No problems: it can run. Its traffic is edited in the Workloads tab.</p><span class="pill" style="align-self:flex-start">Remove</span>`,
         group: () =>
@@ -1560,7 +1628,7 @@
       function render(key) {
         const s = STATES[key] ?? STATES["after-run"];
         const screen = document.getElementById("screen");
-        screen.className = `screen ${s.narrow ? "narrow" : ""} ${s.tall ? "tall" : ""} ${s.long ? "long" : ""}`;
+        screen.className = `screen ${s.narrow ? "narrow" : ""} ${s.tall ? "tall" : ""} ${s.long ? "long" : ""} ${s.evidence ? "evidence" : ""}`;
         const groupInBar = s.narrow ? runGroupHtml(s) : "";
         const bar = `<div class="bar"><i class="ti ti-wind" aria-hidden="true" style="font-size:16px"></i><b>Wind Tunnel</b><span class="muted">Projects ›</span><b>${s.auth ? "Serverless API with an authorizer" : "Serverless API with RDS"}</b><i class="ti ti-arrow-back-up" aria-label="Undo"></i><i class="ti ti-arrow-forward-up" aria-label="Redo"></i><span style="flex:1"></span>${groupInBar}<i class="ti ti-dots" aria-label="Settings"></i></div>`;
         const banner = "<div></div>";

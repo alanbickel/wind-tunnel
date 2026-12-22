@@ -1,0 +1,2 @@
+Verdict: all 65,964 answered requests succeeded
+Closest to failing: policy-store isAuthorizedWithTokenRate peaked at 55 of 200 tokens drawn (27.4%)

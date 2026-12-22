@@ -113,17 +113,31 @@ const COSTS: Readonly<Record<string, CostRule>> = {
 };
 
 /**
- * What each request to each component costs, by component ID. Every step
- * that calls a component must cost the same, since a window's metrics don't
- * split its arrivals by step; the check throws for one that doesn't.
+ * What each request to each component costs, by component ID, for the
+ * components whose steps all cost the same. A window's metrics don't split
+ * its arrivals by step, so a component whose steps cost differently, such
+ * as Template C's orders-table, read at half a unit and written at one,
+ * can't be checked: it's left out, and `mixedCosts` names it.
  */
 function costPerRequest(project: Project): ReadonlyMap<string, number> {
+  const uniform = [...stepCosts(project)].filter(([, each]) => each.size === 1);
+  return new Map(uniform.map(([id, each]) => [id, [...each][0] ?? 0]));
+}
+
+/** The components whose steps cost differently, by ID. */
+function mixedCosts(project: Project): ReadonlySet<string> {
+  const mixed = [...stepCosts(project)].filter(([, each]) => each.size > 1);
+  return new Set(mixed.map(([id]) => id));
+}
+
+/** Each component's distinct step costs, by component ID. */
+function stepCosts(project: Project): Map<string, Set<number>> {
   const costs = new Map<string, Set<number>>();
   for (const { step } of stepsOf(project)) {
     const each = costs.get(step.componentId) ?? new Set<number>();
     costs.set(step.componentId, each.add(stepCost(project, step)));
   }
-  return new Map([...costs].map(([id, each]) => [id, onlyCost(id, each)]));
+  return costs;
 }
 
 /** An account's rate limit in one window, and the members that take from it. */
@@ -144,18 +158,22 @@ interface AccountMember {
  * Each account's rate limits in each window, with the account's components
  * of the limit's type that take from it: those that don't report a limit of
  * that name of their own, as a Lambda function with reserved concurrency
- * does. A component that no step names (a queue's consumer) costs 1.
+ * does. A component that no step names (a queue's consumer) costs 1. A
+ * window with a member whose steps cost differently is left out.
  */
 function accountRateWindows(
   project: Project,
   snapshots: readonly MetricsSnapshot[],
 ): AccountRateWindow[] {
   const costs = costPerRequest(project);
+  const mixed = mixedCosts(project);
   const accounts = accountsWithMembers(project.architecture);
   return snapshots.flatMap((snapshot) =>
     accounts.flatMap(({ accountId, components }) =>
       (snapshot.accounts[accountId]?.limits ?? []).flatMap((limit) => {
         if (limit.kind !== "rate") return [];
+        if (components.some((c) => c.type === limit.type && mixed.has(c.id)))
+          return [];
         const members = components.flatMap((c) => {
           const metrics = snapshot.components[c.id];
           if (c.type !== limit.type || metrics === undefined) return [];
@@ -179,15 +197,6 @@ function stepCost(project: Project, step: Step): number {
   const definition = registry.get(type);
   if (definition === undefined) throw new Error(`No type ${type}`);
   return rule(definition.parseSettings(step.action, step.settings ?? {}));
-}
-
-/** The one cost a component's steps share; throws if they differ. */
-function onlyCost(id: string, costs: ReadonlySet<number>): number {
-  const [cost, ...others] = costs;
-  if (cost === undefined || others.length > 0) {
-    throw new Error(`${id}'s steps cost ${[...costs].join(", ")}`);
-  }
-  return cost;
 }
 
 /** Checks that a template's totals reconcile, in the run of its first workload. */
@@ -264,7 +273,10 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
     });
 
     // Fails if a component reports the wrong slots as in use, or the engine
-    // stops tracking a limit's peak after every call.
+    // stops tracking a limit's peak after every call. Every RDS instance
+    // reports both of its limits in every window. Lambda's concurrency is
+    // its account's unless a function reserves some, and the account's
+    // tests below check it, so Template C, without RDS, has nothing here.
     it("matches each concurrency limit's use to an independent count", () => {
       const counted = everyLimit(snapshots).filter(
         ({ limit }) => INDEPENDENT_USE[limit.name] !== undefined,
@@ -277,7 +289,12 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
         if (peak === undefined) continue;
         expect(limit.peak, where).toBe(peak(metrics));
       }
-      expect(counted.length).toBeGreaterThanOrEqual(snapshots.length * 2);
+      const instances = project.architecture.components.filter(
+        (c) => c.type === "rds",
+      ).length;
+      expect(counted.length).toBeGreaterThanOrEqual(
+        snapshots.length * 2 * instances,
+      );
     });
 
     // Fails if an account's use of a limit stops covering its peak, or the
@@ -343,24 +360,45 @@ export function describeTotalsReconcile(getRun: RunGetter): void {
       expect(rows.length).toBeGreaterThanOrEqual(snapshots.length);
     });
 
+    // Fails if a component's steps cost differently while they run the same
+    // action, such as a write misparsed as a read: the token-cost check below
+    // leaves such a component out, so this is where the mismatch shows. Only a
+    // component with several actions (Template C's orders-table) may differ.
+    it("leaves a component out of the token-cost check only if its steps run different actions", () => {
+      for (const id of mixedCosts(project)) {
+        const actions = new Set(
+          [...stepsOf(project)]
+            .filter(({ step }) => step.componentId === id)
+            .map(({ step }) => step.action),
+        );
+        expect(actions.size, id).toBeGreaterThan(1);
+      }
+    });
+
     // Fails if a rate limit, a component's or its account's, stops counting
     // admitted requests' costs as tokens taken, or a request's cost differs
     // from AWS's: a DynamoDB read charged a whole unit, as before DDB-1
     // closed, or one token taken per request whatever it costs. Fails too if
     // an account's limit counts a member's requests twice, or misses one.
-    // Neither template throttles, so counting throttled requests as taken
-    // can't turn this red; token-bucket.test.ts and api-gateway.test.ts
-    // cover that.
+    // Template C's lunch rush throttles at policy-store, so counting its
+    // throttled requests as taken turns this red too; token-bucket.test.ts
+    // and api-gateway.test.ts cover the same for the other types.
     it("takes each admitted request's cost in tokens from its rate limits, a component's or its account's", () => {
       const costs = costPerRequest(project);
+      const mixed = mixedCosts(project);
+      const checked = (id: string) => !mixed.has(id);
       const windows = snapshots.flatMap((snapshot) =>
-        Object.entries(snapshot.components).map(([id, metrics]) => ({
-          metrics,
-          cost: costs.get(id) ?? 0,
-          rates: metrics.limits.flatMap((l) => (l.kind === "rate" ? [l] : [])),
-          where: `${id} at ${String(snapshot.endMs)} ms`,
-          sec: windowSec(snapshot),
-        })),
+        Object.entries(snapshot.components)
+          .filter(([id]) => checked(id))
+          .map(([id, metrics]) => ({
+            metrics,
+            cost: costs.get(id) ?? 0,
+            rates: metrics.limits.flatMap((l) =>
+              l.kind === "rate" ? [l] : [],
+            ),
+            where: `${id} at ${String(snapshot.endMs)} ms`,
+            sec: windowSec(snapshot),
+          })),
       );
       const rateLimited = windows.filter((w) => w.rates.length > 0);
       for (const { metrics, cost, rates, where, sec } of rateLimited) {
@@ -590,8 +628,10 @@ const printed = (row: PrintedCache, header: string) =>
 /**
  * The Caches table's sums, checked against the snapshots' counts and the
  * lookup events the engine emitted, so a formatting or counting bug fails.
- * Runs the fake cached project (ADR-0028), since no template has a cache:
- * a 1 s TTL over 20 s, so cold, expired, and in-flight misses all happen.
+ * Runs the fake cached project (ADR-0028): a 1 s TTL over 20 s, so cold,
+ * expired, and in-flight misses all happen. Template C's caches are off as
+ * shipped, and its cache-on variant's 120 s TTL outlasts its 60 s lunch
+ * rush, so none of its misses expire.
  */
 export function describeCacheReconciles(): void {
   describe("the Caches table", () => {

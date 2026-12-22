@@ -188,6 +188,27 @@ export function withMaxConnections(
   });
 }
 
+/**
+ * The project with the TTL of every authorizer's cache replaced: Template C's
+ * cache-on variant at 120 s, the TTL of the authorizer Verified Permissions
+ * sets up, whose lunch rush stays under the policy store's quota. Built in
+ * tests only; the template keeps its caches off.
+ */
+export function withAuthorizerCacheTtl(
+  project: Project,
+  ttlSeconds: number,
+): Project {
+  const workflows = project.workflows.map((workflow) => ({
+    ...workflow,
+    root: mapSteps(workflow.root, (step) =>
+      step.role === "authorizer" && step.cache !== undefined
+        ? { ...step, cache: { ...step.cache, ttlSeconds } }
+        : step,
+    ),
+  }));
+  return { ...project, workflows };
+}
+
 /** A component, and the settings of its config to replace. */
 interface ConfigChange {
   readonly id: string;

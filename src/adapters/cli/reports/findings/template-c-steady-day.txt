@@ -1,0 +1,27 @@
+Failing. 4 of 12,101 answered requests failed (0.0%); 15 were still in progress when the run ended.
+
+1. Failure: 4 requests failed with API Gateway: authorizer-failed (policy-store: throttled), from 55 s to 57 s.
+   - That's 4 Get order requests, 0.0% of the 12,101 answered.
+   - The most in one second was 3, in the second ending at 57 s.
+   - policy-store's isAuthorizedWithTokenRate bucket, which holds 200 tokens, had less than one left in every second with these failures.
+   - policy-store refused 4 attempts, and each one failed a request.
+   - The last failure was in the second ending at 57 s, and none followed in the 3 s after it.
+   - After it, policy-store's isAuthorizedWithTokenRate peaked at 195 of 200 tokens drawn.
+   Fixes:
+   - In AWS: Look at the authorizer's failure, in brackets, for what refused. Then turn the authorizer's result cache on, or lengthen its TTL (300 s by default, up to 3,600 s): a cached answer skips the authorizer's invocation and everything it calls, so fewer requests reach what refused. (Documented: Configure an API Gateway Lambda authorizer, https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html; fidelity APIGW-6)
+   - In AWS: If the authorizer's function was throttled, give it reserved concurrency: no other function can use it, so the handlers it shares the account with can't take its slots, and every request needs it before any handler runs. (Documented: Configuring reserved concurrency, https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
+   - In AWS: Raise the quota: request a higher rate for this API in Service Quotas. The quotas are per policy store, and IsAuthorized and IsAuthorizedWithToken have one each, so raising one doesn't raise the other. (Documented: Quotas for Amazon Verified Permissions, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/quotas.html; fidelity AVP-1)
+   - In AWS: Cache decisions in the Lambda authorizer: the authorizer's cache answers a repeat request without calling Verified Permissions (120 seconds by default for an API-linked policy store), so a cached decision saves both the Lambda invocation and the call. (Documented: Policy stores linked to an API and a user pool, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html; fidelity AVP-1)
+   - In AWS: Look for ThrottlingException in latency, not only in errors: the AWS SDKs retry it as a throttling error, three attempts by default, so a request may only be slower. Give the calling edge the AWS SDK standard retries to see it here. (Documented: AWS SDKs retry behavior, https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html; fidelity ENG-2)
+   Learn more: docs/learning/aws-did-you-know.md#an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second
+
+2. Note: policy-store's isAuthorizedWithTokenRate bucket drained from 0 s and ran out in the second ending at 56 s.
+   - It was last full at 0 s. From then, requests took 203 tokens a second on average, against a refill of 200.
+   - Its burst of 200 tokens lasted between 55 s and 56 s.
+   - At that flow, a full bucket empties in about 73.7 s: burst ÷ (flow − refill). It runs out a little sooner, once it holds less than the next request costs.
+   Cause began at 0 s.
+   Fixes:
+   - In AWS: Raise the quota: request a higher rate for this API in Service Quotas. The quotas are per policy store, and IsAuthorized and IsAuthorizedWithToken have one each, so raising one doesn't raise the other. (Documented: Quotas for Amazon Verified Permissions, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/quotas.html; fidelity AVP-1)
+   - In AWS: Cache decisions in the Lambda authorizer: the authorizer's cache answers a repeat request without calling Verified Permissions (120 seconds by default for an API-linked policy store), so a cached decision saves both the Lambda invocation and the call. (Documented: Policy stores linked to an API and a user pool, https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html; fidelity AVP-1)
+   - In AWS: Look for ThrottlingException in latency, not only in errors: the AWS SDKs retry it as a throttling error, three attempts by default, so a request may only be slower. Give the calling edge the AWS SDK standard retries to see it here. (Documented: AWS SDKs retry behavior, https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html; fidelity ENG-2)
+   Learn more: docs/learning/aws-did-you-know.md#an-authorizer-that-asks-verified-permissions-caps-your-api-at-200-requests-a-second

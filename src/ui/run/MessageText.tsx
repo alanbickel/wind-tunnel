@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import type {
   AccountPart,
+  ComponentPart,
   Message,
   MessagePart,
 } from "../../application/run-analysis/findings/message";
@@ -8,6 +9,7 @@ import { partText } from "../../application/run-analysis/findings/message-format
 import type { ComponentNames } from "../../application/run-analysis/component-names";
 import { Button } from "../shared/Button";
 import { AccountLinksContext } from "./account-links";
+import { ComponentLinksContext, type ComponentLinks } from "./component-links";
 import styles from "./MessageText.module.css";
 
 /**
@@ -46,13 +48,51 @@ interface PartProps {
 
 function Part({ part, nameOf }: PartProps) {
   const links = useContext(AccountLinksContext);
+  const componentLinks = useContext(ComponentLinksContext);
   const className = SET_APART[part.kind];
   const text = partText(part, nameOf);
   if (part.kind === "account" && links?.has(part.accountId)) {
     return <AccountButton part={part} select={links.select} />;
   }
+  if (part.kind === "component" && isLinkable(part, componentLinks)) {
+    return (
+      <ComponentButton
+        componentId={part.componentId}
+        name={text}
+        select={componentLinks.select}
+      />
+    );
+  }
   if (className === undefined) return text;
   return <span className={className}>{text}</span>;
+}
+
+/** Whether the component part is one the sentence links, and the project still has it. */
+function isLinkable(
+  part: ComponentPart,
+  links: ComponentLinks | undefined,
+): links is ComponentLinks {
+  return part.linked === true && links?.has(part.componentId) === true;
+}
+
+interface ComponentButtonProps {
+  readonly componentId: string;
+  readonly name: string;
+  readonly select: (componentId: string) => void;
+}
+
+/** The component's name, as a button that selects its box. */
+function ComponentButton({ componentId, name, select }: ComponentButtonProps) {
+  return (
+    <Button
+      variant="link"
+      onClick={() => {
+        select(componentId);
+      }}
+    >
+      {name}
+    </Button>
+  );
 }
 
 interface AccountButtonProps {

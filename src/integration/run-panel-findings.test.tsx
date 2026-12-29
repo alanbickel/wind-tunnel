@@ -276,15 +276,28 @@ describe("the run panel's findings, Template C, lunch rush", () => {
     expect(panelSummaries()).toEqual(cli.cliSummaries);
   });
 
-  // Fails if the failure stops naming the policy store's throttle inside
-  // the authorizer's, or API Gateway's advice for authorizer-failed stops
-  // coming first, so Try no longer leads with the template's fix.
+  // Fails if the failure stops leading with where the requests failed and
+  // then naming the policy store's refusal as its cause, or API Gateway's
+  // advice for authorizer-failed stops coming first, so Try no longer leads
+  // with the template's fix.
   it("is failing at the authorizer, and Try leads with the authorizer's cache", () => {
     expect(verdictRegion().querySelector("h4")?.textContent).toBe("Failing");
-    expect(findingItem("1").querySelector("p")?.textContent).toMatch(
-      /^1\. Failure: 53,898 requests failed with API Gateway: authorizer-failed \(policy-store: throttled\)/,
+    expect(findingItem("1").querySelector("p")?.textContent).toBe(
+      "1. Failure: 53,898 requests failed at API Gateway from 11 s to 52 s: its authorizer failed, because policy-store refused it: throttled.",
     );
     expect(tryFixes()[0]).toMatch(/turn the authorizer's result cache on/);
+  });
+
+  // Fails if the cache fix stops following its AWS words with links to the
+  // authorizer steps it's about, or lists a fix that isn't about one.
+  it("follows the cache fix's words with links to the authorizer steps", () => {
+    const linked = tryFixes().filter((fix) => fix.includes("In this project"));
+    expect(linked).toHaveLength(2);
+    expect(linked[0]).toMatch(/turn the authorizer's result cache on/);
+    expect(linked[1]).toMatch(/^In AWS: Cache decisions in the Lambda/);
+    for (const fix of linked) {
+      expect(fix).toMatch(/In this project: Get order's, Create order's \(/);
+    }
   });
 });
 
@@ -306,7 +319,7 @@ describe("the run panel's findings, Template C, steady day", () => {
     expect(verdictRegion().querySelector("h4")?.textContent).toBe("Failing");
     expect(panelSummaries()).toEqual([
       expect.stringMatching(
-        /^1\. Failure: 4 requests failed with API Gateway: authorizer-failed/,
+        /^1\. Failure: 4 requests failed at API Gateway from 55 s to 57 s: its authorizer failed/,
       ),
       expect.stringMatching(
         /^2\. Note: policy-store's isAuthorizedWithTokenRate bucket drained/,

@@ -15,6 +15,11 @@ import {
 } from "../../application/run-analysis/account-in-run";
 import { StatusBadge } from "../diagram/StatusBadge";
 import type { AccountLinks } from "../run/account-links";
+import {
+  ComponentLinksContext,
+  type ComponentLinks,
+} from "../run/component-links";
+import type { ThroughAuthorizer } from "../../application/run-analysis/findings/finding-began-at";
 import { AccountGauges } from "./AccountGauges";
 import { useDisplayNames } from "./useDisplayNames";
 import { MessageText } from "../run/MessageText";
@@ -35,6 +40,10 @@ export interface ThisRun {
   readonly onSelectRun: () => void;
   /** Selects an account the run names, if the project still has it. */
   readonly accounts: AccountLinks;
+  /** Selects a component the run names, if the project still has it. */
+  readonly components: ComponentLinks;
+  /** Selects a finding of the run, which marks its boxes. */
+  readonly onSelectFinding: (finding: Finding) => void;
 }
 
 export interface InThisRunProps {
@@ -235,16 +244,57 @@ interface RanProps extends ThisRun {
 }
 
 /** Its status, as a badge, then the findings that name it. */
-function Ran({ part, outOfDate, going, meaning }: RanProps) {
-  const { status, statusText, findings } = part;
+function Ran({ part, outOfDate, going, meaning, ...links }: RanProps) {
+  const { status, statusText, findings, throughAuthorizer } = part;
   return (
     <>
       <p className={styles.line}>
         <StatusBadge status={{ kind: status, word: statusText, outOfDate }} />
       </p>
+      <ThroughAuthorizerLines
+        items={throughAuthorizer}
+        wording={meaning.wording}
+        links={links}
+      />
       <Findings findings={findings} going={going} wording={meaning.wording} />
     </>
   );
+}
+
+interface ThroughAuthorizerLinesProps {
+  readonly items: readonly ThroughAuthorizer[];
+  readonly wording: FindingsWording;
+  readonly links: Pick<ThisRun, "components" | "onSelectFinding">;
+}
+
+/**
+ * "53,898 of its requests failed because its authorizer failed: policy-store:
+ * throttled", the component that refused as a link to its box, and a link to
+ * the finding that counted them.
+ */
+function ThroughAuthorizerLines({
+  items,
+  wording,
+  links,
+}: ThroughAuthorizerLinesProps) {
+  return items.map(({ finding, statement }, i) => (
+    <p key={i} className={styles.line}>
+      <ComponentLinksContext value={links.components}>
+        <MessageText
+          message={wording.phrasebook.word(statement, "long")}
+          nameOf={wording.nameOf}
+        />
+      </ComponentLinksContext>{" "}
+      <Button
+        variant="link"
+        onClick={() => {
+          links.onSelectFinding(finding);
+        }}
+      >
+        See the finding
+      </Button>
+    </p>
+  ));
 }
 
 interface FindingsProps {

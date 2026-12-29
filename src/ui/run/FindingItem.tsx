@@ -8,6 +8,7 @@ import { SEVERITY_LABELS } from "../../application/run-analysis/findings/message
 import type { FindingNode } from "../../application/run-analysis/findings/order-findings";
 import { Explained } from "../shared/Explained";
 import { AccountLinksContext } from "./account-links";
+import { ComponentLinksContext } from "./component-links";
 import { FindingDetails } from "./FindingDetails";
 import type { FindingSelecting } from "./finding-selecting";
 import type { FindingText } from "./finding-text";
@@ -53,7 +54,7 @@ export function FindingItem({
         subject={`finding ${number}`}
         describedBy={summaryId}
       >
-        <FindingDetails finding={finding} text={text} />
+        <FindingDetails {...{ finding, text }} fixSteps={selecting.fixSteps} />
       </Explained>
       <GoneLine {...summary} />
       <FindingList
@@ -132,7 +133,9 @@ function SelectSummary(props: SelectSummaryProps) {
         </span>{" "}
         {/* A button can't hold another: an account's name reads as text here. */}
         <AccountLinksContext value={undefined}>
-          {text.statement(finding.summary)}
+          <ComponentLinksContext value={undefined}>
+            {text.statement(finding.summary)}
+          </ComponentLinksContext>
         </AccountLinksContext>
       </button>
     </p>

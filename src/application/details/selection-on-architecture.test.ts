@@ -100,6 +100,69 @@ describe("selectionOnArchitecture", () => {
     );
   });
 
+  // Fails if a failed authorizer's finding leaves out the component that
+  // refused it, the arrows of the authorizer step down to it (the call to
+  // the authorizer, and the one below it), or marks the arrows of a call
+  // that isn't the authorizer step, or of another component's authorizer.
+  it("rings a failed authorizer's refusing component, and the arrows between it and the caller", () => {
+    const authorized: Project = {
+      ...project,
+      architecture: {
+        ...project.architecture,
+        components: ["api", "auth-fn", "store", "fn"].map(component),
+        edges: [
+          edge("api", "auth-fn"),
+          edge("auth-fn", "store"),
+          edge("api", "fn"),
+        ],
+      },
+      workflows: [
+        {
+          id: "get",
+          name: "Get order",
+          root: {
+            id: "api-step",
+            componentId: "api",
+            action: "invoke",
+            calls: [
+              {
+                id: "auth-step",
+                componentId: "auth-fn",
+                action: "invoke",
+                role: "authorizer",
+                calls: [
+                  { id: "store-step", componentId: "store", action: "read" },
+                ],
+              },
+              { id: "fn-step", componentId: "fn", action: "invoke" },
+            ],
+          },
+        },
+      ],
+    };
+    const failed = (componentId: string, beganAt: string) => ({
+      kind: "finding" as const,
+      key: { kind: "k", componentId, reason: undefined, limitName: undefined },
+      accounts: { accountIds: [], memberIds: [] },
+      beganAt,
+    });
+
+    expect(
+      selectionOnArchitecture(authorized, failed("api", "store")).ringed,
+    ).toEqual({
+      componentIds: ["api", "store"],
+      edgeIds: ["api-auth-fn", "auth-fn-store"],
+      groupIds: [],
+    });
+    expect(
+      selectionOnArchitecture(authorized, failed("api", "auth-fn")).ringed
+        .edgeIds,
+    ).toEqual(["api-auth-fn"]);
+    expect(
+      selectionOnArchitecture(authorized, failed("fn", "store")).ringed.edgeIds,
+    ).toEqual([]);
+  });
+
   // Fails if a finding at an account's limit leaves out the account's group
   // or the members it names, marks the default account (which has no
   // boundary), or marks a group the project no longer has.

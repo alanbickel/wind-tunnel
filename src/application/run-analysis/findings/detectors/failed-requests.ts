@@ -19,11 +19,14 @@ import {
 } from "./cause-parts";
 import {
   FAILED_REQUESTS_PHRASES,
+  type AuthorizerBeganStatement,
+  type AuthorizerRefusal,
   type FailedByWorkflowStatement,
   type FailedRequestsStatement,
   type WorstSecondStatement,
 } from "./failed-requests-phrases";
 import {
+  authorizerCauseOf,
   isTimeout,
   reasonWithoutCause,
   runCauses,
@@ -80,7 +83,7 @@ function failureFinding(
     limitNames,
     window,
     causeWindow: causeWindowOf({ refusal, window, run }),
-    summary: summaryOf(cause, window),
+    summary: summaryOf(cause, { window, run }),
     reasons: reasonsOf({ cause, context, refusal }),
     evidence: [...causeEvidence(cause, context), ...(refusal?.evidence ?? [])],
     ...causeAdvice(cause, { context, limitNames }),
@@ -134,6 +137,7 @@ function reasonsOf({
 }: ReasonsInput): FailedRequestsStatement[] {
   const { run } = context;
   return [
+    ...authorizerBegan(cause, run),
     workflowsStatement(cause, context),
     worstStatement(cause, run),
     ...refusalReasons(refusedBy(cause, run), refusal),
@@ -146,15 +150,56 @@ function answeredRequests(run: RunSoFar): number {
   return all.succeeded + all.failed;
 }
 
+/** The authorizer's refusal inside a failed authorizer's cause; undefined for any other. */
+function refusalInAuthorizer(
+  cause: FailureCause,
+  run: RunSoFar,
+): AuthorizerRefusal | undefined {
+  const ids = run.project.architecture.components.map((c) => c.id);
+  return authorizerCauseOf(cause, ids);
+}
+
+/** A cause, the window it failed in, and the run it's read in. */
+interface SummaryInput {
+  readonly window: TimeWindow;
+  readonly run: RunSoFar;
+}
+
 function summaryOf(
   cause: FailureCause,
-  window: TimeWindow,
+  { window, run }: SummaryInput,
 ): FailedRequestsStatement {
   const { componentId, reason, failed } = cause;
   if (isTimeout(cause)) {
     return { kind: "requests-timed-out", componentId, failed, window };
   }
+  const refusal = refusalInAuthorizer(cause, run);
+  if (refusal !== undefined) {
+    return {
+      kind: "authorizer-failed",
+      componentId,
+      cause: refusal,
+      failed,
+      window,
+    };
+  }
   return { kind: "requests-failed", componentId, reason, failed, window };
+}
+
+/** Where a failed authorizer was counted and where it began; none for any other cause. */
+function authorizerBegan(
+  cause: FailureCause,
+  run: RunSoFar,
+): AuthorizerBeganStatement[] {
+  const refusal = refusalInAuthorizer(cause, run);
+  if (refusal === undefined) return [];
+  return [
+    {
+      kind: "authorizer-began",
+      componentId: cause.componentId,
+      cause: refusal,
+    },
+  ];
 }
 
 /** "That's 23,183 Get order and 5,658 Create order requests, …" */

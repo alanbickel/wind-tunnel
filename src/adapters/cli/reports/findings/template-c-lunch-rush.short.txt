@@ -1,6 +1,7 @@
 Verdict: 53,898 of 65,960 answered requests failed
 
-1. 53,898 requests failed with API Gateway: authorizer-failed (policy-store: throttled)
+1. 53,898 requests failed at API Gateway: its authorizer failed, because policy-store refused it: throttled
+   - counted at API Gateway, began at policy-store
    - that's 81.7% of the 65,960 answered
    - the most in one second was 1,880, ending at 32 s
    - policy-store's isAuthorizedWithTokenRate bucket ran out

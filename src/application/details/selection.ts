@@ -101,4 +101,9 @@ export interface FindingSelection {
   readonly key: FindingKey;
   /** The accounts it's at, and the members it names, if its limit is an account's. */
   readonly accounts: FindingAccounts;
+  /**
+   * The component the failure began at, when it isn't `key`'s: the one that
+   * refused a failed authorizer, marked with the arrows from the caller to it.
+   */
+  readonly beganAt?: string;
 }

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { accountSelection } from "../../application/details/account-selection";
+import { stepsAboutFix } from "../../application/run-analysis/findings/fix-steps";
 import type { Project } from "../../domain/model/project";
 import type { FindingSelecting } from "../run/finding-selecting";
 import type { ProjectSelection } from "./useSelection";
@@ -29,7 +30,29 @@ export function useFindingSelecting(
           if (account !== undefined) select(account);
         },
       },
+      ...linksIn(project, select),
     }),
     [project, selected, selectFinding, select, clear],
   );
+}
+
+/** What a finding's sentences link to besides accounts: components, and the steps a fix is about. */
+function linksIn(
+  project: Project,
+  select: ProjectSelection["select"],
+): Pick<FindingSelecting, "components" | "fixSteps"> {
+  return {
+    components: {
+      has: (id) => project.architecture.components.some((c) => c.id === id),
+      select: (componentId) => {
+        select({ kind: "component", componentId });
+      },
+    },
+    fixSteps: {
+      of: (fix, findings) => stepsAboutFix({ project, fix, findings }),
+      select: ({ workflowId, stepId }) => {
+        select({ kind: "step", workflowId, stepId });
+      },
+    },
+  };
 }

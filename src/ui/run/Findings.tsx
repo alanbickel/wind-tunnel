@@ -1,12 +1,16 @@
 import { useId, useMemo } from "react";
 import type { RunFindings } from "../../application/run-analysis/findings/find-run";
 import type { FindingsWording } from "../../application/run-analysis/findings/findings-wording";
-import { suggestedFixes } from "../../application/run-analysis/findings/suggested-fixes";
+import {
+  findingsWithFix,
+  suggestedFixes,
+} from "../../application/run-analysis/findings/suggested-fixes";
 import type { Verdict } from "../../application/run-analysis/findings/verdict";
 import type { KeyboardEvent } from "react";
-import type { FindingSelecting } from "./finding-selecting";
+import type { FindingSelecting, FixStepLinks } from "./finding-selecting";
 import type { FindingText } from "./finding-text";
-import { FixList } from "./FindingDetails";
+import { FixList, type FixLinks } from "./FindingDetails";
+import { ComponentLinksContext } from "./component-links";
 import { FindingList } from "./FindingItem";
 import styles from "./Findings.module.css";
 import { AccountLinksContext } from "./account-links";
@@ -32,21 +36,23 @@ export function Findings({ findings, wording, selecting }: FindingsProps) {
   const text = useFindingText(wording);
   return (
     <AccountLinksContext value={selecting.accounts}>
-      <section
-        aria-labelledby={headingId}
-        className={styles.findings}
-        onKeyDown={(event) => {
-          clearOnEscape(event, selecting);
-        }}
-      >
-        <VerdictLines
-          verdict={findings.verdict}
-          headingId={headingId}
-          text={text}
-        />
-        <Why findings={findings} text={text} selecting={selecting} />
-        <Try findings={findings} text={text} />
-      </section>
+      <ComponentLinksContext value={selecting.components}>
+        <section
+          aria-labelledby={headingId}
+          className={styles.findings}
+          onKeyDown={(event) => {
+            clearOnEscape(event, selecting);
+          }}
+        >
+          <VerdictLines
+            verdict={findings.verdict}
+            headingId={headingId}
+            text={text}
+          />
+          <Why findings={findings} text={text} selecting={selecting} />
+          <Try findings={findings} text={text} fixSteps={selecting.fixSteps} />
+        </section>
+      </ComponentLinksContext>
     </AccountLinksContext>
   );
 }
@@ -79,19 +85,25 @@ function Why({ findings, text, selecting }: WhyProps) {
 interface TryProps {
   readonly findings: RunFindings;
   readonly text: FindingText;
+  readonly fixSteps: FixStepLinks | undefined;
 }
 
 /**
  * The fixes the findings suggest, each once, in the findings' order, with
  * the evidence for each; nothing, not even the heading, when there are none.
+ * A fix about a setting links to the steps of every finding that carries it.
  */
-function Try({ findings, text }: TryProps) {
+function Try({ findings, text, fixSteps }: TryProps) {
   const fixes = useMemo(() => suggestedFixes(findings), [findings]);
   if (fixes.length === 0) return null;
+  const links: FixLinks | undefined = fixSteps && {
+    stepsOf: (fix) => fixSteps.of(fix, findingsWithFix(findings, fix)),
+    select: fixSteps.select,
+  };
   return (
     <>
       <h4 className={styles.heading}>Try</h4>
-      <FixList fixes={fixes} text={text} />
+      <FixList fixes={fixes} text={text} links={links} />
     </>
   );
 }

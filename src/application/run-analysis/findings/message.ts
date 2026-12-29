@@ -30,10 +30,15 @@ export interface NumberPart {
  */
 export type NumberUnit = "count" | "share" | "ms";
 
-/** A component of the project, by ID. */
+/**
+ * A component of the project, by ID. The panel turns one that is `linked`
+ * into a link that selects the component, while the project still has it;
+ * the CLI words every one the same.
+ */
 export interface ComponentPart {
   readonly kind: "component";
   readonly componentId: string;
+  readonly linked?: true;
 }
 
 /**
@@ -67,6 +72,11 @@ export function duration(valueMs: number): NumberPart {
 
 export function component(componentId: string): ComponentPart {
   return { kind: "component", componentId };
+}
+
+/** A component the panel links to, as an account's name is. */
+export function linkedComponent(componentId: string): ComponentPart {
+  return { kind: "component", componentId, linked: true };
 }
 
 export function account(accountId: string, name: string): AccountPart {

@@ -56,6 +56,14 @@ function awsStepCommands(): Pick<
   };
 }
 
+/** Describing throws; the call numbers, which every canvas asks for, are none. */
+function unexpectedDescribeSelection(): UseCases["describeSelection"] {
+  return {
+    execute: throwsUnexpected("describeSelection"),
+    callNumbers: () => [],
+  };
+}
+
 /**
  * `UseCases` whose every call rejects (or throws, for the synchronous
  * `describeSelection`, `newComponent`, `newCall`, `newEdge`,
@@ -65,8 +73,9 @@ function awsStepCommands(): Pick<
  * `listComponentTypes`, `changeStep`, `setStepSetting`, `setCacheSetting`,
  * and `authorizerEdits` are the real
  * ones over the AWS types: they're pure, and every test that shows a
- * project uses them.
+ * project uses them. (`describeSelection` also gives no call numbers.)
  */
+
 export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
   return {
     listProjects: { execute: unexpected("listProjects") },
@@ -79,7 +88,7 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     saveProject: { execute: unexpected("saveProject") },
     deleteProject: { execute: unexpected("deleteProject") },
     runSimulation: { execute: unexpected("runSimulation") },
-    describeSelection: { execute: throwsUnexpected("describeSelection") },
+    describeSelection: unexpectedDescribeSelection(),
     nameComponents: awsNameComponents(),
     ...awsCheckUseCases(),
     listComponentTypes: awsListComponentTypes(),

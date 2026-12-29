@@ -125,7 +125,16 @@ describe("DiagramCanvas's arrow offers", () => {
     const marks: DiagramMarks = {
       selected: [],
       path: [{ kind: "edge", id: "a-b" }],
-      numbers: [{ edgeId: "a-b", numbers: [2, 5] }],
+      numbers: [
+        {
+          edgeId: "a-b",
+          calls: [2, 5].map((number) => ({
+            number,
+            authorizer: false,
+            cache: undefined,
+          })),
+        },
+      ],
     };
 
     await renderCanvas([offerOf(() => undefined)], marks);

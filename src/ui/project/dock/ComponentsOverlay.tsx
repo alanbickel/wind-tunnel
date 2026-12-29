@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { defaultAccountIds } from "../../../application/details/account-details";
-import { callNumbersOf } from "../../../application/details/call-numbers";
+import { useUseCases } from "../../app/useUseCases";
 import {
   DEFAULT_ACCOUNT_ITEM,
   isSelected,
@@ -72,7 +72,8 @@ function AllLists({ record, content, selecting }: AllListsProps) {
       select(selectionOf(item));
     },
   };
-  const numbers = callNumbersOf(record.project, selection);
+  const { describeSelection } = useUseCases();
+  const numbers = describeSelection.callNumbers(record.project, selection);
   return (
     <>
       <ItemList label="Components" entries={componentsOf(content)} {...lists} />
@@ -179,9 +180,10 @@ function accountsOf({ record, content }: GroupsInput): ItemEntry[] {
  * the same numbers the arrow shows.
  */
 function callsNote(numbers: DiagramMarks["numbers"], edgeId: string): string {
-  const calls = numbers.find((n) => n.edgeId === edgeId)?.numbers;
+  const calls = numbers.find((n) => n.edgeId === edgeId)?.calls;
   if (calls === undefined) return "";
-  return ` (${calls.length === 1 ? "call" : "calls"} ${calls.join(", ")})`;
+  const listed = calls.map((c) => c.number).join(", ");
+  return ` (${calls.length === 1 ? "call" : "calls"} ${listed})`;
 }
 
 /**

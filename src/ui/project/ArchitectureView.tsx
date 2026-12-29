@@ -10,7 +10,6 @@ import {
   type ArchitectureParts,
   type SelectionOnArchitecture,
 } from "../../application/details/selection-on-architecture";
-import { callNumbersOf } from "../../application/details/call-numbers";
 import type { AccountIssueView } from "../../application/run-checks/account-issue-views";
 import type { RunBadges } from "../run/run-badges";
 import { Diagram } from "../diagram/Diagram";
@@ -20,6 +19,7 @@ import type {
   DiagramMarks,
 } from "../diagram/diagram-model";
 import type { ZoomActions } from "../diagram/zoom-actions";
+import { useUseCases } from "../app/useUseCases";
 import { selectionOf } from "./diagram-items";
 import { useDisplayNames } from "./useDisplayNames";
 import { ToolRail } from "./ToolRail";
@@ -179,12 +179,13 @@ function useDiagramSelection({
   onClear,
 }: ArchitectureViewProps): DiagramSelection {
   const { project } = record;
+  const { describeSelection } = useUseCases();
   const marks = useMemo(
     () => ({
       ...marksOf(selectionOnArchitecture(project, selection)),
-      numbers: callNumbersOf(project, selection),
+      numbers: describeSelection.callNumbers(project, selection),
     }),
-    [project, selection],
+    [project, selection, describeSelection],
   );
   const onItem = useCallback(
     (item: DiagramItem | undefined) => {

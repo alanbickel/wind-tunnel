@@ -1,16 +1,33 @@
 import type { Project, Workflow } from "../../domain/model/project";
-import { stepLinksOf } from "../../domain/model/step-tree";
+import type { ComponentRegistry } from "../../domain/components/component-registry";
+import { stepLinksOf, type StepLink } from "../../domain/model/step-tree";
 import {
   handleKind,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { authorizerChipWord } from "./authorizer-words";
 import type { Selection } from "./selection";
 import { edgeAlong } from "./selection-on-architecture";
 
-/** The numbers of the calls that follow one edge, in the order they're made. */
+/** One call's number on an edge, and the marks drawn beside it. */
+export interface NumberedCall {
+  readonly number: number;
+  /** Whether the call's step is its caller's authorizer: the canvas draws a shield. */
+  readonly authorizer: boolean;
+  /** An invoked authorizer's cache, in a word ("cache 120 s"): the canvas draws a chip. */
+  readonly cache: string | undefined;
+}
+
+/** The calls that follow one edge, in the order they're made. */
 export interface EdgeCallNumbers {
   readonly edgeId: string;
-  readonly numbers: readonly number[];
+  readonly calls: readonly NumberedCall[];
+}
+
+/** What the numbers and their marks are drawn from. */
+export interface CallNumbersContext {
+  readonly project: Project;
+  readonly registry: ComponentRegistry;
 }
 
 /** The workflow a selection is of, or one of whose steps it is; none for any other. */
@@ -34,24 +51,48 @@ const WORKFLOW_ID_OF: KindHandlers<Selection, string | undefined> = {
  * calls carry on from the main tree's numbers. A number belongs to the edge
  * its call follows, so an edge several calls share lists each; the root step
  * has no call, since the user makes it, and a call with no edge has no mark.
- * Edges come in the order of their first call.
+ * Edges come in the order of their first call. Each number carries its marks:
+ * whether the call is an authorizer step, and an invoked one's cache word.
  */
 export function callNumbersOf(
-  project: Project,
+  context: CallNumbersContext,
   selection: Selection | undefined,
 ): EdgeCallNumbers[] {
   if (selection === undefined) return [];
   const workflowId = handleKind(WORKFLOW_ID_OF, selection);
+  const { project } = context;
   const workflow = project.workflows.find((w) => w.id === workflowId);
-  return workflow === undefined ? [] : numbersOn(project, workflow);
+  return workflow === undefined ? [] : numbersOn(context, workflow);
 }
 
-function numbersOn(project: Project, workflow: Workflow): EdgeCallNumbers[] {
-  const byEdge = new Map<string, number[]>();
+function numbersOn(
+  context: CallNumbersContext,
+  workflow: Workflow,
+): EdgeCallNumbers[] {
+  const byEdge = new Map<string, NumberedCall[]>();
   stepLinksOf(workflow).forEach((link, index) => {
-    const edge = edgeAlong(project, link);
+    const edge = edgeAlong(context.project, link);
     if (edge === undefined) return;
-    byEdge.set(edge.id, [...(byEdge.get(edge.id) ?? []), index + 1]);
+    const call = numberedCall(context, { link, number: index + 1 });
+    byEdge.set(edge.id, [...(byEdge.get(edge.id) ?? []), call]);
   });
-  return [...byEdge].map(([edgeId, numbers]) => ({ edgeId, numbers }));
+  return [...byEdge].map(([edgeId, calls]) => ({ edgeId, calls }));
+}
+
+/** A call's link and its number. */
+interface NumberedLink {
+  readonly link: StepLink;
+  readonly number: number;
+}
+
+function numberedCall(
+  { project, registry }: CallNumbersContext,
+  { link, number }: NumberedLink,
+): NumberedCall {
+  const step = link.callee;
+  return {
+    number,
+    authorizer: step.role === "authorizer",
+    cache: authorizerChipWord({ project, registry, step }),
+  };
 }

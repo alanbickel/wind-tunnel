@@ -2,6 +2,7 @@ import { awsCheckWorkflows } from "../../../application/testing/aws-check-workfl
 import { awsCheckAccounts } from "../../../application/testing/aws-check-accounts";
 import { awsCheckWorkloads } from "../../../application/testing/aws-check-workloads";
 import {
+  awsAuthorizerEdits,
   awsChangeStep,
   awsListComponentTypes,
   awsSetAccountQuota,
@@ -48,7 +49,8 @@ function awsCheckUseCases(): Pick<
  * `newWorkflow`, `newWorkload`, `newGroup`, and `newAccountGroup`), for UI tests. Override the ones a test expects:
  * `fakeUseCases({ listProjects: { execute: () => ... } })`.
  * `nameComponents`, `checkWorkloads`, `checkWorkflows`,
- * `listComponentTypes`, `changeStep`, and `setStepSetting` are the real
+ * `listComponentTypes`, `changeStep`, `setStepSetting`, and
+ * `authorizerEdits` are the real
  * ones over the AWS types: they're pure, and every test that shows a
  * project uses them.
  */
@@ -72,6 +74,7 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     newCall: { execute: throwsUnexpected("newCall") },
     changeStep: awsChangeStep(),
     setStepSetting: awsSetStepSetting(),
+    authorizerEdits: awsAuthorizerEdits(),
     newEdge: { execute: throwsUnexpected("newEdge") },
     newWorkflow: { execute: throwsUnexpected("newWorkflow") },
     newWorkload: { execute: throwsUnexpected("newWorkload") },

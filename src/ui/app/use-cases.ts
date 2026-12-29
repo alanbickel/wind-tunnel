@@ -24,6 +24,7 @@ import type { OpenProject } from "../../application/use-cases/open-project";
 import type { RunSimulation } from "../../application/use-cases/run-simulation";
 import type { SaveProject } from "../../application/use-cases/save-project";
 import type { SetStepSetting } from "../../application/use-cases/set-step-setting";
+import type { AuthorizerEdits } from "../../application/use-cases/authorizer-edits";
 
 /**
  * A use case as a component sees it: only `execute`. A class with private
@@ -31,6 +32,12 @@ import type { SetStepSetting } from "../../application/use-cases/set-step-settin
  * test hand in a plain object instead (ADR-0009).
  */
 export type UseCase<T extends UseCaseShape> = Pick<T, "execute">;
+
+/** `AuthorizerEdits` as a component sees it: its public methods, for the same reason. */
+export type AuthorizerEditsUseCase = Pick<
+  AuthorizerEdits,
+  "choices" | "add" | "makeAuthorizer" | "makeOrdinaryCall"
+>;
 
 interface UseCaseShape {
   execute: unknown;
@@ -59,6 +66,8 @@ export interface UseCases {
   readonly newCall: UseCase<NewCall>;
   readonly changeStep: UseCase<ChangeStep>;
   readonly setStepSetting: UseCase<SetStepSetting>;
+  /** Not one `execute` but a command per change, and the choices to offer. */
+  readonly authorizerEdits: AuthorizerEditsUseCase;
   readonly newEdge: UseCase<NewEdge>;
   readonly newWorkflow: UseCase<NewWorkflow>;
   readonly newWorkload: UseCase<NewWorkload>;

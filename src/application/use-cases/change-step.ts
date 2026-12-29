@@ -36,6 +36,13 @@ export interface ChangeStepStart {
   readonly stepsBelow: number;
   /** Whether the step sets request settings, which any change drops (ADR-0024 decision 5). */
   readonly hasSettings: boolean;
+  /**
+   * The caller's component name when the step is its authorizer, whose role
+   * a change drops (ADR-0029); undefined for any other step.
+   */
+  readonly authorizerOf: string | undefined;
+  /** Whether the step has a cache, which a change drops (ADR-0028). */
+  readonly hasCache: boolean;
 }
 
 /** The step's label, "orders-db · read"; "a removed component" if the project has none. */
@@ -51,6 +58,17 @@ function componentOf(
   return project.architecture.components.find(
     (c) => c.id === step?.componentId,
   );
+}
+
+/** The role and the cache a change takes from the step. */
+function whatChangeDrops(
+  step: Step,
+  caller: Component | undefined,
+): Pick<ChangeStepStart, "authorizerOf" | "hasCache"> {
+  return {
+    authorizerOf: step.role === "authorizer" ? caller?.name : undefined,
+    hasCache: step.cache !== undefined,
+  };
 }
 
 /**
@@ -88,6 +106,7 @@ export class ChangeStep {
       }),
       stepsBelow: stepsBelow(step).length,
       hasSettings: step.settings !== undefined,
+      ...whatChangeDrops(step, caller),
     };
   }
 }

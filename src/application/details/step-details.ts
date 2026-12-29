@@ -1,4 +1,6 @@
+import type { ComponentRegistry } from "../../domain/components/component-registry";
 import type { Project, Step, Workflow } from "../../domain/model/project";
+import { roleSection } from "./authorizer-words";
 import { stepLinksOf, type StepLink } from "../../domain/model/step-tree";
 import type { SettingDetails, StepDetails, WorkflowDetails } from "./details";
 import { componentName, outlineSteps } from "./workflow-details";
@@ -12,6 +14,8 @@ export interface StepDetailsInput {
   readonly stepId: string;
   /** Its request settings, as `requestSettingDetails` reads them. */
   readonly settings: readonly SettingDetails[];
+  /** What each type declares as an authorizer, for the Role section; without it there's none. */
+  readonly registry?: ComponentRegistry;
 }
 
 /**
@@ -20,10 +24,14 @@ export interface StepDetailsInput {
  * settings. Undefined if the workflow has no step with that id.
  */
 export function stepDetails(input: StepDetailsInput): StepDetails | undefined {
-  const { project, workflow, details, stepId, settings } = input;
+  const { project, workflow, details, stepId, settings, registry } = input;
   const step = outlineSteps(details.outline).find((s) => s.stepId === stepId);
   if (step === undefined) return undefined;
   const link = stepLinksOf(workflow).find((l) => l.callee.id === stepId);
+  const role =
+    registry &&
+    link &&
+    roleSection({ project, registry, step: link.callee, caller: link.caller });
   const arrival =
     link === undefined
       ? firstArrival(workflow)
@@ -35,6 +43,7 @@ export function stepDetails(input: StepDetailsInput): StepDetails | undefined {
     step,
     ...arrival,
     settings,
+    role,
   };
 }
 

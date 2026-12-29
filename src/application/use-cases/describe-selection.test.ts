@@ -67,7 +67,15 @@ const plainEdge: Omit<Edge, "id" | "from" | "to"> = {
 };
 
 /** What a step that isn't an enqueue or an async root says about async work. */
-const NOT_ASYNC = { asyncSlot: undefined, description: undefined };
+const NOT_ASYNC = {
+  asyncSlot: undefined,
+  description: undefined,
+  // Nor an authorizer, and none to offer: the steps this suite checks are
+  // on components with no edge to a type that can authorize.
+  tags: [],
+  spokenName: undefined,
+  addAuthorizerLabel: undefined,
+};
 
 /** API → queue, whose async work calls the function: a queue's consumer. */
 const queued: Project = {
@@ -348,6 +356,8 @@ describe("DescribeSelection", () => {
       ...NOT_ASYNC,
       editing: undefined,
       addCallLabel: "Add a call from API",
+      // API has an edge to the function, a Lambda, which can authorize.
+      addAuthorizerLabel: "Add an authorizer to API…",
       calls: [
         {
           stepId: "queue-enqueue",
@@ -392,7 +402,7 @@ describe("DescribeSelection", () => {
             issues: [],
             calls: [],
             async: undefined,
-            asyncSlot: undefined,
+            ...NOT_ASYNC,
             description: "Runs when a consumer takes the message from Queue.",
             editing: {
               callerStepId: "queue-enqueue",

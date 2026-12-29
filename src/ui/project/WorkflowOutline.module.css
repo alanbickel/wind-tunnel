@@ -20,6 +20,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What a step is, after its action: "Authorizer", "Cache off". */
+.tag {
+  font-weight: 600;
+}
+
 /* A step that can't run, and its issues: marked by a thick line down
    their side and said in words, not by color alone. */
 .cantRun {

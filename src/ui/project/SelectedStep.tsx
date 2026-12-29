@@ -51,6 +51,7 @@ export function SelectedStep(props: SelectedStepProps) {
           {issue}
         </p>
       ))}
+      <RoleSection {...props} />
       {/* Keyed by the step, so a draft doesn't carry over to another's. */}
       <StepSettings
         key={`settings-${details.step.stepId}`}
@@ -59,6 +60,34 @@ export function SelectedStep(props: SelectedStepProps) {
         announce={announce}
       />
     </>
+  );
+}
+
+/**
+ * The step's Role (UX design §7, "Authorizers"): a sentence, and its one
+ * action, Make it the authorizer or Make it an ordinary call; none for a step
+ * that has no role and can't take one. The focus stays on the button, which
+ * the edit keeps on the page.
+ */
+function RoleSection(props: SelectedStepProps) {
+  const { details, onEdit, onSelect, announce } = props;
+  const { role, step, workflowId } = details;
+  const edits = useStepEdits({ workflowId, onEdit, onSelect, announce });
+  if (role === undefined) return null;
+  const { action } = role;
+  return (
+    <section aria-label="Role" className={styles.callers}>
+      <p>{role.sentence}</p>
+      {action && (
+        <Button
+          onClick={() => {
+            edits.changeRole(step.stepId, action);
+          }}
+        >
+          {action.label}
+        </Button>
+      )}
+    </section>
   );
 }
 

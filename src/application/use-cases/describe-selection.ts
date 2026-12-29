@@ -236,7 +236,7 @@ function describeWorkflow(
   if (workflow === undefined) return undefined;
   const check = workflowRunChecks({ project, registry }).get(id);
   const onSteps = check?.onSteps ?? new Map<string, readonly string[]>();
-  return workflowDetails({ project, workflow, onSteps });
+  return workflowDetails({ project, workflow, onSteps, registry });
 }
 
 /**
@@ -253,7 +253,15 @@ function describeStep(input: StepItemInput): Details | undefined {
     return undefined;
   }
   const settings = stepSettings({ ...input, step });
-  return stepDetails({ project, workflow, details, stepId, settings });
+  const { registry } = input;
+  return stepDetails({
+    project,
+    workflow,
+    details,
+    stepId,
+    settings,
+    registry,
+  });
 }
 
 /** A step, and the project, types, and descriptors to read its settings by. */

@@ -12,6 +12,10 @@ export interface ChangeStepTextInput {
   readonly toEnqueue: boolean;
   /** True when the step had request settings, which the change drops. */
   readonly hadSettings: boolean;
+  /** The caller's name when the step was its authorizer, whose role the change drops. */
+  readonly wasAuthorizerOf?: string;
+  /** True when the step had a cache, which the change drops. */
+  readonly hadCache?: boolean;
 }
 
 /** What the question before a change needs: the labels, and how many steps go. */
@@ -42,11 +46,15 @@ function addedSentences({
   stepsBelow,
   toEnqueue,
   hadSettings,
+  wasAuthorizerOf,
+  hadCache,
 }: ChangeStepTextInput): string[] {
   const gone = stepsBelow === 1 ? "is" : "are";
   return [
     stepsBelow > 0 && `The ${stepCount(stepsBelow)} under it ${gone} gone.`,
     hadSettings && "Its request settings are gone.",
+    wasAuthorizerOf !== undefined &&
+      `It's no longer ${wasAuthorizerOf}'s authorizer${hadCache === true ? ", and its cache went" : ""}.`,
     toEnqueue && "It has no async work yet.",
   ].filter((sentence) => typeof sentence === "string");
 }

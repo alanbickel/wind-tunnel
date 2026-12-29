@@ -331,6 +331,28 @@ export interface StepDetails {
    * action that takes none, and for a step whose component or type is gone.
    */
   readonly settings: readonly SettingDetails[];
+  /**
+   * What the step's role is and the one thing to do about it (UX design §7);
+   * undefined for a step that has none and can't take one.
+   */
+  readonly role: RoleSection | undefined;
+}
+
+/** The inspector's Role section: a sentence, and at most one action. */
+export interface RoleSection {
+  readonly sentence: string;
+  /** Undefined where nothing can be done: a Cognito authorizer's. */
+  readonly action?: RoleAction;
+}
+
+/** Make it the authorizer, or Make it an ordinary call. */
+export interface RoleAction {
+  readonly kind: "make-authorizer" | "make-ordinary";
+  readonly label: string;
+  /** Undo's name for it: "Make fn-authorizer API Gateway's authorizer". */
+  readonly undoName: string;
+  /** What the polite region says after it: "fn-authorizer is an ordinary call now. Its cache went." */
+  readonly announcement: string;
 }
 
 /**
@@ -367,6 +389,24 @@ export interface OutlineStep {
    * to offer, and for an `enqueue`, whose follow-up work is its async work.
    */
   readonly addCallLabel: string | undefined;
+  /**
+   * What the step is, in words after its action: "Authorizer", "Authorizer,
+   * checked by API Gateway", and for an invoked authorizer its cache's word
+   * ("Cache off", "Cache 120 s", "No hit ratio"). Empty for an ordinary step.
+   */
+  readonly tags: readonly string[];
+  /**
+   * An authorizer's name after its number for a screen reader:
+   * "fn-authorizer, invoke, API Gateway's authorizer, cache off"; undefined
+   * for any other step.
+   */
+  readonly spokenName: string | undefined;
+  /**
+   * The words of the button that adds an authorizer first among the step's
+   * calls: "Add an authorizer to API Gateway…". Undefined unless a component
+   * along the step's edges can authorize and the step has no authorizer yet.
+   */
+  readonly addAuthorizerLabel: string | undefined;
   /**
    * What an `enqueue` step with no async work says and offers in its empty
    * slot; undefined for any other step, and for one that has async work.

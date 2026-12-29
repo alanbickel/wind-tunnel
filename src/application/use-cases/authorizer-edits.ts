@@ -1,3 +1,4 @@
+import type { AuthorizerDeclaration } from "../../domain/components/authorizer-declaration";
 import type { ComponentRegistry } from "../../domain/components/component-registry";
 import type { Project, Step, StepAction } from "../../domain/model/project";
 import { findStep } from "../edits/step-search";
@@ -28,6 +29,8 @@ export interface AuthorizerChoicesInput extends StepInput {
 export interface AuthorizerChoice extends Omit<CallChoice, "actions"> {
   /** The action its type declares for an authorizer step. */
   readonly action: StepAction;
+  /** Whether adding it brings the caller's cache: the screen says so when it announces the add. */
+  readonly cached: boolean;
 }
 
 /** The registry, and the project whose components it looks up. */
@@ -91,21 +94,26 @@ function authorizersFrom(
   const { registry, project } = context;
   const caller = project.architecture.components.find((c) => c.id === callerId);
   if (caller === undefined) return [];
+  // As `addAuthorizer`'s `guardFor`: the caller's cache guards an authorizer
+  // that is invoked, when the caller's type declares `caches`.
+  const callerCaches = registry.get(caller.type)?.declaresCaches === true;
   return callChoices({ registry, project, caller }).flatMap((choice) => {
-    const action = authorizerActionOf(choice.componentId, context);
-    if (action === undefined) return [];
+    const declared = authorizerOf(choice.componentId, context);
+    if (declared === undefined) return [];
     const { componentId, name, label } = choice;
-    return [{ componentId, name, label, action }];
+    const { action, checkedByCaller } = declared;
+    const cached = callerCaches && !checkedByCaller;
+    return [{ componentId, name, label, action, cached }];
   });
 }
 
-/** The action the component's type declares for an authorizer; undefined if it can't be one. */
-function authorizerActionOf(
+/** What the component's type declares as an authorizer; undefined if it can't be one. */
+function authorizerOf(
   componentId: string,
   { registry, project }: AuthorizerChoicesContext,
-): StepAction | undefined {
+): AuthorizerDeclaration | undefined {
   const component = project.architecture.components.find(
     (c) => c.id === componentId,
   );
-  return component && registry.get(component.type)?.authorizer?.action;
+  return component && registry.get(component.type)?.authorizer;
 }

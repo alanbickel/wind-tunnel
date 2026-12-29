@@ -33,18 +33,21 @@ describe("AuthorizerEdits", () => {
         name: "auth-fn",
         label: "auth-fn (Lambda)",
         action: "invoke",
+        cached: true,
       },
       {
         componentId: "pool",
         name: "pool",
         label: "pool (Cognito)",
         action: "check-token",
+        cached: false,
       },
       {
         componentId: "handler",
         name: "handler",
         label: "handler (Lambda)",
         action: "invoke",
+        cached: true,
       },
     ]);
   });

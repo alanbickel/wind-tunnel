@@ -17,6 +17,7 @@ Read this index, then only the section you need.
 - [Adding a call from the canvas](#adding-a-call-from-the-canvas): the "+" on an arrow
 - [Changing a step](#changing-a-step): the pickers, and what a change drops
 - [A step's request settings](#a-steps-request-settings): per-request settings on a step
+- [Authorizer steps](#authorizer-steps): what the details add to an authorizer, and where the choices come from
 - [Async work](#async-work): an `enqueue` step's async slot, with a worked sequence
 - [Removing a workflow](#removing-a-workflow): the confirmation, undo, and the workloads' mixes
 - [When a new workflow exists](#when-a-new-workflow-exists): the draft that is never stored
@@ -224,6 +225,15 @@ A step can tell the component it calls about this request, for its action: an it
 - **A step stores only what it sets.** A setting it doesn't set shows the type's default, from its schema. Reset to default saves the default, which `setStepSetting` stores as no value, so the step follows the default again; typing the default does the same.
 - **What drops them.** Changing the step's component or action drops its settings ([changing a step](#changing-a-step)). Removing its component leaves them, unchecked, until the step changes or goes.
 - **Which types take them** is whichever declare `requestFields` (see [`application/details/fields/`](../../src/application/details/fields/)). The UI tests use the test item store, through `itemStoreUseCases` in `application/testing/`, so they don't depend on an AWS type's settings.
+
+## Authorizer steps
+
+An authorizer step is a calling component's first call, with the role `authorizer` ([ADR-0029](../adr/0029-model-an-authorizer-as-a-prerequisite-step-of-the-component-that-calls-it.md), [UX §7](../design/user-experience.md#authorizers)). It's edited as any step is; the details add its words, and where they come from is the types' `authorizer` declaration, which the UI can't read, so `workflowDetails` and `stepDetails` take the registry (optional: `callOffersOf` doesn't need the words).
+
+- **The outline step** gains `tags` ("Authorizer", then its cache's word from `cacheWord`: "Cache off", "No hit ratio", "Cache 120 s"; "Authorizer, checked by API Gateway" for a type that's `checkedByCaller`, which has no cache), `spokenName` (the button's name for a screen reader, which replaces its text), and `addAuthorizerLabel`. All come from [`authorizer-words.ts`](../../src/application/details/authorizer-words.ts) and `outlineOf`.
+- **Where the choices come from.** `addAuthorizerLabel` is set where `AuthorizerEdits.choices` has a component, so the offer and the picker read the same list. The outline's `AddAuthorizer` calls `choices` again for its picker and saves at once when there's one. Each choice says whether the caller's cache comes with it (`cached`), for the announcement.
+- **The Role section.** `StepDetails.role` is a sentence and at most one `RoleAction` (Make it the authorizer, Make it an ordinary call), each with its Undo name and announcement, so the UI only runs the command (`useStepEdits`' `changeRole`). A call is offered the role only when its type's authorizer is invoked, its action is the type's authorizer action, and its caller has none.
+- **A change that drops the role** says so: `ChangeStepStart` carries `authorizerOf` and `hasCache` for `changeStepText`.
 
 ## Async work
 

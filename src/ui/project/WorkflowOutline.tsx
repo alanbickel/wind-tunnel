@@ -9,6 +9,7 @@ import type { StepDirection } from "../../application/edits/workflow-edits";
 import { ASYNC_WORK_HEADING } from "../../application/details/workflow-details";
 import type { Project } from "../../domain/model/project";
 import { Button } from "../shared/Button";
+import { AddAuthorizer } from "./AddAuthorizer";
 import { AddCall } from "./AddCall";
 import { ChangeStep } from "./ChangeStep";
 import { RemoveConfirmation } from "./RemoveConfirmation";
@@ -17,6 +18,7 @@ import type { Edit } from "./useProjectEdits";
 import type { ProjectSelection } from "./useSelection";
 import {
   useStepEdits,
+  type AddedAuthorizer,
   type AddedCall,
   type ChangedStep,
   type StepEdits,
@@ -88,6 +90,19 @@ function useOutlineItem(props: WorkflowOutlineProps): OutlineItemContext {
     },
     onMove: edits.move,
     onChange: edits.change,
+    ...focusingEdits(edits, focus),
+  };
+}
+
+/** The edits that add or remove a step, each asking for the focus to go where the edit leaves it. */
+function focusingEdits(
+  edits: StepEdits,
+  focus: FocusAfterRedraw,
+): Pick<
+  OutlineItemContext,
+  "onAdd" | "onAddAsync" | "onAddAuthorizer" | "onRemove"
+> {
+  return {
     onAdd: (call: AddedCall) => {
       focus.after(call.start.callId);
       edits.add(call);
@@ -95,6 +110,10 @@ function useOutlineItem(props: WorkflowOutlineProps): OutlineItemContext {
     onAddAsync: (call: AddedCall) => {
       focus.after(call.start.callId);
       edits.addAsync(call);
+    },
+    onAddAuthorizer: (added: AddedAuthorizer) => {
+      focus.after(added.start.callId);
+      edits.addAuthorizer(added);
     },
     onRemove: (step) => {
       const caller = step.editing?.callerStepId;
@@ -131,6 +150,7 @@ interface OutlineItemContext {
   readonly onRemove: (step: OutlineStep) => void;
   readonly onAdd: (call: AddedCall) => void;
   readonly onAddAsync: (call: AddedCall) => void;
+  readonly onAddAuthorizer: (added: AddedAuthorizer) => void;
   readonly onChange: (changed: ChangedStep) => void;
 }
 
@@ -241,18 +261,34 @@ function StepButton(props: StepRowProps) {
         type="button"
         className={styles.step}
         aria-current={step.stepId === currentStepId || undefined}
+        aria-label={step.spokenName && `${step.number} ${step.spokenName}`}
         aria-describedby={describers.filter(Boolean).join(" ") || undefined}
         onClick={() => {
           onSelect(step.stepId);
         }}
       >
-        <span className={styles.number}>{step.number}</span> {step.label}
+        <StepLabel step={step} />
       </button>
       {description && (
         <span id={descriptionId} hidden>
           {description}
         </span>
       )}
+    </>
+  );
+}
+
+/** A step's number, its label, and its tags: what it is, after its action. */
+function StepLabel({ step }: { readonly step: OutlineStep }) {
+  return (
+    <>
+      <span className={styles.number}>{step.number}</span> {step.label}
+      {step.tags.map((tag) => (
+        <span key={tag} className={styles.tag}>
+          {" "}
+          · {tag}
+        </span>
+      ))}
     </>
   );
 }
@@ -330,6 +366,21 @@ function ChangeWhenCurrent(props: OutlineItemProps) {
   );
 }
 
+/** "Add an authorizer to …", above the step's first call, where the step can take one. */
+function AuthorizerOffer(props: OutlineItemProps) {
+  const { step } = props;
+  if (step.addAuthorizerLabel === undefined) return null;
+  return (
+    <AddAuthorizer
+      project={props.project}
+      workflowId={props.workflowId}
+      step={step}
+      label={step.addAuthorizerLabel}
+      onAdd={props.onAddAuthorizer}
+    />
+  );
+}
+
 /**
  * One step's line, then the pickers that change it while it's selected, then the steps it calls, then "Add a call" if it can
  * take one, then its async work.
@@ -340,6 +391,7 @@ function OutlineItem(props: OutlineItemProps) {
     <li>
       <StepLine {...props} />
       <ChangeWhenCurrent {...props} />
+      <AuthorizerOffer {...props} />
       {step.calls.length > 0 && (
         <ol className={styles.outline}>
           {step.calls.map((call) => (

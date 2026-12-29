@@ -1,4 +1,7 @@
+import type { ComponentRegistry } from "../../domain/components/component-registry";
 import type { Project, Step, Workflow } from "../../domain/model/project";
+import { AuthorizerEdits } from "../use-cases/authorizer-edits";
+import { authorizerWords, NO_AUTHORIZER_WORDS } from "./authorizer-words";
 import type { WorkflowRunCheck } from "../run-checks/workflow-run-checks";
 import { stepsBelow } from "../../domain/model/step-tree";
 import type {
@@ -17,6 +20,12 @@ export interface WorkflowDetailsInput {
   readonly workflow: Workflow;
   /** Each step's issues, by step ID. */
   readonly onSteps: WorkflowRunCheck["onSteps"];
+  /**
+   * What each type declares as an authorizer, which gives the authorizer
+   * steps' tags and the offers to add one. Without it the outline has
+   * neither: a caller that only needs the shape of the steps leaves it out.
+   */
+  readonly registry?: ComponentRegistry;
 }
 
 /**
@@ -28,8 +37,9 @@ export function workflowDetails({
   project,
   workflow,
   onSteps,
+  registry,
 }: WorkflowDetailsInput): WorkflowDetails {
-  const context = { project, onSteps };
+  const context = { project, onSteps, registry, workflowId: workflow.id };
   const usedBy = workloadsUsing(project, workflow.id);
   return {
     kind: "workflow",
@@ -41,7 +51,12 @@ export function workflowDetails({
       usedBy: usedBy.map((use) => use.workloadName),
     }),
     outline: outlineOf(
-      { step: workflow.root, number: "1", place: undefined },
+      {
+        step: workflow.root,
+        number: "1",
+        place: undefined,
+        caller: undefined,
+      },
       context,
     ),
   };
@@ -114,6 +129,8 @@ interface NumberedStep {
   readonly number: string;
   /** Where it is among its caller's calls; undefined for the root and for async work. */
   readonly place: StepPlace | undefined;
+  /** The step that calls it, or holds it as async work; undefined for the root. */
+  readonly caller: Step | undefined;
 }
 
 /** A step's place among its caller's calls. */
@@ -127,6 +144,8 @@ interface StepPlace {
 interface OutlineContext {
   readonly project: Project;
   readonly onSteps: WorkflowRunCheck["onSteps"];
+  readonly registry: ComponentRegistry | undefined;
+  readonly workflowId: string;
 }
 
 /** A step under another: its place in the outline, and among its caller's calls, if it's one. */
@@ -136,21 +155,34 @@ interface UnderInput {
   readonly from: StepPlace | undefined;
 }
 
+/** How to outline a step under `step`, numbered after `number`. */
+function underOf(
+  { step, number }: Pick<NumberedStep, "step" | "number">,
+  context: OutlineContext,
+): (input: UnderInput) => OutlineStep {
+  return ({ child, index, from }) =>
+    outlineOf(
+      {
+        step: child,
+        number: `${number}.${String(index + 1)}`,
+        place: from,
+        caller: step,
+      },
+      context,
+    );
+}
+
 /**
  * The step's line in the outline, with the steps under it: its calls
  * numbered in order under its own number, then its async work after them.
  */
 function outlineOf(
-  { step, number, place }: NumberedStep,
+  { step, number, place, caller }: NumberedStep,
   context: OutlineContext,
 ): OutlineStep {
   const { project, onSteps } = context;
   const calls = step.calls ?? [];
-  const under = ({ child, index, from }: UnderInput) =>
-    outlineOf(
-      { step: child, number: `${number}.${String(index + 1)}`, place: from },
-      context,
-    );
+  const under = underOf({ step, number }, context);
   const label = `${componentName(project, step.componentId)} · ${step.action}`;
   return {
     stepId: step.id,
@@ -164,8 +196,63 @@ function outlineOf(
     asyncSlot: asyncSlot(step, context),
     description: undefined,
     editing: place && stepEditing({ step, label, place }),
-    addCallLabel: addCallLabel(step, context),
+    ...authorizerOutline({ step, caller, context }),
   };
+}
+
+/** A step, the step that calls it, and what the outline is drawn from. */
+interface AuthorizerOutlineInput {
+  readonly step: Step;
+  readonly caller: Step | undefined;
+  readonly context: OutlineContext;
+}
+
+/**
+ * The step's offers to add a call or an authorizer, and the outline fields
+ * that come from the types' authorizer declarations.
+ */
+function authorizerOutline({
+  step,
+  caller,
+  context,
+}: AuthorizerOutlineInput): Pick<
+  OutlineStep,
+  "addCallLabel" | "tags" | "spokenName" | "addAuthorizerLabel"
+> {
+  const { project, registry } = context;
+  const addCall = addCallLabel(step, context);
+  if (registry === undefined) {
+    return {
+      ...NO_AUTHORIZER_WORDS,
+      addCallLabel: addCall,
+      addAuthorizerLabel: undefined,
+    };
+  }
+  const callerName = caller && componentName(project, caller.componentId);
+  return {
+    ...authorizerWords({ project, registry, step, callerName }),
+    addCallLabel: addCall,
+    addAuthorizerLabel:
+      addCall && addAuthorizerLabel(step, { ...context, registry }),
+  };
+}
+
+/**
+ * "Add an authorizer to API Gateway…", where `AuthorizerEdits.choices` has a
+ * component to offer; the caller asks only for a step that can take a call.
+ */
+function addAuthorizerLabel(
+  step: Step,
+  context: OutlineContext & { readonly registry: ComponentRegistry },
+): string | undefined {
+  const { project, registry, workflowId } = context;
+  const choices = new AuthorizerEdits({ registry }).choices({
+    project,
+    workflowId,
+    stepId: step.id,
+  });
+  if (choices.length === 0) return undefined;
+  return `Add an authorizer to ${componentName(project, step.componentId)}…`;
 }
 
 /** What `asyncOutline` needs: the queue step, how to outline a step under it, and the context. */

@@ -373,17 +373,24 @@ describe("the Details tab and the Workflows tab, for the templates' workflows", 
 
   /** Selects each step of the outline in turn, checking it's marked and shown. */
   function selectEachStep(): void {
-    const names = outlineSteps().map((step) => step.textContent);
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
+    // An authorizer's button is named for a screen reader (UX §10) and
+    // shows its tags after the label, so its name isn't its text.
+    const steps = outlineSteps().map((step) => ({
+      name: step.getAttribute("aria-label") ?? step.textContent,
+      text: step.textContent,
+    }));
+    expect(steps.length).toBeGreaterThan(0);
+    for (const { name, text } of steps) {
       const step = selectFromText(name);
       expect(step.getAttribute("aria-current"), name).toBe("true");
-      const space = name.indexOf(" ");
-      const number = name.slice(0, space);
-      const label = name.slice(space + 1);
-      expect(detailsHeading().textContent, name).toContain(
-        `${label} · Step ${number} of `,
-      );
+      const space = text.indexOf(" ");
+      const number = text.slice(0, space);
+      const label = text.slice(space + 1);
+      const [headingLabel, heardNumber] = detailsHeading()
+        .textContent.replace(/ of .*$/, "")
+        .split(" · Step ");
+      expect(label.startsWith(headingLabel ?? "\0"), name).toBe(true);
+      expect(heardNumber, name).toBe(number);
     }
   }
 

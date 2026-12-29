@@ -142,7 +142,7 @@ interface DraftGroupProps {
 }
 
 /** The draft's pickers, as a group named for the button that opened it. */
-function DraftGroup(props: DraftGroupProps) {
+export function DraftGroup(props: DraftGroupProps) {
   const { label, onDrop, groupRef, noteId, children } = props;
   return (
     <div

@@ -11,7 +11,14 @@ import {
   addAsyncWorkText,
   emptiedSlotAnnouncement,
 } from "../../application/details/add-async-work-text";
+import {
+  addAuthorizerText,
+  type AddAuthorizerText,
+} from "../../application/details/authorizer-words";
+import type { RoleAction } from "../../application/details/details";
+import type { AuthorizerChoice } from "../../application/use-cases/authorizer-edits";
 import type { CallChoice } from "../../application/use-cases/call-choices";
+import { useUseCases } from "../app/useUseCases";
 import type { NewCallStart } from "../../application/use-cases/new-call";
 import type { StepAction } from "../../domain/model/project";
 import {
@@ -49,8 +56,26 @@ export interface ChangedStep {
   readonly action: StepAction;
 }
 
+/** An authorizer drafted under a step, once its component is chosen. */
+export interface AddedAuthorizer {
+  /** The step that gets the authorizer as its first call. */
+  readonly callerStepId: string;
+  readonly start: NewCallStart;
+  readonly choice: AuthorizerChoice;
+}
+
 /** What the outline does to a step. */
 export interface StepEdits {
+  /**
+   * Adds the authorizer as the first of its caller's calls; saves it, selects
+   * the new step, and announces it.
+   */
+  readonly addAuthorizer: (added: AddedAuthorizer) => void;
+  /**
+   * Gives the step the role, or takes it away with its cache, as its
+   * Role section offers; saves it and announces it.
+   */
+  readonly changeRole: (stepId: string, action: RoleAction) => void;
   /**
    * Adds the call as the last of its caller's calls, along an edge the
    * caller already has; saves it, selects the new step, and announces it.
@@ -98,9 +123,74 @@ export function useStepEdits(input: StepEditsInput): StepEdits {
   const add = useAdd(input);
   const addAsync = useAddAsync(input);
   const change = useChange(input);
+  const addAuthorizer = useAddAuthorizer(input);
+  const changeRole = useChangeRole(input);
   return useMemo(
-    () => ({ add, addAsync, change, move, remove }),
-    [add, addAsync, change, move, remove],
+    () => ({ add, addAsync, addAuthorizer, change, changeRole, move, remove }),
+    [add, addAsync, addAuthorizer, change, changeRole, move, remove],
+  );
+}
+
+/** Add an authorizer, as `StepEdits` describes it. */
+function useAddAuthorizer({
+  workflowId,
+  onEdit,
+  onSelect,
+  announce,
+}: StepEditsInput): StepEdits["addAuthorizer"] {
+  const { authorizerEdits } = useUseCases();
+  return useCallback(
+    ({ callerStepId, start, choice }: AddedAuthorizer) => {
+      const text = authorizerTextOf({ start, choice });
+      onEdit({
+        command: (record) =>
+          authorizerEdits.add(record, {
+            workflowId,
+            stepId: callerStepId,
+            callId: start.callId,
+            componentId: choice.componentId,
+          }),
+        describe: () => text.undoName,
+      });
+      onSelect({ kind: "step", workflowId, stepId: start.callId }, "none");
+      announce(text.announcement);
+    },
+    [authorizerEdits, workflowId, onEdit, onSelect, announce],
+  );
+}
+
+/** The words for a drafted authorizer: its two components, and whether its caller's cache comes with it. */
+function authorizerTextOf({
+  start,
+  choice,
+}: Pick<AddedAuthorizer, "start" | "choice">): AddAuthorizerText {
+  return addAuthorizerText({
+    callerName: start.callerName,
+    authorizerName: choice.name,
+    cached: choice.cached,
+  });
+}
+
+/** Change role, as `StepEdits` describes it. */
+function useChangeRole({
+  workflowId,
+  onEdit,
+  announce,
+}: StepEditsInput): StepEdits["changeRole"] {
+  const { authorizerEdits } = useUseCases();
+  return useCallback(
+    (stepId: string, action: RoleAction) => {
+      const step = { workflowId, stepId };
+      onEdit({
+        command: (record) =>
+          action.kind === "make-authorizer"
+            ? authorizerEdits.makeAuthorizer(record, step)
+            : authorizerEdits.makeOrdinaryCall(record, step),
+        describe: () => action.undoName,
+      });
+      announce(action.announcement);
+    },
+    [authorizerEdits, workflowId, onEdit, announce],
   );
 }
 
@@ -209,6 +299,10 @@ function changeText({ start, choice, action }: ChangedStep): ChangeStepText {
     stepsBelow: start.stepsBelow,
     toEnqueue: action === "enqueue",
     hadSettings: start.hasSettings,
+    ...(start.authorizerOf !== undefined && {
+      wasAuthorizerOf: start.authorizerOf,
+    }),
+    hadCache: start.hasCache,
   });
 }
 

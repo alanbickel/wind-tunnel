@@ -208,11 +208,13 @@ export function roleSection(input: RoleSectionInput): RoleSection | undefined {
 
 /**
  * Whether the call can take the role: its type's authorizer is invoked, not
- * checked by the caller, its action is the one the type declares, and its
- * caller has no authorizer step yet.
+ * checked by the caller, its action is the one the type declares, it is one of
+ * its caller's calls (an async root's caller is the enqueue step, which doesn't
+ * list it), and its caller has no authorizer step yet.
  */
 function canBecomeAuthorizer(input: RoleSectionInput): boolean {
   const { project, registry, step, caller } = input;
+  if (caller.calls?.includes(step) !== true) return false;
   const declared = registry.get(typeNameOf(project, step))?.authorizer;
   if (declared === undefined || declared.checkedByCaller) return false;
   if (declared.action !== step.action) return false;

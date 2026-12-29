@@ -183,6 +183,25 @@ describe("a step's Role section", () => {
     expect(step(HANDLER.id).role).toBeUndefined();
   });
 
+  // Fails if an async root, whose caller (the enqueue step) doesn't list it in
+  // its calls, is offered Make it the authorizer: pressing it changes nothing.
+  it("offers an async root no Role section", () => {
+    const consumer: Step = {
+      id: "consumer",
+      componentId: "auth-fn",
+      action: "invoke",
+    };
+    const queue: Step = {
+      id: "queue-enqueue",
+      componentId: "queue",
+      action: "enqueue",
+      async: consumer,
+    };
+    const { step } = detailsOf(apiCalling(queue));
+
+    expect(step("consumer").role).toBeUndefined();
+  });
+
   // Fails if a first authorizer isn't said to be the caller's first call, or
   // its action isn't Make it an ordinary call, with the cache named in Undo's
   // announcement only when it had one.

@@ -1,6 +1,12 @@
+import type { AuthorizerDeclaration } from "../../domain/components/authorizer-declaration";
+import type {
+  ComponentRegistry,
+  ComponentType,
+} from "../../domain/components/component-registry";
 import type {
   Step,
   StepAction,
+  StepCache,
   Workflow,
   Workload,
 } from "../../domain/model/project";
@@ -137,6 +143,175 @@ export function addCall(
     ...workflow,
     root: mapSteps(workflow.root, append),
   });
+}
+
+/** A step, and the types that say what an authorizer on it is. */
+export interface AuthorizerStepInput extends StepInput {
+  /** Each type's authorizer declaration, and whether it holds caches. */
+  readonly registry: ComponentRegistry;
+}
+
+/** A new authorizer step: its id and its component; `stepId` is the caller. */
+export interface AddAuthorizerInput extends AuthorizerStepInput {
+  /** A new id for the step, from the `IdGenerator` port. */
+  readonly callId: string;
+  /** The component that authorizes; its type gives the step's action. */
+  readonly componentId: string;
+}
+
+/**
+ * Adds an authorizer step as the first of a step's calls (`stepId` is the
+ * caller), with the role and the action its type declares for an
+ * authorizer (ADR-0029 decisions 1.1 and 1.3). It's guarded by a cache the
+ * caller owns when the caller's type declares `caches` and the authorizer
+ * is invoked, not `checkedByCaller` (ADR-0028). As with `addCall`, it goes
+ * only along an edge that's there and never adds one. A component whose
+ * type can't authorize, a caller with no edge to it, or a step that isn't in
+ * the workflow returns the record as it was.
+ */
+export function addAuthorizer(
+  record: ProjectRecord,
+  input: AddAuthorizerInput,
+): ProjectRecord {
+  const { workflowId, stepId, componentId } = input;
+  const workflow = record.project.workflows.find((w) => w.id === workflowId);
+  const caller = workflow && findStep(workflow, stepId);
+  if (workflow === undefined || caller === undefined) return record;
+  if (!hasEdgeFrom(record, { caller, componentId })) return record;
+  const call = newAuthorizer(record, { ...input, caller });
+  if (call === undefined) return record;
+  const calls = [call, ...(caller.calls ?? [])];
+  return replaceStep(record, { workflow, step: { ...caller, calls } });
+}
+
+/** A new authorizer step, and the step that calls it. */
+interface NewAuthorizerInput extends AddAuthorizerInput {
+  readonly caller: Step;
+}
+
+/**
+ * The new step, with the role, its type's authorizer action, and the
+ * caller's cache if it may have one; undefined if its type can't authorize.
+ */
+function newAuthorizer(
+  record: ProjectRecord,
+  { callId, componentId, caller, registry }: NewAuthorizerInput,
+): Step | undefined {
+  const authorizer = typeOf(record, { componentId, registry })?.authorizer;
+  if (authorizer === undefined) return undefined;
+  const cache = guardFor(record, { caller, authorizer, registry });
+  const { action } = authorizer;
+  const role = "authorizer";
+  return { id: callId, componentId, action, role, ...(cache && { cache }) };
+}
+
+/**
+ * Makes one of a step's calls its authorizer step: moves it first among its
+ * siblings, its calls with it, and gives it the role. A step with no cache
+ * gets one on the same terms as `addAuthorizer`'s; one it has stays. Its
+ * action, request settings, calls, and async work stay as they were. It's
+ * the fix for `authorizer-not-first`. A step that's already first with the
+ * role, one whose type can't authorize, one that isn't a call (the root, or
+ * an async root), or one the workflow doesn't have returns the record as it
+ * was.
+ */
+export function makeAuthorizer(
+  record: ProjectRecord,
+  input: AuthorizerStepInput,
+): ProjectRecord {
+  const { workflowId, stepId } = input;
+  const workflow = record.project.workflows.find((w) => w.id === workflowId);
+  const step = workflow && findStep(workflow, stepId);
+  const caller = workflow && holderOf(workflow, stepId);
+  if (step === undefined || caller === undefined) return record;
+  const made = madeAuthorizer(record, { ...input, step, caller });
+  if (made === undefined) return record;
+  return changeCallsHolding(record, {
+    workflowId,
+    stepId,
+    change: (calls) =>
+      calls[0] === step && step.role === "authorizer"
+        ? calls
+        : [made, ...calls.filter((call) => call.id !== stepId)],
+  });
+}
+
+/** A step to make an authorizer, and its caller. */
+interface MadeAuthorizerInput extends AuthorizerStepInput {
+  readonly step: Step;
+  readonly caller: Step;
+}
+
+/**
+ * The step with the authorizer role, and the caller's cache if it has none
+ * and may have one; undefined if its type can't authorize.
+ */
+function madeAuthorizer(
+  record: ProjectRecord,
+  { step, caller, registry }: MadeAuthorizerInput,
+): Step | undefined {
+  const { componentId } = step;
+  const authorizer = typeOf(record, { componentId, registry })?.authorizer;
+  if (authorizer === undefined) return undefined;
+  const cache =
+    step.cache ?? guardFor(record, { caller, authorizer, registry });
+  return { ...step, role: "authorizer", ...(cache && { cache }) };
+}
+
+/**
+ * Makes a step an ordinary call: clears its `role` and its `cache`
+ * together, since an ordinary call isn't offered a cache (UX §7). It keeps
+ * its place, action, request settings, calls, and async work. A step with
+ * neither field, or one the workflow doesn't have, returns the record as it
+ * was.
+ */
+export function makeOrdinaryCall(
+  record: ProjectRecord,
+  { workflowId, stepId }: StepInput,
+): ProjectRecord {
+  const workflow = record.project.workflows.find((w) => w.id === workflowId);
+  const step = workflow && findStep(workflow, stepId);
+  if (workflow === undefined || step === undefined) return record;
+  if (step.role === undefined && step.cache === undefined) return record;
+  return replaceStep(record, { workflow, step: withoutRole(step) });
+}
+
+/** A component, by id, and the types to look its type up in. */
+interface TypeOfInput {
+  readonly componentId: string;
+  readonly registry: ComponentRegistry;
+}
+
+/** The component's type; undefined if the project or registry has none. */
+function typeOf(
+  record: ProjectRecord,
+  { componentId, registry }: TypeOfInput,
+): ComponentType | undefined {
+  const { components } = record.project.architecture;
+  const component = components.find((c) => c.id === componentId);
+  return component && registry.get(component.type);
+}
+
+/** An authorizer step's caller, what its type declares, and the types. */
+interface GuardForInput {
+  readonly caller: Step;
+  readonly authorizer: AuthorizerDeclaration;
+  readonly registry: ComponentRegistry;
+}
+
+/**
+ * The cache a new authorizer step gets: one its caller owns, if the caller's
+ * type declares `caches` and the authorizer is invoked. A `checkedByCaller`
+ * authorizer is never called, so nothing caches it (ADR-0029 decision 1.3).
+ */
+function guardFor(
+  record: ProjectRecord,
+  { caller, authorizer, registry }: GuardForInput,
+): StepCache | undefined {
+  if (authorizer.checkedByCaller) return undefined;
+  const { componentId } = caller;
+  const owner = typeOf(record, { componentId, registry });
+  return owner?.declaresCaches === true ? { ownerId: componentId } : undefined;
 }
 
 /** A caller step, and a component it would call. */
@@ -382,6 +557,19 @@ function withoutAsync(step: Step): Step {
     ...(cache && { cache }),
     ...(role && { role }),
     ...(calls && { calls }),
+  };
+}
+
+/** The step without its role or cache, naming every field it keeps. */
+function withoutRole(step: Step): Step {
+  const { id, componentId, action, settings, calls, async } = step;
+  return {
+    id,
+    componentId,
+    action,
+    ...(settings && { settings }),
+    ...(calls && { calls }),
+    ...(async && { async }),
   };
 }
 

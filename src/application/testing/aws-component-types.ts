@@ -11,6 +11,7 @@ import { NewWorkload } from "../use-cases/new-workload";
 import { NewAccountGroup } from "../use-cases/new-account-group";
 import { NewGroup } from "../use-cases/new-group";
 import { SetStepSetting } from "../use-cases/set-step-setting";
+import { AuthorizerEdits } from "../use-cases/authorizer-edits";
 import { NewAccountOfDefault } from "../use-cases/new-account-of-default";
 import { SetAccountQuota } from "../use-cases/set-account-quota";
 import { SequentialIds } from "./sequential-ids";
@@ -44,6 +45,11 @@ export function awsChangeStep(): ChangeStep {
 /** `SetStepSetting` over the AWS registry. */
 export function awsSetStepSetting(): SetStepSetting {
   return new SetStepSetting({ registry: createAwsComponentRegistry() });
+}
+
+/** `AuthorizerEdits` over the AWS registry. */
+export function awsAuthorizerEdits(): AuthorizerEdits {
+  return new AuthorizerEdits({ registry: createAwsComponentRegistry() });
 }
 
 /**

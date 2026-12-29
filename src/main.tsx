@@ -30,6 +30,7 @@ import { NewGroup } from "./application/use-cases/new-group";
 import type { IdGenerator } from "./application/ports/id-generator";
 import { ChangeStep } from "./application/use-cases/change-step";
 import { SetStepSetting } from "./application/use-cases/set-step-setting";
+import { AuthorizerEdits } from "./application/use-cases/authorizer-edits";
 import { NewCall } from "./application/use-cases/new-call";
 import { NewWorkflow } from "./application/use-cases/new-workflow";
 import { NewWorkload } from "./application/use-cases/new-workload";
@@ -100,13 +101,23 @@ function createUseCases(database: ProjectDatabase): UseCases {
     saveProject: new SaveProject({ projects, clock, registry }),
     deleteProject: new DeleteProject({ projects }),
     runSimulation: new RunSimulation({ runner, registry }),
-    setStepSetting: new SetStepSetting({ registry }),
+    ...createStepCommands(registry),
     setAccountQuota: new SetAccountQuota({ registry }),
     ...createStarters({ registry, ids }),
     ...createProjectReaders(registry),
     storagePersistence: new BrowserStoragePersistence({
       storage: navigator.storage,
     }),
+  };
+}
+
+/** The step commands that read the component types, which the UI can't reach. */
+function createStepCommands(
+  registry: ComponentRegistry,
+): Pick<UseCases, "setStepSetting" | "authorizerEdits"> {
+  return {
+    setStepSetting: new SetStepSetting({ registry }),
+    authorizerEdits: new AuthorizerEdits({ registry }),
   };
 }
 

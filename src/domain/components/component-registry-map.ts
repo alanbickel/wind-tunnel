@@ -2,7 +2,11 @@ import { z } from "zod";
 import type { AccountQuotas, StepAction } from "../model/project";
 import type { ValidationIssue } from "../model/validation-issue";
 import { issuesFromZod } from "../model/zod-issues";
-import { cacheSettingsSchema, type CacheDeclaration } from "./cache-settings";
+import {
+  cacheSettingsSchema,
+  cacheTtlRange,
+  type CacheDeclaration,
+} from "./cache-settings";
 import type { RequestSettings } from "./component-behavior";
 import type {
   AccountLimits,
@@ -83,7 +87,10 @@ function settingsSchemaFor(
 /** The cache members of a type's `ComponentType`. */
 type CacheMembers = Pick<
   ComponentType,
-  "declaresCaches" | "checkCacheSettings" | "parseCacheSettings"
+  | "declaresCaches"
+  | "cacheTtlRange"
+  | "checkCacheSettings"
+  | "parseCacheSettings"
 >;
 
 /**
@@ -94,6 +101,7 @@ function cacheMembers(caches: CacheDeclaration | undefined): CacheMembers {
   const schema = caches ? cacheSettingsSchema(caches) : undefined;
   return {
     declaresCaches: schema !== undefined,
+    cacheTtlRange: caches && cacheTtlRange(caches),
     checkCacheSettings: (settings) =>
       issuesOf((schema ?? NO_CACHE_SETTINGS).safeParse(settings)),
     parseCacheSettings: (settings) => {

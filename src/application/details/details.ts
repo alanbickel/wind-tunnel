@@ -114,6 +114,8 @@ export interface ComponentDetails {
   readonly offersNewAccount: boolean;
   /** The quotas its type takes from its account, one line each; none for a type without account limits. */
   readonly accountLimits: readonly AccountLimitLine[];
+  /** The steps its cache guards, in project order; none for a type that holds no caches. */
+  readonly caches: readonly GuardedStep[];
 }
 
 /** A group, by its id and its name, as a component's details name it. */
@@ -336,6 +338,63 @@ export interface StepDetails {
    * undefined for a step that has none and can't take one.
    */
   readonly role: RoleSection | undefined;
+  /**
+   * The cache that guards the step, or the offer of one (UX design §7, "An
+   * authorizer's cache"); undefined for a step with neither.
+   */
+  readonly cache: CacheSection | undefined;
+}
+
+/** A cache's state, as the outline's tag and a state line say it. */
+export type CacheState = "off" | "no-hit-ratio" | "caching";
+
+/** A step a component's cache guards, and what its cache is doing. */
+export interface GuardedStep {
+  readonly workflowId: string;
+  readonly stepId: string;
+  readonly workflowName: string;
+  /** E.g. "fn-authorizer · invoke". */
+  readonly label: string;
+  readonly state: CacheState;
+  /** The state in words after "which is": "off", "on, with no hit ratio", "caching". */
+  readonly stateWord: string;
+}
+
+/**
+ * The inspector's Cache section: whose cache it is, what a run will do with
+ * it, its two settings, the owner's other guarded steps, and the one thing
+ * to do about it.
+ */
+export interface CacheSection {
+  /** "api's cache."; undefined where there's no cache to name. */
+  readonly sentence: string | undefined;
+  /** What a run will do (UX design §7): a live region. */
+  readonly stateLine: string;
+  /** Whether the TTL and the hit ratio can be edited: only an invoked authorizer step's can. */
+  readonly editable: boolean;
+  /** The TTL, then the expected hit ratio; none where there's no cache. */
+  readonly settings: readonly SettingDetails[];
+  /** The owner's other guarded steps, each saying it keeps its own entries. */
+  readonly siblings: readonly CacheSibling[];
+  /** Add a cache; undefined where none is offered. */
+  readonly offer: CacheOffer | undefined;
+}
+
+/** Another step the same cache guards: a sentence, and the step it links to. */
+export interface CacheSibling {
+  readonly workflowId: string;
+  readonly stepId: string;
+  /** "It caches Create order's fn-authorizer · invoke too, which is off: each step keeps its own entries, so set each." */
+  readonly sentence: string;
+}
+
+/** The inspector's Add a cache. */
+export interface CacheOffer {
+  readonly label: string;
+  /** The component whose cache guards the step. */
+  readonly ownerId: string;
+  readonly undoName: string;
+  readonly announcement: string;
 }
 
 /** The inspector's Role section: a sentence, and at most one action. */

@@ -2,6 +2,7 @@ import type { ComponentType } from "../../domain/components/component-registry";
 import type { Component, Project } from "../../domain/model/project";
 import type { Layout } from "../ports/project-record";
 import { workflowsCalling } from "./called-by";
+import { guardedSteps } from "./cache-details";
 import { valueAt } from "./config-value";
 import { connectTargets } from "./connect-targets";
 import { accountGroupOf } from "../edits/account-group-edits";
@@ -66,6 +67,7 @@ export function componentDetails(
     ...componentGroups(layout, component.id),
     ...componentAccounts(project.architecture, component.id),
     accountLimits: boxAccountLimits(input),
+    caches: guardedSteps({ project, ownerId: component.id, type }),
   };
 }
 

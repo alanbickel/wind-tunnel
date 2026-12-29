@@ -1,6 +1,7 @@
 import type { ComponentRegistry } from "../../domain/components/component-registry";
 import type { Project, Step, Workflow } from "../../domain/model/project";
 import { roleSection } from "./authorizer-words";
+import { cacheSection } from "./cache-details";
 import { stepLinksOf, type StepLink } from "../../domain/model/step-tree";
 import type { SettingDetails, StepDetails, WorkflowDetails } from "./details";
 import { componentName, outlineSteps } from "./workflow-details";
@@ -28,10 +29,8 @@ export function stepDetails(input: StepDetailsInput): StepDetails | undefined {
   const step = outlineSteps(details.outline).find((s) => s.stepId === stepId);
   if (step === undefined) return undefined;
   const link = stepLinksOf(workflow).find((l) => l.callee.id === stepId);
-  const role =
-    registry &&
-    link &&
-    roleSection({ project, registry, step: link.callee, caller: link.caller });
+  const sections =
+    registry && sectionsOf({ project, registry, workflow, link });
   const arrival =
     link === undefined
       ? firstArrival(workflow)
@@ -43,7 +42,32 @@ export function stepDetails(input: StepDetailsInput): StepDetails | undefined {
     step,
     ...arrival,
     settings,
-    role,
+    role: sections?.role,
+    cache: sections?.cache,
+  };
+}
+
+/** A step's link to its caller (none for the root), and what its sections are read against. */
+interface SectionsInput {
+  readonly project: Project;
+  readonly registry: ComponentRegistry;
+  readonly workflow: Workflow;
+  readonly link: StepLink | undefined;
+}
+
+/** The inspector's Role and Cache sections of a step. */
+type Sections = Pick<StepDetails, "role" | "cache">;
+
+function sectionsOf({
+  project,
+  registry,
+  workflow,
+  link,
+}: SectionsInput): Sections {
+  const step = link?.callee ?? workflow.root;
+  return {
+    role: link && roleSection({ project, registry, step, caller: link.caller }),
+    cache: cacheSection({ project, registry, step, caller: link?.caller }),
   };
 }
 

@@ -10,6 +10,25 @@ export interface CacheDeclaration {
   readonly ttlSeconds: z.ZodDefault<z.ZodNumber>;
 }
 
+/** The TTL a type's `caches` allow, as its schema bounds it. */
+export interface CacheTtlRange {
+  readonly min: number;
+  /** Undefined if the type sets no upper bound. */
+  readonly max: number | undefined;
+  /** True if the TTL must be a whole number of seconds. */
+  readonly wholeNumber: boolean;
+}
+
+/** The TTL range of a type's `caches`, for the field that edits it. */
+export function cacheTtlRange(caches: CacheDeclaration): CacheTtlRange {
+  const ttl = caches.ttlSeconds.unwrap();
+  return {
+    min: ttl.minValue ?? 0,
+    max: ttl.maxValue ?? undefined,
+    wholeNumber: ttl.format === "safeint",
+  };
+}
+
 /** A guarded call's cache settings, as a step stores them: its cache without the owner. */
 export type StepCacheSettings = Omit<StepCache, "ownerId">;
 

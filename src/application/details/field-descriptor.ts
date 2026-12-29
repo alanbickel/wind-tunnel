@@ -63,6 +63,11 @@ export interface FieldRange {
   readonly minExclusive: boolean;
   /** The highest value allowed; undefined if there's no limit. */
   readonly max: number | undefined;
+  /**
+   * Set where a value must stay below `max`, not just at or under it: the
+   * message for a value that doesn't, which says why.
+   */
+  readonly belowMax?: string;
 }
 
 /** A component setting: a descriptor, and the evidence for its default. */

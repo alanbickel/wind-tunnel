@@ -3,6 +3,7 @@ import type { StepDetails } from "../../application/details/details";
 import type { Selection } from "../../application/details/selection";
 import { Button } from "../shared/Button";
 import { DetailsHeading } from "./DetailsHeading";
+import { StepCache } from "./fields/StepCache";
 import { StepSettings } from "./fields/StepSettings";
 import { RemoveConfirmation } from "./RemoveConfirmation";
 import styles from "./SelectionDetails.module.css";
@@ -52,6 +53,7 @@ export function SelectedStep(props: SelectedStepProps) {
         </p>
       ))}
       <RoleSection {...props} />
+      <CacheSection {...props} />
       {/* Keyed by the step, so a draft doesn't carry over to another's. */}
       <StepSettings
         key={`settings-${details.step.stepId}`}
@@ -60,6 +62,24 @@ export function SelectedStep(props: SelectedStepProps) {
         announce={announce}
       />
     </>
+  );
+}
+
+/** The step's cache (UX design §7), keyed by the step so a draft doesn't carry over to another's. */
+function CacheSection({
+  details,
+  onEdit,
+  onSelect,
+  announce,
+}: SelectedStepProps) {
+  return (
+    <StepCache
+      key={`cache-${details.step.stepId}`}
+      details={details}
+      onEdit={onEdit}
+      onSelect={onSelect}
+      announce={announce}
+    />
   );
 }
 

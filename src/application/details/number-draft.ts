@@ -48,8 +48,16 @@ const RANGE_CHECKS: readonly RangeCheck[] = [
       ? `${rule.subject} must be at least ${limitText(rule.range.min, rule)}.`
       : undefined,
   (value, rule) =>
-    rule.range.max !== undefined && value > rule.range.max
+    rule.range.belowMax === undefined &&
+    rule.range.max !== undefined &&
+    value > rule.range.max
       ? `${rule.subject} must be at most ${limitText(rule.range.max, rule)}.`
+      : undefined,
+  (value, { range }) =>
+    range.belowMax !== undefined &&
+    range.max !== undefined &&
+    value >= range.max
+      ? range.belowMax
       : undefined,
 ];
 

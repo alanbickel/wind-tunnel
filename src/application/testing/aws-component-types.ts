@@ -10,6 +10,7 @@ import { NewWorkflow } from "../use-cases/new-workflow";
 import { NewWorkload } from "../use-cases/new-workload";
 import { NewAccountGroup } from "../use-cases/new-account-group";
 import { NewGroup } from "../use-cases/new-group";
+import { SetCacheSetting } from "../use-cases/set-cache-setting";
 import { SetStepSetting } from "../use-cases/set-step-setting";
 import { AuthorizerEdits } from "../use-cases/authorizer-edits";
 import { NewAccountOfDefault } from "../use-cases/new-account-of-default";
@@ -45,6 +46,11 @@ export function awsChangeStep(): ChangeStep {
 /** `SetStepSetting` over the AWS registry. */
 export function awsSetStepSetting(): SetStepSetting {
   return new SetStepSetting({ registry: createAwsComponentRegistry() });
+}
+
+/** `SetCacheSetting` over the AWS registry. */
+export function awsSetCacheSetting(): SetCacheSetting {
+  return new SetCacheSetting({ registry: createAwsComponentRegistry() });
 }
 
 /** `AuthorizerEdits` over the AWS registry. */

@@ -91,6 +91,8 @@ export interface OwnerCacheLine {
   readonly stepId: string;
   readonly workflowId: string;
   readonly text: string;
+  /** What names the call among the owner's caches, "fn-authorizer (get-order)". */
+  readonly where: string;
 }
 
 /** A line for each cache the component owns, in project order; empty for an owner without one. */
@@ -109,6 +111,7 @@ export function ownerCacheLines({
         stepId: row.id,
         workflowId: cache.workflowId,
         text: `Its cache of ${where} ${sentence}.`,
+        where,
       };
     });
 }

@@ -66,4 +66,24 @@ describe("ownerCacheLines", () => {
       [],
     );
   });
+
+  // Fails if two caches an owner has, at different calls, get the same name
+  // for their "See the step" button.
+  it("names each of an owner's caches apart", () => {
+    const run = cachedRun({});
+    const first = run.snapshots[0]?.caches[0];
+    if (first === undefined) throw new Error("No cache");
+    const snapshot = {
+      ...sampleSnapshot({ second: 1 }),
+      caches: [first, { ...first, stepId: "s2", componentId: "other-call" }],
+    };
+
+    const lines = ownerCacheLines({
+      run: { ...run, snapshots: [snapshot] },
+      ownerId: "table",
+    });
+
+    expect(lines).toHaveLength(2);
+    expect(new Set(lines.map((line) => line.where)).size).toBe(2);
+  });
 });

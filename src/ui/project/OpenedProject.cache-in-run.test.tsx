@@ -90,7 +90,7 @@ describe("OpenedProject's cache results", () => {
       /was off, so every request called/,
     );
     expect(
-      within(inThisRun()).getByRole("button", { name: "See the step" }),
+      within(inThisRun()).getByRole("button", { name: /^See the step for / }),
     ).toBeTruthy();
   });
 
@@ -101,7 +101,7 @@ describe("OpenedProject's cache results", () => {
     fireEvent.click(revealButton(/^API \(/));
 
     fireEvent.click(
-      within(inThisRun()).getByRole("button", { name: "See the step" }),
+      within(inThisRun()).getByRole("button", { name: /^See the step for / }),
     );
 
     const part = inThisRun();

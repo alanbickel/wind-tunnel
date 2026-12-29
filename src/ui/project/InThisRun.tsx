@@ -181,11 +181,12 @@ function OwnerCaches({ ownerId, thisRun }: OwnerCachesProps) {
     () => ownerCacheLines({ run: meaning.run, ownerId }),
     [meaning, ownerId],
   );
-  return lines.map(({ stepId, workflowId, text }) => (
+  return lines.map(({ stepId, workflowId, text, where }) => (
     <p key={stepId} className={styles.line}>
       {text}{" "}
       <Button
         variant="link"
+        label={`See the step for ${where}`}
         onClick={() => {
           onSelectStep({ workflowId, stepId });
         }}

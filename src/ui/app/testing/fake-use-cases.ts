@@ -6,6 +6,7 @@ import {
   awsChangeStep,
   awsListComponentTypes,
   awsSetAccountQuota,
+  awsSetCacheSetting,
   awsSetStepSetting,
 } from "../../../application/testing/aws-component-types";
 import { awsNameComponents } from "../../../application/testing/aws-name-components";
@@ -43,14 +44,26 @@ function awsCheckUseCases(): Pick<
   };
 }
 
+/** The real step commands that read the types, over the AWS types. */
+function awsStepCommands(): Pick<
+  UseCases,
+  "setStepSetting" | "setCacheSetting" | "authorizerEdits"
+> {
+  return {
+    setStepSetting: awsSetStepSetting(),
+    setCacheSetting: awsSetCacheSetting(),
+    authorizerEdits: awsAuthorizerEdits(),
+  };
+}
+
 /**
  * `UseCases` whose every call rejects (or throws, for the synchronous
  * `describeSelection`, `newComponent`, `newCall`, `newEdge`,
  * `newWorkflow`, `newWorkload`, `newGroup`, and `newAccountGroup`), for UI tests. Override the ones a test expects:
  * `fakeUseCases({ listProjects: { execute: () => ... } })`.
  * `nameComponents`, `checkWorkloads`, `checkWorkflows`,
- * `listComponentTypes`, `changeStep`, `setStepSetting`, and
- * `authorizerEdits` are the real
+ * `listComponentTypes`, `changeStep`, `setStepSetting`, `setCacheSetting`,
+ * and `authorizerEdits` are the real
  * ones over the AWS types: they're pure, and every test that shows a
  * project uses them.
  */
@@ -73,8 +86,7 @@ export function fakeUseCases(overrides: Partial<UseCases> = {}): UseCases {
     newComponent: { execute: throwsUnexpected("newComponent") },
     newCall: { execute: throwsUnexpected("newCall") },
     changeStep: awsChangeStep(),
-    setStepSetting: awsSetStepSetting(),
-    authorizerEdits: awsAuthorizerEdits(),
+    ...awsStepCommands(),
     newEdge: { execute: throwsUnexpected("newEdge") },
     newWorkflow: { execute: throwsUnexpected("newWorkflow") },
     newWorkload: { execute: throwsUnexpected("newWorkload") },

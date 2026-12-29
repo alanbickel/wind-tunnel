@@ -29,6 +29,7 @@ import { SetAccountQuota } from "./application/use-cases/set-account-quota";
 import { NewGroup } from "./application/use-cases/new-group";
 import type { IdGenerator } from "./application/ports/id-generator";
 import { ChangeStep } from "./application/use-cases/change-step";
+import { SetCacheSetting } from "./application/use-cases/set-cache-setting";
 import { SetStepSetting } from "./application/use-cases/set-step-setting";
 import { AuthorizerEdits } from "./application/use-cases/authorizer-edits";
 import { NewCall } from "./application/use-cases/new-call";
@@ -114,9 +115,10 @@ function createUseCases(database: ProjectDatabase): UseCases {
 /** The step commands that read the component types, which the UI can't reach. */
 function createStepCommands(
   registry: ComponentRegistry,
-): Pick<UseCases, "setStepSetting" | "authorizerEdits"> {
+): Pick<UseCases, "setStepSetting" | "setCacheSetting" | "authorizerEdits"> {
   return {
     setStepSetting: new SetStepSetting({ registry }),
+    setCacheSetting: new SetCacheSetting({ registry }),
     authorizerEdits: new AuthorizerEdits({ registry }),
   };
 }

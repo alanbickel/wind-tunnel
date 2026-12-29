@@ -23,6 +23,7 @@ import type { NewWorkload } from "../../application/use-cases/new-workload";
 import type { OpenProject } from "../../application/use-cases/open-project";
 import type { RunSimulation } from "../../application/use-cases/run-simulation";
 import type { SaveProject } from "../../application/use-cases/save-project";
+import type { SetCacheSetting } from "../../application/use-cases/set-cache-setting";
 import type { SetStepSetting } from "../../application/use-cases/set-step-setting";
 import type { AuthorizerEdits } from "../../application/use-cases/authorizer-edits";
 
@@ -66,6 +67,7 @@ export interface UseCases {
   readonly newCall: UseCase<NewCall>;
   readonly changeStep: UseCase<ChangeStep>;
   readonly setStepSetting: UseCase<SetStepSetting>;
+  readonly setCacheSetting: UseCase<SetCacheSetting>;
   /** Not one `execute` but a command per change, and the choices to offer. */
   readonly authorizerEdits: AuthorizerEditsUseCase;
   readonly newEdge: UseCase<NewEdge>;

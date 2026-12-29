@@ -58,7 +58,7 @@ describe("cacheInRun", () => {
   // Fails if the counts are taken from the last second rather than summed
   // over the run, the share is hits / misses, or a share that matches the
   // ratio set still gets an explanation.
-  it("sums a caching cache's counts over the run, and its share matches the ratio set", () => {
+  it("sums a caching cache's counts over the run, and its share matches the expected ratio", () => {
     const run = cacheRun([
       { lookups: 10, hits: 9, missesBy: { expired: 1 } },
       { lookups: 10, hits: 9, missesBy: { expired: 1 } },
@@ -70,7 +70,7 @@ describe("cacheInRun", () => {
     expect(inRun.cache.missesBy).toEqual({ cold: 0, expired: 2, inFlight: 0 });
     expect(inRun.hitShare).toBeCloseTo(0.9);
     expect(inRun.state).toBe(
-      "Caching: 90.0% of 20 lookups hit, against a hit ratio of 90.0% set, over 100 keys.",
+      "Caching: 90.0% of 20 lookups hit, against 90.0% expected, over 100 keys.",
     );
     expect(inRun.why).toEqual([]);
     expect(inRun.context).toEqual([
@@ -87,7 +87,7 @@ describe("cacheInRun", () => {
     const inRun = guarded(run);
 
     expect(inRun.state).toBe(
-      "Disabled: a TTL of 0 turns the cache off, as in AWS, so every call was made.",
+      "Off: a TTL of 0 turns the cache off, as in AWS, so every call was made.",
     );
     expect(inRun.why).toEqual([]);
     expect(inRun.context).toEqual([]);
@@ -101,8 +101,9 @@ describe("cacheInRun", () => {
 
     const { state, context } = guarded(run);
 
-    expect(state).toContain("No hit ratio set: every call was made");
-    expect(state).toContain("hitRatio");
+    expect(state).toContain("No expected hit ratio: every call was made");
+    expect(state).not.toContain("hitRatio");
+    expect(state).toContain("Set its expected hit ratio");
     expect(state.toLowerCase()).not.toContain("disabled");
     expect(context).toEqual([]);
   });
@@ -151,7 +152,7 @@ describe("cacheInRun", () => {
     expect(inRun.cappedShare).toBeCloseTo(1 / 3);
     expect(inRun.context).toEqual([
       "Planned rate 0.5/s; the run's lookups came at 3/s (3 over 1 s).",
-      "The ratio set can't be reached: with one key, 0.5/s and a TTL of 1 s cap the share at 33.3%.",
+      "The expected ratio can't be reached: with one key, 0.5/s and a TTL of 1 s cap the share at 33.3%.",
     ]);
     expect(guarded(reachable).cappedShare).toBeUndefined();
   });
@@ -169,7 +170,7 @@ describe("cacheInRun", () => {
 
     expect(inRun.state).toContain("96.6% of 30 lookups hit");
     expect(inRun.why[0]).toBe(
-      "The share is above the 90.0% set because lookups came faster than planned for a while: 30/s in the busiest second, against 10/s, so keys came back within their TTL more often.",
+      "The share is above the 90.0% expected because lookups came faster than planned for a while: 30/s in the busiest second, against 10/s, so keys came back within their TTL more often.",
     );
   });
 

@@ -5,6 +5,7 @@ import type { ProjectRecord } from "../../application/ports/project-record";
 import type { Project } from "../../domain/model/project";
 import { RunExplanation } from "../run/RunExplanation";
 import type { ProjectRun } from "../run/useProjectRun";
+import type { AccountLinks } from "../run/account-links";
 import type { ThisRun } from "./InThisRun";
 import { Button } from "../shared/Button";
 import {
@@ -319,13 +320,7 @@ function thisRunOf(
     onSelectRun: () => {
       selecting.select({ kind: "run" });
     },
-    accounts: {
-      has: (id) => accountSelection(project, id) !== undefined,
-      select: (id) => {
-        const account = accountSelection(project, id);
-        if (account !== undefined) selecting.selectWithin(account);
-      },
-    },
+    accounts: accountLinksOf({ project, selecting }),
     components: {
       has: (id) => project.architecture.components.some((c) => c.id === id),
       select: (componentId) => {
@@ -333,6 +328,20 @@ function thisRunOf(
       },
     },
     onSelectFinding: selecting.selectFinding,
+    onSelectStep: (step) => {
+      selecting.selectWithin({ kind: "step", ...step });
+    },
+  };
+}
+
+/** Links to the accounts the run names, if the project still has them. */
+function accountLinksOf({ project, selecting }: ThisRunSource): AccountLinks {
+  return {
+    has: (id) => accountSelection(project, id) !== undefined,
+    select: (id) => {
+      const account = accountSelection(project, id);
+      if (account !== undefined) selecting.selectWithin(account);
+    },
   };
 }
 

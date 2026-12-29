@@ -10,7 +10,7 @@ import type { RunSoFar } from "./run-so-far";
 /**
  * What a run did with one guarded call's cache (ADR-0028 decisions 2.4, 2.5,
  * and 4.2): its counts over the run, the hit share it got next to the ratio
- * set, and, in words, its state, why the two differ, and the rates beside them.
+ * expected, and, in words, its state, why the two differ, and the rates beside them.
  */
 export interface CacheInRun {
   /** The cache as the run planned it, with its counts summed over the run. */
@@ -21,12 +21,12 @@ export interface CacheInRun {
   readonly lookupsPerSec: number;
   /**
    * The most a single key can hit at the planned rate and TTL, when it's
-   * below the ratio set; undefined when the ratio set can be reached.
+   * below the expected ratio; undefined when it can be reached.
    */
   readonly cappedShare: number | undefined;
-  /** "Caching: 87.5% of 4,000 lookups hit, against a hit ratio of 90.0% set, over 333 keys." */
+  /** "Caching: 87.5% of 4,000 lookups hit, against 90.0% expected, over 333 keys." */
   readonly state: string;
-  /** The miss causes, when the share got differs from the ratio set; else empty. */
+  /** The miss causes, when the share got differs from the expected ratio; else empty. */
   readonly why: readonly string[];
   /** The planned rate against the run's, and the cap, for a caching cache. */
   readonly context: readonly string[];
@@ -127,17 +127,17 @@ interface DescribedCache {
 const STATE_WORDS: Record<CacheState, (d: DescribedCache) => string> = {
   caching: cachingWords,
   disabled: () =>
-    "Disabled: a TTL of 0 turns the cache off, as in AWS, so every call was made.",
+    "Off: a TTL of 0 turns the cache off, as in AWS, so every call was made.",
   "no-hit-ratio": () =>
-    "No hit ratio set: every call was made, because the model doesn't know how often this cache hits. Set its hitRatio to model its hits.",
+    "No expected hit ratio: every call was made, because the model doesn't know how often this cache hits. Set its expected hit ratio to model its hits.",
 };
 
 function cachingWords({ cache, hitShare }: DescribedCache): string {
   const ratio = shareDown(cache.hitRatio);
   const keys = plural(cache.keyCount ?? 0, "key");
   if (hitShare === undefined)
-    return `Caching, with a hit ratio of ${ratio} set over ${keys}, but the run made no lookups.`;
-  return `Caching: ${shareDown(hitShare)} of ${count(cache.lookups)} lookups hit, against a hit ratio of ${ratio} set, over ${keys}.`;
+    return `Caching, with ${ratio} expected over ${keys}, but the run made no lookups.`;
+  return `Caching: ${shareDown(hitShare)} of ${count(cache.lookups)} lookups hit, against ${ratio} expected, over ${keys}.`;
 }
 
 /** What each miss cause means, in the order the explanation lists them. */
@@ -168,7 +168,7 @@ interface CauseWords {
   readonly meaning: string;
 }
 
-/** The miss causes, and a burst when the share is above the ratio set; empty when they match. */
+/** The miss causes, and a burst when the share is above the expected ratio; empty when they match. */
 function whyOf(described: DescribedCache): string[] {
   const { cache, hitShare } = described;
   if (hitShare === undefined) return [];
@@ -184,14 +184,14 @@ function whyOf(described: DescribedCache): string[] {
   return [...above, ...causes];
 }
 
-/** Why a share can be above the ratio set: lookups faster than planned for a while. */
+/** Why a share can be above the expected ratio: lookups faster than planned for a while. */
 function aboveWords({ cache, snapshots }: DescribedCache): string {
-  const set = shareDown(cache.hitRatio);
+  const expected = shareDown(cache.hitRatio);
   const planned = perSec(cache.plannedRequestsPerSec);
   const busiest = busiestLookupsPerSec(snapshots, cache.stepId);
   if (busiest > cache.plannedRequestsPerSec)
-    return `The share is above the ${set} set because lookups came faster than planned for a while: ${perSec(busiest)} in the busiest second, against ${planned}, so keys came back within their TTL more often.`;
-  return `The share is above the ${set} set, though no second's lookups came faster than the planned ${planned}: each lookup's key is drawn at random.`;
+    return `The share is above the ${expected} expected because lookups came faster than planned for a while: ${perSec(busiest)} in the busiest second, against ${planned}, so keys came back within their TTL more often.`;
+  return `The share is above the ${expected} expected, though no second's lookups came faster than the planned ${planned}: each lookup's key is drawn at random.`;
 }
 
 function busiestLookupsPerSec(
@@ -218,7 +218,7 @@ function contextOf({
   if (cap === undefined) return [rates];
   return [
     rates,
-    `The ratio set can't be reached: with one key, ${perSec(cache.plannedRequestsPerSec)} and a TTL of ${count(cache.ttlSeconds)} s cap the share at ${shareDown(cap)}.`,
+    `The expected ratio can't be reached: with one key, ${perSec(cache.plannedRequestsPerSec)} and a TTL of ${count(cache.ttlSeconds)} s cap the share at ${shareDown(cap)}.`,
   ];
 }
 

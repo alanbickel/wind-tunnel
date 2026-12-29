@@ -54,7 +54,7 @@ The report has eight sections, and a ninth, Caches, when the run has a cache:
 4. **Failures:** why requests failed, as `component: reason`.
 5. **Components:** run totals per component, with type-specific counters such as Lambda `coldStarts`.
 6. **Limits:** each component's limits, the most of each used at once, and, for a rate limit's token bucket, its busiest second's flow against its rate ([how to read them](metrics.md#limits-and-their-use)).
-   - **Caches,** only for a run with a cache: each guarded call's cache, its lookups, hits, and misses by cause, and the hit share it got against the ratio set, with why they differ ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
+   - **Caches,** only for a run with a cache: each guarded call's cache, its lookups, hits, and misses by cause, and the hit share it got against the one expected, with why they differ ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md)).
 7. **Workflows per second:** traffic, requests in progress, and p99 latency over time. This is where a spike shows up.
 8. **Components per second:** each component's peak use of each limit every second (or its peak work in progress, if it has no limits), plus its queue depth.
 

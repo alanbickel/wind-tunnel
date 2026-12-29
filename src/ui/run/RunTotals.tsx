@@ -15,6 +15,10 @@ import {
   type LimitPeak,
   type RateFlow,
 } from "../../application/run-analysis/limit-peaks";
+import {
+  cacheRows,
+  type CacheRow,
+} from "../../application/run-analysis/cache-rows";
 import type { LimitUse } from "../../domain/metrics/metrics-snapshot";
 import { useDisplayNames } from "../project/useDisplayNames";
 import styles from "./RunTotals.module.css";
@@ -91,6 +95,7 @@ export function RunTotals({ run }: RunTotalsProps) {
     <div className={styles.totals}>
       <WorkflowWork run={run} />
       <ComponentWork run={run} />
+      <CacheTotals run={run} />
       <LimitTotals run={run} />
     </div>
   );
@@ -168,6 +173,54 @@ function ComponentWork({ run }: RunTotalsProps) {
       <p className={styles.sum}>
         Arrivals = succeeded + failed + rejected + unfinished.
       </p>
+    </div>
+  );
+}
+
+const CACHE_COLUMNS: readonly CountsColumn<CacheRow>[] = [
+  { header: "State", value: (r) => r.state },
+  { header: "Lookups", value: (r) => r.lookups },
+  { header: "Hits", value: (r) => r.hits },
+  { header: "Misses", value: (r) => r.misses },
+  { header: "Expected", value: (r) => r.expected },
+  { header: "Got", value: (r) => r.got },
+];
+
+/** What the Caches table's columns mean. */
+const CACHE_EXPLANATION =
+  "Each row is a cache and the call it guards. A lookup is a hit, which answers the call without making it, or a miss, which makes it. Expected is the hit share the cache is set to give; got is the share the run had.";
+
+/** What a cache with its state off does, said once under the table. */
+const CACHE_OFF_NOTE =
+  "With its cache off, a step makes every call, and looks nothing up.";
+
+/**
+ * Each guarded step's cache so far: a row for each, captioned by its owner
+ * and the call it guards. Left out when the run has no caches.
+ */
+function CacheTotals({ run }: RunTotalsProps) {
+  const headingId = useId();
+  const rows = useMemo(() => cacheRows(run), [run]);
+  if (rows.length === 0) return null;
+  return (
+    <div>
+      <TotalsHeading
+        id={headingId}
+        heading="Caches (run totals)"
+        subject="Caches"
+      >
+        <p>{CACHE_EXPLANATION}</p>
+      </TotalsHeading>
+      <CountsTable
+        labelledBy={headingId}
+        labelHeader="Cache"
+        columns={CACHE_COLUMNS}
+        rows={rows}
+      />
+      <p className={styles.sum}>Hits + misses = lookups.</p>
+      {rows.some((row) => row.off) && (
+        <p className={styles.sum}>{CACHE_OFF_NOTE}</p>
+      )}
     </div>
   );
 }

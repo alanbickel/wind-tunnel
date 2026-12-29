@@ -5,6 +5,8 @@ import { Button } from "../shared/Button";
 import { DetailsHeading } from "./DetailsHeading";
 import { StepCache } from "./fields/StepCache";
 import { StepSettings } from "./fields/StepSettings";
+import type { ThisRun } from "./InThisRun";
+import { StepInThisRun } from "./StepInThisRun";
 import { RemoveConfirmation } from "./RemoveConfirmation";
 import styles from "./SelectionDetails.module.css";
 import { useConfirming } from "./useConfirming";
@@ -29,6 +31,8 @@ export interface SelectedStepProps {
   readonly onClose: () => void;
   /** Shows a Close button beside the heading, as the narrow layout does. */
   readonly closable: boolean;
+  /** The run on screen, for the step's cache results; none before a run. */
+  readonly thisRun?: ThisRun | undefined;
 }
 
 /**
@@ -54,6 +58,9 @@ export function SelectedStep(props: SelectedStepProps) {
       ))}
       <RoleSection {...props} />
       <CacheSection {...props} />
+      {props.thisRun !== undefined && (
+        <StepInThisRun stepId={details.step.stepId} thisRun={props.thisRun} />
+      )}
       {/* Keyed by the step, so a draft doesn't carry over to another's. */}
       <StepSettings
         key={`settings-${details.step.stepId}`}

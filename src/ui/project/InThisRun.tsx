@@ -13,6 +13,7 @@ import {
   type AccountWords,
   type SharedLimits,
 } from "../../application/run-analysis/account-in-run";
+import { ownerCacheLines } from "../../application/run-analysis/cache-rows";
 import { StatusBadge } from "../diagram/StatusBadge";
 import type { AccountLinks } from "../run/account-links";
 import {
@@ -44,6 +45,14 @@ export interface ThisRun {
   readonly components: ComponentLinks;
   /** Selects a finding of the run, which marks its boxes. */
   readonly onSelectFinding: (finding: Finding) => void;
+  /** Selects a step, such as one a cache guards. */
+  readonly onSelectStep: (step: StepAddress) => void;
+}
+
+/** A step, and the workflow it's in. */
+export interface StepAddress {
+  readonly workflowId: string;
+  readonly stepId: string;
 }
 
 export interface InThisRunProps {
@@ -74,6 +83,7 @@ export function InThisRun({ componentId, name, thisRun }: InThisRunProps) {
         <div className={styles.body}>
           <Part part={part} name={name} {...thisRun} />
           <SharedInAccount componentId={componentId} thisRun={thisRun} />
+          <OwnerCaches ownerId={componentId} thisRun={thisRun} />
           <SeeTheRun onSelectRun={onSelectRun} />
         </div>
       </RunColumn>
@@ -145,7 +155,7 @@ interface SeeTheRunProps {
 }
 
 /** "See the run", which selects the run. */
-function SeeTheRun({ onSelectRun }: SeeTheRunProps) {
+export function SeeTheRun({ onSelectRun }: SeeTheRunProps) {
   return (
     <p className={styles.line}>
       <Button variant="link" onClick={onSelectRun}>
@@ -153,6 +163,38 @@ function SeeTheRun({ onSelectRun }: SeeTheRunProps) {
       </Button>
     </p>
   );
+}
+
+interface OwnerCachesProps {
+  readonly ownerId: string;
+  readonly thisRun: ThisRun;
+}
+
+/**
+ * A line on each cache the component owns, "Its cache of fn-authorizer
+ * (Get order) was off, so every request called fn-authorizer", each with a
+ * link to its step; nothing for a component with no cache in the run.
+ */
+function OwnerCaches({ ownerId, thisRun }: OwnerCachesProps) {
+  const { meaning, onSelectStep } = thisRun;
+  const lines = useMemo(
+    () => ownerCacheLines({ run: meaning.run, ownerId }),
+    [meaning, ownerId],
+  );
+  return lines.map(({ stepId, workflowId, text, where }) => (
+    <p key={stepId} className={styles.line}>
+      {text}{" "}
+      <Button
+        variant="link"
+        label={`See the step for ${where}`}
+        onClick={() => {
+          onSelectStep({ workflowId, stepId });
+        }}
+      >
+        See the step
+      </Button>
+    </p>
+  ));
 }
 
 interface SharedInAccountProps {

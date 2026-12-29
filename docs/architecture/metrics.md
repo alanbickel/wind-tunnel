@@ -132,7 +132,7 @@ Two details worth knowing:
 
 A snapshot's `caches` has one entry for each guarded call the workload reaches, in workflow and step order, including caches that are off ([ADR-0028](../adr/0028-answer-a-cached-call-from-a-calibrated-ttl-cache.md) decision 4). Each entry describes the cache as the run planned it: the step, owner, and guarded component, `ttlSeconds`, `hitRatio`, the planned rate, `keyCount`, and `state`. Its counts come from `cache-lookup` events: `lookups`, `hits`, `misses`, and `missesBy` (`cold`, `expired`, `inFlight`). Hits + misses = lookups, and the miss causes add up to misses. A hit never reaches the guarded component, so that component's arrivals from the call are its misses plus their retries. A cache that's off has zero lookups. The snapshot leaves out the hit share (hits / lookups); whatever shows it computes it.
 
-Run analysis puts each cache's counts over the run next to the ratio set ([`cache-in-run.ts`](../../src/application/run-analysis/cache-in-run.ts) `cachesInRun`): the hit share it got, its state in words, and, where the share and the ratio differ, why (the miss causes, a burst, or a ratio the rate and TTL can't reach). The CLI report prints it.
+Run analysis puts each cache's counts over the run next to the expected ratio ([`cache-in-run.ts`](../../src/application/run-analysis/cache-in-run.ts) `cachesInRun`): the hit share it got, its state in words, and, where the share and the ratio differ, why (the miss causes, a burst, or a ratio the rate and TTL can't reach). The CLI report prints it.
 
 ## Limits and their use
 

@@ -326,6 +326,13 @@ function thisRunOf(
         if (account !== undefined) selecting.selectWithin(account);
       },
     },
+    components: {
+      has: (id) => project.architecture.components.some((c) => c.id === id),
+      select: (componentId) => {
+        selecting.selectWithin({ kind: "component", componentId });
+      },
+    },
+    onSelectFinding: selecting.selectFinding,
   };
 }
 

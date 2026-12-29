@@ -17,6 +17,7 @@ const AUTHORIZER_CACHE: Fix = {
     url: "https://docs.aws.amazon.com/apigateway/latest/developerguide/configure-api-gateway-lambda-authorization.html",
   },
   fidelityIds: ["APIGW-6"],
+  about: "authorizer-cache",
 };
 
 const AUTHORIZER_CONCURRENCY: Fix = {

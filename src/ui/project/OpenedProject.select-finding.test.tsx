@@ -11,7 +11,14 @@ import { sampleRecord } from "../../application/testing/sample-record";
 import { sampleSnapshot } from "../../application/testing/sample-snapshots";
 import type { Project } from "../../domain/model/project";
 import { preloadBeforeAll } from "../shared/testing/preload-before-all";
-import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
+import {
+  stubArrowDrawing,
+  stubDiagramBrowserApis,
+} from "../diagram/testing/stub-diagram-browser-apis";
+import {
+  authorizerFailedSecond,
+  withAuthorizer,
+} from "./testing/authorizer-failed-run";
 import { revealButton } from "./testing/canvas-panels";
 import {
   clickRun,
@@ -47,6 +54,27 @@ function withoutTable(): Project {
       accountGroups: [],
     },
   };
+}
+
+/** A project with an authorizer that has run, the table having refused it. */
+async function renderAuthorizerRun(): Promise<RenderedProject> {
+  stubArrowDrawing();
+  const rendered = renderProject({ project: withAuthorizer() });
+  clickRun();
+  rendered.runner.send(authorizerFailedSecond(1));
+  await rendered.runner.finish();
+  return rendered;
+}
+
+/** Whether the arrow is drawn marked, once the diagram has drawn it. */
+async function arrowIsMarked(edgeId: string): Promise<boolean> {
+  const selector = `.react-flow__edge[data-id="${edgeId}"]`;
+  await waitFor(() => {
+    expect(document.querySelector(selector)).not.toBeNull();
+  });
+  return (document.querySelector(selector) as Element).classList.contains(
+    "selected",
+  );
 }
 
 /** The run's explanation's finding buttons, which each start with their number. */
@@ -162,6 +190,55 @@ describe("OpenedProject's selected finding", () => {
 
     expect(queryRunExplanation()).toBeNull();
     expect(detailsHeading().isConnected).toBe(true);
+  });
+
+  // Fails if a failed authorizer's finding marks only the calling component,
+  // or leaves out the component that refused it, or the arrows of the
+  // authorizer step between them, or marks the component between them.
+  it("marks the caller, the component that refused, and the authorizer step's arrows", async () => {
+    await renderAuthorizerRun();
+
+    fireEvent.click(firstFinding());
+
+    expect((await drawnNode("api")).classList.contains("selected")).toBe(true);
+    expect((await drawnNode("table")).classList.contains("selected")).toBe(
+      true,
+    );
+    expect((await drawnNode("fn")).classList.contains("selected")).toBe(false);
+    expect(await arrowIsMarked("api-fn")).toBe(true);
+    expect(await arrowIsMarked("fn-table")).toBe(true);
+  });
+
+  // Fails if the finding's explanation names the two components as plain
+  // text, or a link selects another component than its name.
+  it("names where it was counted and where it began, each a link that selects its box", async () => {
+    await renderAuthorizerRun();
+    fireEvent.click(screen.getByRole("button", { name: /^About finding 1$/ }));
+
+    const link = within(runExplanation()).getByRole("button", {
+      name: "Table",
+    });
+    fireEvent.click(link);
+
+    expect((await drawnNode("table")).classList.contains("selected")).toBe(
+      true,
+    );
+    expect((await drawnNode("api")).classList.contains("selected")).toBe(false);
+    expect(queryRunExplanation()).toBeNull();
+  });
+
+  // Fails if the cache fix in Try has no link to the authorizer step, or the
+  // link selects another step.
+  it("links the authorizer-cache fix to the step where the cache is set", async () => {
+    await renderAuthorizerRun();
+
+    fireEvent.click(
+      within(runExplanation()).getByRole("button", { name: "Read item's" }),
+    );
+
+    expect((await drawnNode("fn")).classList.contains("selected")).toBe(true);
+    expect(queryRunExplanation()).toBeNull();
+    expect(await arrowIsMarked("api-fn")).toBe(true);
   });
 
   // Fails if the message isn't in a live region that was already on the

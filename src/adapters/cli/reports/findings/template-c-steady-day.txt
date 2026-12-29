@@ -1,6 +1,7 @@
 Failing. 4 of 12,101 answered requests failed (0.0%); 15 were still in progress when the run ended.
 
-1. Failure: 4 requests failed with API Gateway: authorizer-failed (policy-store: throttled), from 55 s to 57 s.
+1. Failure: 4 requests failed at API Gateway from 55 s to 57 s: its authorizer failed, because policy-store refused it: throttled.
+   - They were counted at API Gateway, where the authorizer step is; the refusal began at policy-store.
    - That's 4 Get order requests, 0.0% of the 12,101 answered.
    - The most in one second was 3, in the second ending at 57 s.
    - policy-store's isAuthorizedWithTokenRate bucket, which holds 200 tokens, had less than one left in every second with these failures.

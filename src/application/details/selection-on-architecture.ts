@@ -1,4 +1,4 @@
-import type { Edge, Project, Workflow } from "../../domain/model/project";
+import type { Edge, Project, Step, Workflow } from "../../domain/model/project";
 import {
   stepLinksOf,
   stepsOfWorkflow,
@@ -97,21 +97,70 @@ const ON_ARCHITECTURE: KindHandlers<
   // A finding rings its component and the members it names, if the project
   // still has them, and, at an account's limit, that account's boundary if
   // it's a group still in the project: the finding is worded from the run's
-  // copy, which may have had more. The default account has no boundary.
+  // copy, which may have had more. The default account has no boundary. A
+  // failed authorizer also rings the component that refused it, and the
+  // arrows of the authorizer steps from the caller to it (UX design §9).
   finding:
-    ({ key, accounts }) =>
+    ({ key, accounts, beganAt }) =>
     (project) => ({
       ringed: {
-        ...NO_PARTS,
         componentIds: componentsIn(project, [
           key.componentId,
           ...accounts.memberIds,
+          ...(beganAt === undefined ? [] : [beganAt]),
         ]),
+        edgeIds: authorizerEdges(project, {
+          callerId: key.componentId,
+          beganAt,
+        }),
         groupIds: groupsIn(project, accounts.accountIds),
       },
       path: NO_PARTS,
     }),
 };
+
+/** The component that calls an authorizer step, and the one that refused it. */
+interface AuthorizerRoute {
+  readonly callerId: string;
+  readonly beganAt: string | undefined;
+}
+
+/**
+ * The edges of every authorizer step the caller makes, from the caller down
+ * to the component that refused, in the project's workflows, each once;
+ * none without a refusal.
+ */
+function authorizerEdges(
+  project: Project,
+  { callerId, beganAt }: AuthorizerRoute,
+): string[] {
+  if (beganAt === undefined) return [];
+  const links = project.workflows
+    .flatMap((workflow) => stepLinksOf(workflow))
+    .filter(
+      ({ caller, callee }) =>
+        callee.role === "authorizer" && caller.componentId === callerId,
+    )
+    .flatMap((link) => routeThrough(link, beganAt));
+  const ids = links.map((link) => edgeAlong(project, link)?.id);
+  return [...new Set(ids.filter((id) => id !== undefined))];
+}
+
+/** The authorizer step's link, and the calls below it that lead to `targetId`; none if none do. */
+function routeThrough(link: StepLink, targetId: string): StepLink[] {
+  const below = linksToward(link.callee, targetId);
+  return below === undefined ? [] : [link, ...below];
+}
+
+/** The calls from `step` down to the first step at `targetId`; undefined if there is none. */
+function linksToward(step: Step, targetId: string): StepLink[] | undefined {
+  if (step.componentId === targetId) return [];
+  for (const callee of step.calls ?? []) {
+    const below = linksToward(callee, targetId);
+    if (below !== undefined) return [{ caller: step, callee }, ...below];
+  }
+  return undefined;
+}
 
 /** Those of `ids` that are account groups of the project, each once. */
 function groupsIn(project: Project, ids: readonly string[]): string[] {

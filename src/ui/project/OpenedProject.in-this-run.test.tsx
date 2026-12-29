@@ -5,6 +5,10 @@ import { sampleRecord } from "../../application/testing/sample-record";
 import { sampleSnapshot } from "../../application/testing/sample-snapshots";
 import type { Project } from "../../domain/model/project";
 import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-apis";
+import {
+  authorizerFailedSecond,
+  withAuthorizer,
+} from "./testing/authorizer-failed-run";
 import { addComponent, revealButton } from "./testing/canvas-panels";
 import {
   clickRun,
@@ -120,6 +124,56 @@ describe("OpenedProject's In this run, in a component's details", () => {
     selectComponent("API");
     expect(statusBadge().textContent).toBe("ok");
     expect(within(inThisRun()).getByText("No finding names it.")).toBeTruthy();
+  });
+
+  // Fails if the calling component's part of the run leaves out how many of
+  // its requests failed through its authorizer and what refused it, shows
+  // the refusing component as plain text or the finding with no link,
+  // or gives the caller a badge other than the one its own totals say (ok:
+  // it refused nothing).
+  it("says what failed through the calling component's authorizer, with links", async () => {
+    const rendered = renderProject({ project: withAuthorizer() });
+    clickRun();
+    rendered.runner.send(authorizerFailedSecond(1));
+    await rendered.runner.finish();
+
+    selectComponent("API");
+
+    expect(statusBadge().textContent).toBe("ok");
+    expect(
+      within(inThisRun()).getByText(/^1 of its requests failed because/)
+        .textContent,
+    ).toBe(
+      "1 of its requests failed because its authorizer failed: Table: throttled. See the finding",
+    );
+    fireEvent.click(within(inThisRun()).getByRole("button", { name: "Table" }));
+    expect(
+      within(inThisRun()).queryByRole("button", { name: "See the finding" }),
+    ).toBeNull();
+    expect(
+      within(inspector()).getByRole("heading", { name: /Table/ }),
+    ).toBeTruthy();
+  });
+
+  // Fails if "See the finding" doesn't select the finding, so the run's
+  // explanation shows it marked.
+  it("selects the finding on See the finding", async () => {
+    const rendered = renderProject({ project: withAuthorizer() });
+    clickRun();
+    rendered.runner.send(authorizerFailedSecond(1));
+    await rendered.runner.finish();
+    selectComponent("API");
+
+    fireEvent.click(
+      within(inThisRun()).getByRole("button", { name: "See the finding" }),
+    );
+
+    expect(runExplanation()).toBeTruthy();
+    expect(
+      within(runExplanation())
+        .getAllByRole("button", { name: /^1\. / })[0]
+        ?.getAttribute("aria-current"),
+    ).toBe("true");
   });
 
   // Fails if "See the run" doesn't select the run (the inspector keeps

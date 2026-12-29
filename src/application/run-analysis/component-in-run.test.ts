@@ -129,7 +129,41 @@ describe("componentInRun", () => {
       status: "refused",
       statusText: "refused 28,841 attempts",
       findings: [],
+      throughAuthorizer: [],
     });
+  });
+
+  // Fails if a finding of failures through the calling component's
+  // authorizer isn't given with what refused it, or a finding of any other
+  // kind is, or the refusing component's own part of the run claims it.
+  it("says what failed through the component's authorizer, at the caller only", () => {
+    const summary = {
+      kind: "authorizer-failed",
+      componentId: "api",
+      cause: { componentId: "table", reason: "throttled" },
+      failed: 53_898,
+      window: { fromMs: 11_000, toMs: 52_000 },
+    };
+    const finding = sampleFinding({
+      key: findingKey({ kind: "failed-requests", componentId: "api" }),
+      summary,
+    });
+    const findings = [node(finding), node(findingAt("api", "other"))];
+
+    const atApi = read({ run, componentId: "api", findings });
+    const atTable = read({ run, componentId: "table", findings });
+
+    expect(atApi.kind === "ran" && atApi.throughAuthorizer).toEqual([
+      {
+        finding,
+        statement: {
+          kind: "failed-through-authorizer",
+          failed: 53_898,
+          cause: { componentId: "table", reason: "throttled" },
+        },
+      },
+    ]);
+    expect(atTable.kind === "ran" && atTable.throughAuthorizer).toEqual([]);
   });
 
   // Fails if a component added since the run gets a status, which would

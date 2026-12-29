@@ -27,6 +27,39 @@ describe("failed-requests' phrases", () => {
             short: "3 requests failed with table: throttled",
           },
           {
+            name: "requests that failed at the caller because its authorizer failed",
+            statement: {
+              kind: "authorizer-failed",
+              componentId: "api",
+              cause: { componentId: "store", reason: "throttled" },
+              failed: 3,
+              window: { fromMs: 1_000, toMs: 3_000 },
+            },
+            long: "3 requests failed at api from 1000ms to 3000ms: its authorizer failed, because store refused it: throttled.",
+            short:
+              "3 requests failed at api: its authorizer failed, because store refused it: throttled",
+          },
+          {
+            name: "where an authorizer failure was counted and where it began",
+            statement: {
+              kind: "authorizer-began",
+              componentId: "api",
+              cause: { componentId: "store", reason: "throttled" },
+            },
+            long: "They were counted at api, where the authorizer step is; the refusal began at store.",
+            short: "counted at api, began at store",
+          },
+          {
+            name: "the caller's requests that failed through its authorizer",
+            statement: {
+              kind: "failed-through-authorizer",
+              failed: 1,
+              cause: { componentId: "store", reason: "throttled" },
+            },
+            long: "1 of its requests failed because its authorizer failed: store: throttled.",
+            short: "1 failed through its authorizer: store: throttled",
+          },
+          {
             name: "a request that timed out",
             statement: {
               kind: "requests-timed-out",

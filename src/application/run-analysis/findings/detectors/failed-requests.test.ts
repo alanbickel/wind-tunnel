@@ -123,6 +123,49 @@ describe("failed-requests", () => {
     });
   });
 
+  // Fails if a failed authorizer's summary stops leading with the calling
+  // component and then naming the component that refused, or the first
+  // reason stops saying where it was counted and where it began, or a
+  // failure of any other cause gains either.
+  it("words a failed authorizer by where it was counted and where it began", () => {
+    const cause = "fn: authorizer-failed (table: throttled)";
+    const snapshots = throttled.map((s) => ({
+      ...s,
+      workflows: Object.fromEntries(
+        Object.entries(s.workflows).map(([id, w]) => [
+          id,
+          {
+            ...w,
+            failures: Object.fromEntries(
+              Object.entries(w.failures).map(([, n]) => [cause, n]),
+            ),
+          },
+        ]),
+      ),
+    }));
+    const refusal = { componentId: "table", reason: "throttled" };
+
+    const [failed] = detector.detect(sampleRun(snapshots));
+    const [plain] = detector.detect(sampleRun(throttled));
+
+    expect(failed?.summary).toEqual({
+      kind: "authorizer-failed",
+      componentId: "fn",
+      cause: refusal,
+      failed: 3,
+      window: { fromMs: 1_000, toMs: 3_000 },
+    });
+    expect(failed?.reasons[0]).toEqual({
+      kind: "authorizer-began",
+      componentId: "fn",
+      cause: refusal,
+    });
+    expect(plain?.summary.kind).toBe("requests-failed");
+    expect(statements(plain).map((s) => s.kind)).not.toContain(
+      "authorizer-began",
+    );
+  });
+
   // Fails if the cause window is read only from the failing seconds: the
   // bucket ran out a second before the first read failed.
   it("walks back to where the limit first ran out", () => {

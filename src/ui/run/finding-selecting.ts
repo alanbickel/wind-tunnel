@@ -1,8 +1,11 @@
 import type {
   Finding,
   FindingKey,
+  Fix,
 } from "../../application/run-analysis/findings/finding";
+import type { FixStep } from "../../application/run-analysis/findings/fix-steps";
 import type { AccountLinks } from "./account-links";
+import type { ComponentLinks } from "./component-links";
 
 /**
  * Selecting a finding in the run's results (UX design §5). The screen
@@ -24,4 +27,22 @@ export interface FindingSelecting {
    * is plain text.
    */
   readonly accounts?: AccountLinks;
+  /**
+   * Selects the components a finding's sentence links, such as the one a
+   * failed authorizer began at. Without it, they're plain text.
+   */
+  readonly components?: ComponentLinks;
+  /**
+   * The steps a fix is about, to follow its words with links to them. Without
+   * it, a fix shows no links.
+   */
+  readonly fixSteps?: FixStepLinks;
+}
+
+/** The "In this project" links of the fixes that are about a setting. */
+export interface FixStepLinks {
+  /** The steps `fix` is about for the findings that carry it. */
+  readonly of: (fix: Fix, findings: readonly Finding[]) => readonly FixStep[];
+  /** Selects the step, where its setting is made. */
+  readonly select: (step: FixStep) => void;
 }

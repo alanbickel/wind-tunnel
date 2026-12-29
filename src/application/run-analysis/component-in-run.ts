@@ -1,5 +1,9 @@
 import type { RunFindings } from "./findings/find-run";
 import type { Finding } from "./findings/finding";
+import {
+  throughAuthorizerOf,
+  type ThroughAuthorizer,
+} from "./findings/finding-began-at";
 import { sameKey } from "./findings/finding-key";
 import { plural } from "./findings/message";
 import type { FindingNode } from "./findings/order-findings";
@@ -38,6 +42,12 @@ export interface ComponentRan {
    * explanation lists them, causes included; none while the run goes.
    */
   readonly findings: readonly Finding[];
+  /**
+   * Of those, the ones that count requests failed through the component's
+   * authorizer, with what refused it. Its own badge doesn't change: it
+   * refused nothing (UX design §9).
+   */
+  readonly throughAuthorizer: readonly ThroughAuthorizer[];
 }
 
 /** A component the run didn't have: one added since. */
@@ -60,11 +70,18 @@ export function componentInRun(input: ComponentInRunInput): ComponentInRun {
   const { rejected } = totals;
   const waited = componentsThatWaited(run).has(componentId);
   const status = statusOf({ rejected, waited });
+  const findings = input.going
+    ? []
+    : findingsNaming(input.findings, componentId);
   return {
     kind: "ran",
     status,
     statusText: STATUS_TEXTS[status](rejected),
-    findings: input.going ? [] : findingsNaming(input.findings, componentId),
+    findings,
+    throughAuthorizer: findings.flatMap((finding) => {
+      const through = throughAuthorizerOf(finding);
+      return through === undefined ? [] : [through];
+    }),
   };
 }
 

@@ -26,6 +26,7 @@ const CACHE_DECISIONS: Fix = {
     url: "https://docs.aws.amazon.com/verifiedpermissions/latest/userguide/policy-stores_api-userpool.html",
   },
   fidelityIds: ["AVP-1"],
+  about: "authorizer-cache",
 };
 
 const SDKS_RETRY_THROTTLING: Fix = {

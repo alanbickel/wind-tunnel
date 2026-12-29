@@ -1,6 +1,7 @@
 import { useCallback, useReducer, useRef } from "react";
 import type { Selection } from "../../application/details/selection";
 import type { Finding } from "../../application/run-analysis/findings/finding";
+import { beganAtOfFinding } from "../../application/run-analysis/findings/finding-began-at";
 import { accountsOfFinding } from "../../application/run-analysis/findings/finding-accounts";
 import { focusInDock } from "./dock/focus-in-dock";
 import {
@@ -175,12 +176,14 @@ function useRunSelecting({
   const selectFinding = useCallback(
     (finding: Finding) => {
       request(undefined);
+      const beganAt = beganAtOfFinding(finding);
       dispatch({
         kind: "select",
         selection: {
           kind: "finding",
           key: finding.key,
           accounts: accountsOfFinding(finding),
+          ...(beganAt === undefined ? {} : { beganAt }),
         },
       });
     },

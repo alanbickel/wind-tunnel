@@ -130,7 +130,16 @@ export interface Fix {
    * difference from AWS could change the claim.
    */
   readonly fidelityIds: readonly string[];
+  /**
+   * The model setting the fix is about, if it's about one. The panel follows
+   * the fix's words with links to the places in the project where the
+   * setting is made (`stepsAboutFix`); a fix without it shows no links.
+   */
+  readonly about?: FixAbout;
 }
+
+/** The model settings a fix can be about. */
+export type FixAbout = "authorizer-cache";
 
 export type FixScope = "wind-tunnel" | "aws";
 

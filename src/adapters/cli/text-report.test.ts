@@ -104,15 +104,17 @@ describe("formatReport's Caches table", () => {
 
   // Fails if a cache that's off isn't listed, or its state is worded as
   // the other kind of off (decision 2.5).
-  it("lists a cache with no hit ratio set as that, with no keys", () => {
+  it("lists a cache with no expected hit ratio as that, with no keys", () => {
     const caches = cachesSection(
       cachedReport({ cache: { ttlSeconds: 1, hitRatio: 0 } }),
     );
 
     expect(caches).toMatch(
-      /^Pool +Store +main +no hit ratio +1 +0\.0% +- +0 /m,
+      /^Pool +Store +main +no expected ratio +1 +0\.0% +- +0 /m,
     );
-    expect(caches).toContain("Pool's cache of Store (main): No hit ratio set");
+    expect(caches).toContain(
+      "Pool's cache of Store (main): No expected hit ratio",
+    );
   });
 
   // Fails if an authorizer step's cache names only the guarded component,

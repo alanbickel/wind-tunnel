@@ -24,7 +24,7 @@ import {
   cachesInRun,
   type CacheInRun,
 } from "../../application/run-analysis/cache-in-run";
-import type { CacheState } from "../../domain/engine/guarded-calls";
+import { CACHE_STATE_WORDS } from "../../application/run-analysis/cache-rows";
 import {
   workflowSeconds,
   type WorkflowSecond,
@@ -346,13 +346,6 @@ function limitTable(
   return notedTable({ columns: LIMIT_COLUMNS, rows, notes: LIMIT_NOTES });
 }
 
-/** The State column's word for each cache state. */
-const CACHE_STATES: Record<CacheState, string> = {
-  caching: "caching",
-  disabled: "disabled",
-  "no-hit-ratio": "no hit ratio",
-};
-
 /** A cache's run, with the names of its owner and guarded component. */
 interface CacheRow extends CacheInRun {
   readonly ownerName: string;
@@ -363,9 +356,9 @@ const CACHE_COLUMNS: readonly Column<CacheRow>[] = [
   { header: "owner", cell: (r) => r.ownerName },
   { header: "guards", cell: (r) => r.componentName },
   { header: "workflow", cell: (r) => r.cache.workflowId },
-  { header: "state", cell: (r) => CACHE_STATES[r.cache.state] },
+  { header: "state", cell: (r) => CACHE_STATE_WORDS[r.cache.state] },
   { header: "ttl (s)", cell: (r) => count(r.cache.ttlSeconds) },
-  { header: "ratio set", cell: (r) => shareDown(r.cache.hitRatio) },
+  { header: "expected", cell: (r) => shareDown(r.cache.hitRatio) },
   { header: "keys", cell: (r) => countOrDash(r.cache.keyCount) },
   { header: "lookups", cell: (r) => count(r.cache.lookups) },
   { header: "hits", cell: (r) => count(r.cache.hits) },
@@ -378,7 +371,7 @@ const CACHE_COLUMNS: readonly Column<CacheRow>[] = [
 
 const CACHE_NOTES = [
   'Each row is a cache guarding one call: "owner" holds it, and a hit answers the call without reaching "guards". hits + misses = lookups, and cold + expired + in flight = misses: each miss made the call.',
-  '"share" is hits / lookups, rounded down, against the hit ratio set. A cache that is off looks nothing up, and every call is made.',
+  '"share" is hits / lookups, rounded down, against the "expected" ratio. A cache that is off looks nothing up, and every call is made.',
 ];
 
 /** The Caches section, or none when the run has no caches. */
@@ -415,7 +408,7 @@ function guardedName(
   return step?.role === "authorizer" ? `authorizer ${name}` : name;
 }
 
-/** A cache's state, why its share differs from the one set, and the rates. */
+/** A cache's state, why its share differs from the one expected, and the rates. */
 function cacheReading(row: CacheRow): string[] {
   const { ownerName, componentName, cache } = row;
   return [

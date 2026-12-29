@@ -30,6 +30,17 @@
   gap: var(--space-2);
 }
 
+/* A cache's lookups, hits, and misses: three counts under their headers. */
+.counts {
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.counts th,
+.counts td {
+  padding-inline-end: var(--space-4);
+}
+
 .findings {
   display: flex;
   flex-direction: column;

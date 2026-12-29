@@ -34,6 +34,12 @@ import type { AuthorizerEdits } from "../../application/use-cases/authorizer-edi
  */
 export type UseCase<T extends UseCaseShape> = Pick<T, "execute">;
 
+/** `DescribeSelection` as a component sees it: its public methods, for the same reason. */
+export type DescribeSelectionUseCase = Pick<
+  DescribeSelection,
+  "execute" | "callNumbers"
+>;
+
 /** `AuthorizerEdits` as a component sees it: its public methods, for the same reason. */
 export type AuthorizerEditsUseCase = Pick<
   AuthorizerEdits,
@@ -57,7 +63,8 @@ export interface UseCases {
   readonly saveProject: UseCase<SaveProject>;
   readonly deleteProject: UseCase<DeleteProject>;
   readonly runSimulation: UseCase<RunSimulation>;
-  readonly describeSelection: UseCase<DescribeSelection>;
+  /** Not one `execute`: also the call numbers the canvas draws on a workflow's arrows. */
+  readonly describeSelection: DescribeSelectionUseCase;
   readonly nameComponents: UseCase<NameComponents>;
   readonly checkWorkloads: UseCase<CheckWorkloads>;
   readonly checkAccounts: UseCase<CheckAccounts>;

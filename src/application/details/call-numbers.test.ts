@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import {
+  apiCalling,
+  authorizerProject,
+  authorizerRegistry,
+  COGNITO_AUTHORIZER,
+  HANDLER,
+  LAMBDA_AUTHORIZER,
+} from "../../domain/components/testing/authorizer-project";
 import type { Project, Step } from "../../domain/model/project";
-import { callNumbersOf } from "./call-numbers";
+import { callNumbersOf, type CallNumbersContext } from "./call-numbers";
+
+const registry = authorizerRegistry();
 
 const edge = (from: string, to: string) => ({
   id: `${from}-${to}`,
@@ -66,38 +76,100 @@ const project: Project = {
   workloads: [],
 };
 
+const plain = (number: number) => ({
+  number,
+  authorizer: false,
+  cache: undefined,
+});
+
+const context: CallNumbersContext = { project, registry };
+const WORKFLOW = { kind: "workflow", workflowId: "w" } as const;
+
 describe("callNumbersOf", () => {
   // Fails if the numbers aren't in the order the requests make the calls
   // (depth first, async work after the step's calls), skip the root, or
   // leave an edge several calls share with one number only.
   it("numbers a workflow's calls in order and lists each of a shared edge's", () => {
-    expect(
-      callNumbersOf(project, { kind: "workflow", workflowId: "w" }),
-    ).toEqual([
-      { edgeId: "api-fn", numbers: [1] },
-      { edgeId: "fn-cache", numbers: [2, 6] },
-      { edgeId: "fn-queue", numbers: [3] },
-      { edgeId: "queue-writer", numbers: [4] },
-      { edgeId: "writer-db", numbers: [5] },
+    expect(callNumbersOf(context, WORKFLOW)).toEqual([
+      { edgeId: "api-fn", calls: [plain(1)] },
+      { edgeId: "fn-cache", calls: [plain(2), plain(6)] },
+      { edgeId: "fn-queue", calls: [plain(3)] },
+      { edgeId: "queue-writer", calls: [plain(4)] },
+      { edgeId: "writer-db", calls: [plain(5)] },
     ]);
   });
 
   // Fails if a step's selection loses its workflow's numbers.
   it("keeps the numbers while one of the workflow's steps is selected", () => {
     expect(
-      callNumbersOf(project, { kind: "step", workflowId: "w", stepId: "s-db" }),
-    ).toEqual(callNumbersOf(project, { kind: "workflow", workflowId: "w" }));
+      callNumbersOf(context, { kind: "step", workflowId: "w", stepId: "s-db" }),
+    ).toEqual(callNumbersOf(context, WORKFLOW));
   });
 
   // Fails if any other selection, or none, or a workflow the project doesn't
   // have, shows numbers.
   it("numbers nothing for any other selection", () => {
-    expect(callNumbersOf(project, undefined)).toEqual([]);
+    expect(callNumbersOf(context, undefined)).toEqual([]);
     expect(
-      callNumbersOf(project, { kind: "component", componentId: "fn" }),
+      callNumbersOf(context, { kind: "component", componentId: "fn" }),
     ).toEqual([]);
     expect(
-      callNumbersOf(project, { kind: "workflow", workflowId: "gone" }),
+      callNumbersOf(context, { kind: "workflow", workflowId: "gone" }),
     ).toEqual([]);
+  });
+});
+
+/** The marks on the calls of one edge of the authorizer project's workflow "w". */
+function marksOnEdge(root: Step, edgeId: string) {
+  const authorizing = authorizerProject(root);
+  const numbered = callNumbersOf({ project: authorizing, registry }, WORKFLOW);
+  return numbered.find((n) => n.edgeId === edgeId)?.calls;
+}
+
+describe("callNumbersOf marks", () => {
+  // Fails if an authorizer's call number lacks its shield or the cache's word
+  // for its chip, or another call's number gets either.
+  it("marks an invoked authorizer's call, and no other", () => {
+    const guarded = {
+      ...LAMBDA_AUTHORIZER,
+      cache: { ownerId: "api", ttlSeconds: 120, hitRatio: 0.9 },
+    };
+    const root = apiCalling(guarded, HANDLER);
+    expect(marksOnEdge(root, "api->auth-fn")).toEqual([
+      { number: 1, authorizer: true, cache: "cache 120 s" },
+    ]);
+    expect(marksOnEdge(root, "api->handler")).toEqual([plain(2)]);
+  });
+
+  // Fails if an authorizer with no cache is given a chip.
+  it("gives an authorizer with no cache the shield only", () => {
+    const root = apiCalling(LAMBDA_AUTHORIZER, HANDLER);
+    expect(marksOnEdge(root, "api->auth-fn")).toEqual([
+      { number: 1, authorizer: true, cache: undefined },
+    ]);
+  });
+
+  // Fails if a step its caller checks is given a cache chip, which a
+  // Cognito-style authorizer never has.
+  it("gives an authorizer its caller checks the shield only", () => {
+    const root = apiCalling(COGNITO_AUTHORIZER, HANDLER);
+    expect(marksOnEdge(root, "api->pool")).toEqual([
+      { number: 1, authorizer: true, cache: undefined },
+    ]);
+  });
+
+  // Fails if an edge two calls share loses a call's own marks: the authorizer
+  // and the ordinary call on the same arrow keep theirs apart.
+  it("keeps each call's marks on an edge they share", () => {
+    const again: Step = {
+      id: "auth-again",
+      componentId: "auth-fn",
+      action: "invoke",
+    };
+    const root = apiCalling(LAMBDA_AUTHORIZER, again);
+    expect(marksOnEdge(root, "api->auth-fn")).toEqual([
+      { number: 1, authorizer: true, cache: undefined },
+      plain(2),
+    ]);
   });
 });

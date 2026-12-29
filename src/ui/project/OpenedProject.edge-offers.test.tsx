@@ -86,6 +86,36 @@ const functionTwice: Project = {
   ],
 };
 
+/** The sample, with "Read item" starting with the Function as the API's authorizer step. */
+const apiWithAuthorizer: Project = {
+  ...sampleRecord.project,
+  workflows: [
+    {
+      id: "read",
+      name: "Read item",
+      root: {
+        id: "api-invoke",
+        componentId: "api",
+        action: "invoke",
+        calls: [
+          {
+            id: "fn-auth",
+            componentId: "fn",
+            action: "invoke",
+            role: "authorizer",
+          },
+          {
+            id: "fn-1",
+            componentId: "fn",
+            action: "invoke",
+            calls: [{ id: "tbl", componentId: "table", action: "read" }],
+          },
+        ],
+      },
+    },
+  ],
+};
+
 const retry: Edge["retry"] = {
   maxAttempts: 1,
   backoff: "none",
@@ -178,14 +208,47 @@ describe("OpenedProject's adding a call from an edge's offer", () => {
     expect(await offerOn("Add a call from Function to Table")).toBeTruthy();
   });
 
-  // Fails if a target with one action asks anything (the call would wait
-  // for a picker with one option), or the call isn't added under the edge's
-  // source step as one saved, named, announced step, or an edge is added.
-  it("adds a call at once when the target accepts one action, with no edge added", async () => {
+  // Fails if a target with one action that can't be an authorizer here asks
+  // anything (the call would wait for a picker with one option), or the call
+  // isn't added under the edge's source step as one saved, named, announced
+  // step, or an edge is added. Here the API's authorizer step is already
+  // there, so the Function can only be a call.
+  it("adds a call at once when the target accepts one action and can't be an authorizer, with no edge added", async () => {
+    const { projects } = renderProject({ project: apiWithAuthorizer });
+    selectReadItem();
+
+    fireEvent.click(await offerOn("Add a call from API to Function"));
+
+    expect(screen.queryByRole("group", { name: /^Add a call/ })).toBeNull();
+    expect(stepsOnScreen()).toEqual([
+      "1 API · invoke",
+      "1.1 Function · invoke · Authorizer",
+      "1.2 Function · invoke",
+      "1.2.1 Table · read",
+      "1.3 Function · invoke",
+    ]);
+    expect(dockRegion().textContent).toBe("Added a call from API to Function.");
+    await savedRecord(
+      projects,
+      (r) => r.project.workflows[0]?.root.calls?.length === 3,
+    );
+  });
+
+  // Fails if an arrow to a type that can authorize doesn't ask "Add as", or
+  // choosing a call adds it anywhere but after the API's last call, as one
+  // named undo step with no edge added.
+  it("asks what to add as when the target can authorize, and adds a call last", async () => {
     const { projects } = renderProject();
     selectReadItem();
 
     fireEvent.click(await offerOn("Add a call from API to Function"));
+    const question = screen.getByRole("group", {
+      name: "Add a call from API to Function",
+    });
+    expect(
+      within(question).getByRole("option", { name: "A call, after Function" }),
+    ).toBeTruthy();
+    pick("Add as", "call");
 
     expect(screen.queryByRole("group", { name: /^Add a call/ })).toBeNull();
     expect(stepsOnScreen()).toEqual([
@@ -209,12 +272,55 @@ describe("OpenedProject's adding a call from an edge's offer", () => {
     );
   });
 
+  // Fails if choosing the authorizer doesn't put the call first in the
+  // outline, as the API's authorizer step, saved as one named undo step with
+  // no edge added.
+  it("adds the call as the caller's authorizer, first in the outline", async () => {
+    const { projects } = renderProject();
+    selectReadItem();
+
+    fireEvent.click(await offerOn("Add a call from API to Function"));
+    pick("Add as", "authorizer");
+
+    expect(screen.queryByRole("group", { name: /^Add a call/ })).toBeNull();
+    expect(stepsOnScreen()).toEqual([
+      "1 API · invoke",
+      "1.1 Function · invoke · Authorizer · No hit ratio",
+      "1.2 Function · invoke",
+      "1.2.1 Table · read",
+    ]);
+    expect(
+      screen.getByRole("button", {
+        name: "Undo add Function as API's authorizer",
+      }),
+    ).toBeTruthy();
+    const saved = await savedRecord(
+      projects,
+      (r) => r.project.workflows[0]?.root.calls?.[0]?.role === "authorizer",
+    );
+    expect(saved.project.architecture.edges).toEqual(
+      sampleRecord.project.architecture.edges,
+    );
+  });
+
+  // Fails if an arrow to a type that can't authorize (a Table) asks "Add as".
+  it("doesn't ask what to add as when the target can't authorize", async () => {
+    renderProject();
+    selectReadItem();
+
+    fireEvent.click(await offerOn("Add a call from Function to Table"));
+
+    expect(screen.queryByRole("combobox", { name: "Add as" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Action" })).toBeTruthy();
+  });
+
   // Fails if one Undo leaves the call behind, or takes anything else with
   // it (two steps would go), or the edge goes with it.
   it("undoes the call in one step", async () => {
     const { projects } = renderProject();
     selectReadItem();
     fireEvent.click(await offerOn("Add a call from API to Function"));
+    pick("Add as", "call");
 
     undo();
 

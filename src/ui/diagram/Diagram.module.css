@@ -33,6 +33,16 @@
   --xy-attribution-background-color: var(--color-surface);
 }
 
+/* The marks beside a call number on an authorizer's arrow: a shield, and
+   a chip with its cache's state. They sit inside the arrow's SVG label. */
+.shield {
+  font-weight: bold;
+}
+
+.cacheChip {
+  font-style: italic;
+}
+
 /* React Flow sizes itself to 100% of its parent, which resolves only
    against a definite height. A grown flex item's isn't always definite, so
    the canvas pins itself to the diagram's edges instead. */

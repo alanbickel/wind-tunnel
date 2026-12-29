@@ -66,6 +66,26 @@ export function authorizerWords(input: AuthorizerWordsInput): AuthorizerWords {
   };
 }
 
+/** A step, and what its cache is read against. */
+export interface AuthorizerCacheInput extends AuthorizerWordsContext {
+  readonly step: Step;
+}
+
+/**
+ * The cache's word on an invoked authorizer's arrow, in lower case ("cache
+ * 120 s"): the chip says what the outline's tag does. Undefined for a step
+ * that isn't an authorizer, one its caller checks, or one with no cache.
+ */
+export function authorizerChipWord(
+  input: AuthorizerCacheInput,
+): string | undefined {
+  const { project, registry, step } = input;
+  if (step.role !== "authorizer" || step.cache === undefined) return undefined;
+  const type = registry.get(typeNameOf(project, step));
+  if (type?.authorizer?.checkedByCaller === true) return undefined;
+  return cacheWordOf(input, step.cache)?.toLowerCase();
+}
+
 /** How an authorizer step's cache, or its check by the caller, reads. */
 interface AuthorizerState {
   readonly tags: (callerName: string) => string[];

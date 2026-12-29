@@ -11,6 +11,7 @@ import type { Selection } from "../../../application/details/selection";
 import type { ProjectRecord } from "../../../application/ports/project-record";
 import type { ComponentStatus } from "../../../application/run-analysis/component-status";
 import { sampleRecord } from "../../../application/testing/sample-record";
+import { awsDescribeSelection } from "../../../application/testing/aws-describe-selection";
 import { fakeUseCases } from "../../app/testing/fake-use-cases";
 import { UseCasesProvider } from "../../app/UseCasesProvider";
 import type { RunBadges } from "../../run/run-badges";
@@ -57,7 +58,9 @@ function renderTab({
     },
   };
   render(
-    <UseCasesProvider useCases={fakeUseCases()}>
+    <UseCasesProvider
+      useCases={fakeUseCases({ describeSelection: awsDescribeSelection() })}
+    >
       <ComponentsOverlay {...props} />
     </UseCasesProvider>,
   );

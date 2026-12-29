@@ -132,7 +132,16 @@ export interface DiagramMarks {
 /** The numbers shown on one arrow: each call along it, in the order made. */
 export interface EdgeNumbers {
   readonly edgeId: string;
-  readonly numbers: readonly number[];
+  readonly calls: readonly CallMark[];
+}
+
+/** A call's number, and the marks drawn beside it. */
+export interface CallMark {
+  readonly number: number;
+  /** A shield: the call is its caller's authorizer. */
+  readonly authorizer: boolean;
+  /** A chip with the authorizer's cache in a word, such as "cache 120 s". */
+  readonly cache: string | undefined;
 }
 
 /** No selection, no path, and no numbers. */

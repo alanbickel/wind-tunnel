@@ -4,6 +4,7 @@ import {
   handleKind,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { callNumbersOf, type EdgeCallNumbers } from "../details/call-numbers";
 import { componentDetails } from "../details/component-details";
 import type {
   Details,
@@ -76,6 +77,17 @@ export class DescribeSelection {
 
   execute(input: DescribeSelectionInput): Details | undefined {
     return handleKind(this.describers(input), input.selection);
+  }
+
+  /**
+   * The call numbers a workflow's arrows carry, with their authorizer and
+   * cache marks: the UI can't reach the registry that says which is which.
+   */
+  callNumbers(
+    project: Project,
+    selection: Selection | undefined,
+  ): EdgeCallNumbers[] {
+    return callNumbersOf({ project, registry: this.deps.registry }, selection);
   }
 
   private describers({

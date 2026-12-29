@@ -10,7 +10,12 @@ import type { Project } from "../../domain/model/project";
 import { useUseCases } from "../app/useUseCases";
 import type { UseCases } from "../app/use-cases";
 import type { EdgeOffer, OfferQuestion } from "../diagram/diagram-model";
-import { OfferQuestionForm, type OfferAnswer } from "./OfferQuestionForm";
+import { findStep } from "../../application/edits/step-search";
+import {
+  OfferQuestionForm,
+  type AuthorizerOption,
+  type OfferAnswer,
+} from "./OfferQuestionForm";
 import type { Edit } from "./useProjectEdits";
 import { useStepEdits, type StepEdits } from "./useStepEdits";
 import type { ProjectSelection } from "./useSelection";
@@ -41,7 +46,7 @@ export interface EdgeOffersInput extends OfferingProps {
  */
 export function useEdgeOffers(input: EdgeOffersInput): EdgeOffer[] {
   const { project, selection, onEdit, onSelect, announce } = input;
-  const { newCall } = useUseCases();
+  const { newCall, authorizerEdits } = useUseCases();
   const offers = useMemo(
     () => callOffersOf(project, selection),
     [project, selection],
@@ -57,13 +62,39 @@ export function useEdgeOffers(input: EdgeOffersInput): EdgeOffer[] {
       offers.map((offer) => ({
         edgeId: offer.edgeId,
         label: offer.label,
-        onUse: () => {
-          const start = startOf({ newCall, project, offer });
-          return start && askOrAdd({ offer, start, edits });
-        },
+        onUse: () =>
+          tryOffer({ newCall, authorizerEdits, project, offer, edits }),
       })),
-    [offers, newCall, project, edits],
+    [offers, newCall, authorizerEdits, project, edits],
   );
+}
+
+/** Everything an offer reads and saves through when it's used. */
+interface UsedOfferInput {
+  readonly newCall: UseCases["newCall"];
+  readonly authorizerEdits: UseCases["authorizerEdits"];
+  readonly project: Project;
+  readonly offer: CallOffer;
+  readonly edits: StepEdits;
+}
+
+/** Uses the offer: reads what a call starts with, then adds it or asks first. */
+function tryOffer({
+  newCall,
+  authorizerEdits,
+  project,
+  offer,
+  edits,
+}: UsedOfferInput): OfferQuestion | undefined {
+  const start = startOf({ newCall, project, offer });
+  if (start === undefined) return undefined;
+  const authorizerOn = authorizerOnOf({
+    authorizerEdits,
+    project,
+    offer,
+    start,
+  });
+  return askOrAdd({ offer, start, edits, authorizerOn });
 }
 
 /** A call's id and its caller's choices, read when an offer is used. */
@@ -92,6 +123,77 @@ interface UseInput {
   readonly offer: CallOffer;
   readonly start: NewCallStart;
   readonly edits: StepEdits;
+  /** What adding the call to a step as its authorizer is; undefined where it can't be one. */
+  readonly authorizerOn: (stepId: string) => AuthorizerOption | undefined;
+}
+
+/** What the offer reads to say whether its call can be a step's authorizer. */
+interface AuthorizerOnInput {
+  readonly authorizerEdits: UseCases["authorizerEdits"];
+  readonly project: Project;
+  readonly offer: CallOffer;
+  readonly start: NewCallStart;
+}
+
+/**
+ * Whether the offer's call can be the authorizer of the step it goes under:
+ * the step takes a call (not async work), has no authorizer step yet, and the
+ * target's type can be one. Says the two things the call could be added as.
+ */
+function authorizerOnOf({
+  authorizerEdits,
+  project,
+  offer,
+  start,
+}: AuthorizerOnInput): UseInput["authorizerOn"] {
+  return (stepId) => {
+    const taking = offer.steps.find((s) => s.stepId === stepId);
+    if (taking?.kind !== "call") return undefined;
+    const choices = authorizerEdits.choices({
+      project,
+      workflowId: offer.workflowId,
+      stepId,
+    });
+    const choice = choices.find((c) => c.componentId === offer.targetId);
+    if (choice === undefined) return undefined;
+    const afterName = lastCallNameOf({ project, offer, stepId });
+    return { choice, callerName: start.callerName, afterName };
+  };
+}
+
+/** The step, in the offer's workflow, whose last call is wanted. */
+interface LastCallInput {
+  readonly project: Project;
+  readonly offer: CallOffer;
+  readonly stepId: string;
+}
+
+/** The name of the component of the step's last call, which an ordinary call goes after. */
+function lastCallNameOf({
+  project,
+  offer,
+  stepId,
+}: LastCallInput): string | undefined {
+  const workflow = project.workflows.find((w) => w.id === offer.workflowId);
+  const last = workflow && findStep(workflow, stepId)?.calls?.at(-1);
+  return project.architecture.components.find((c) => c.id === last?.componentId)
+    ?.name;
+}
+
+/** What decides whether the offer must ask anything. */
+interface AskedInput {
+  readonly offer: CallOffer;
+  readonly choice: CallChoice;
+  readonly authorizerOn: UseInput["authorizerOn"];
+}
+
+/**
+ * Whether the offer asks, given the step it goes under: more than one action,
+ * or "Add as", when the step can take the call as its authorizer.
+ */
+function asksSomething({ offer, choice, authorizerOn }: AskedInput): boolean {
+  if (choice.actions.length > 1) return true;
+  return offer.stepId !== undefined && authorizerOn(offer.stepId) !== undefined;
 }
 
 /**
@@ -103,6 +205,7 @@ function askOrAdd({
   offer,
   start,
   edits,
+  authorizerOn,
 }: UseInput): OfferQuestion | undefined {
   const choice = start.choices.find((c) => c.componentId === offer.targetId);
   if (choice === undefined || choice.actions.length === 0) return undefined;
@@ -110,7 +213,8 @@ function askOrAdd({
     saveCall({ offer, start, choice, edits }, answer);
   };
   const [only] = choice.actions;
-  if (offer.stepId !== undefined && choice.actions.length === 1 && only) {
+  const asked = { offer, choice, authorizerOn };
+  if (offer.stepId !== undefined && only && !asksSomething(asked)) {
     save({ stepId: offer.stepId, action: only });
     return undefined;
   }
@@ -118,6 +222,7 @@ function askOrAdd({
     <OfferQuestionForm
       offer={offer}
       choice={choice}
+      authorizerOn={authorizerOn}
       onAnswer={(answer) => {
         save(answer);
         close();
@@ -127,15 +232,22 @@ function askOrAdd({
 }
 
 /** A call to save, and the edits that save it. */
-interface SaveCallInput extends UseInput {
+interface SaveCallInput extends Omit<UseInput, "authorizerOn"> {
   readonly choice: CallChoice;
 }
 
-/** Saves the call under the step answered, as a call or, in a queue's slot, as async work. */
+/**
+ * Saves the call under the step answered: as its authorizer, as a call or,
+ * in a queue's slot, as async work.
+ */
 function saveCall(
   { offer, start, choice, edits }: SaveCallInput,
-  { stepId, action }: OfferAnswer,
+  { stepId, action, authorizer }: OfferAnswer,
 ): void {
+  if (authorizer !== undefined) {
+    edits.addAuthorizer({ callerStepId: stepId, start, choice: authorizer });
+    return;
+  }
   const kind = offer.steps.find((s) => s.stepId === stepId)?.kind;
   const added = { callerStepId: stepId, start, choice, action };
   if (kind === "async") edits.addAsync(added);

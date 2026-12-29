@@ -17,6 +17,7 @@ import {
   groupDescriptionIdOf,
   groupNodeIdOf,
 } from "./group-node";
+import { CallNumbersLabel } from "./CallNumbersLabel";
 import { NodeCard } from "./NodeCard";
 import { OFFER_EDGE_TYPE } from "./OfferEdge";
 
@@ -44,13 +45,19 @@ function pathClassOf(marks: DiagramMarks, item: DiagramItem): ItemClass {
   return { className: isAmong(marks.path, item) ? ON_PATH_CLASS : FADED_CLASS };
 }
 
-/** The label of an edge's call numbers, "1, 4", or no label for none. */
+/**
+ * The label of an edge's call numbers, "1, 4", or no label for none. A call
+ * with marks (a shield, a chip) gets them beside its number.
+ */
 function numbersLabelOf(
   marks: DiagramMarks,
   edge: DiagramEdge,
 ): Pick<Edge, "label"> {
-  const numbers = marks.numbers.find((n) => n.edgeId === edge.id)?.numbers;
-  return numbers === undefined ? {} : { label: numbers.join(", ") };
+  const calls = marks.numbers.find((n) => n.edgeId === edge.id)?.calls;
+  if (calls === undefined) return {};
+  const marked = calls.some((c) => c.authorizer || c.cache !== undefined);
+  if (!marked) return { label: calls.map((c) => c.number).join(", ") };
+  return { label: <CallNumbersLabel calls={calls} /> };
 }
 
 /**

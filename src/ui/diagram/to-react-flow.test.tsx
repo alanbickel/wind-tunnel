@@ -157,7 +157,49 @@ describe("numbering the calls on an arrow", () => {
   const numbered = (numbers: readonly number[]): DiagramMarks => ({
     selected: [],
     path: [{ kind: "edge", id: "a-b" }],
-    numbers: [{ edgeId: "a-b", numbers }],
+    numbers: [
+      {
+        edgeId: "a-b",
+        calls: numbers.map((number) => ({
+          number,
+          authorizer: false,
+          cache: undefined,
+        })),
+      },
+    ],
+  });
+
+  const markedLabel = (marks: DiagramMarks, edge: DiagramEdge): string =>
+    renderToStaticMarkup(<svg>{toFlowEdge(edge, marks).label}</svg>);
+
+  // Fails if the authorizer's call number lacks the shield (named
+  // "authorizer") or the chip, if another call's number on the same arrow
+  // gets either, or if an arrow no call follows gets a label.
+  it("draws the shield and the chip beside the authorizer's number only", () => {
+    const marks: DiagramMarks = {
+      selected: [],
+      path: [{ kind: "edge", id: "a-b" }],
+      numbers: [
+        {
+          edgeId: "a-b",
+          calls: [
+            { number: 1, authorizer: true, cache: "cache 120 s" },
+            { number: 5, authorizer: false, cache: undefined },
+          ],
+        },
+        {
+          edgeId: "b-c",
+          calls: [{ number: 2, authorizer: false, cache: undefined }],
+        },
+      ],
+    };
+    const label = markedLabel(marks, aToB);
+    expect(label).toMatch(/1<tspan[^>]*>⛨<title>authorizer<\/title>/);
+    expect(label.match(/authorizer/g)).toHaveLength(1);
+    expect(label.match(/cache 120 s/g)).toHaveLength(1);
+    expect(label).toMatch(/cache 120 s<\/tspan>, 5<\/svg>$/);
+    const other: DiagramEdge = { id: "b-c", source: "b", target: "c" };
+    expect(toFlowEdge(other, marks).label).toBe("2");
   });
 
   // Fails if an arrow's label isn't its calls' numbers in order, one shared
@@ -185,7 +227,12 @@ describe("withOffer", () => {
     const marks: DiagramMarks = {
       selected: [],
       path: [{ kind: "edge", id: "a-b" }],
-      numbers: [{ edgeId: "a-b", numbers: [3] }],
+      numbers: [
+        {
+          edgeId: "a-b",
+          calls: [{ number: 3, authorizer: false, cache: undefined }],
+        },
+      ],
     };
     const plain = toFlowEdge(aToB, marks);
 

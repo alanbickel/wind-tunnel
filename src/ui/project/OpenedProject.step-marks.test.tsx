@@ -72,18 +72,26 @@ function boxMarks(): string[] {
 }
 
 /**
- * The Components tab's Connections list, which says in words what each
- * arrow's label does (jsdom draws no arrows: React Flow never measures a
- * box there). It shows the tab, then the Workflows tab again.
+ * The rows of one of the Components tab's lists, as text. It shows the tab,
+ * then the Workflows tab again.
  */
-function connections(): string {
+function rowsOf(list: "Components" | "Connections"): string[] {
   const dock = screen.getByRole("region", { name: "Dock" });
   fireEvent.click(within(dock).getByRole("tab", { name: "Components" }));
-  const { textContent } = within(dock).getByRole("list", {
-    name: "Connections",
-  });
+  const rows = within(within(dock).getByRole("list", { name: list }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
   fireEvent.click(within(dock).getByRole("tab", { name: "Workflows" }));
-  return textContent;
+  return rows;
+}
+
+/**
+ * The Components tab's Connections list, which says in words what each
+ * arrow's label does (jsdom draws no arrows: React Flow never measures a
+ * box there).
+ */
+function connections(): string {
+  return rowsOf("Connections").join("\n");
 }
 
 function outline(): HTMLElement {
@@ -123,12 +131,16 @@ describe("OpenedProject's ▲ on a step's problem", () => {
 
   // Fails if a root step's issue isn't marked on its box, a call whose edge
   // was removed isn't, a mark shows with no workflow selected, or a mark
-  // also lands on an arrow that has the issue's step.
+  // also lands on an arrow that has the issue's step, or the Components
+  // tab's row for the box drops the ▲ note or puts it on another row.
   it("marks a root step's box, and a call with no edge's, only while its workflow is selected", async () => {
     const rootNotACall: Step = { ...apiCalling(HANDLER), role: "authorizer" };
     await render(projectWith(rootNotACall));
     expect(boxMarks()).toEqual(["W's step 1 has a problem"]);
     expect(connections()).not.toContain("▲");
+    const marked = rowsOf("Components").filter((row) => row.includes("▲"));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toMatch(/^api.*▲ W's step 1 has a problem$/);
     cleanup();
 
     const noEdge = { edges: ["handler>table"] };

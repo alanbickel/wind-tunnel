@@ -17,11 +17,21 @@ import {
 import type { Project, Step } from "../../domain/model/project";
 import { removeComponent } from "../edits/component-edits";
 import { sampleRecord } from "../testing/sample-record";
-import { workflowRunChecks } from "./workflow-run-checks";
+import {
+  workflowRunChecks,
+  type WorkflowRunCheck,
+} from "./workflow-run-checks";
 
 const registry = createAwsComponentRegistry();
 const checkOf = (project: Project) =>
   workflowRunChecks({ project, registry }).get("read");
+
+/** A check's step issues as sentences, by step ID. */
+const sentencesOf = (check: WorkflowRunCheck | undefined) =>
+  [...(check?.onSteps ?? [])].map(([id, said]) => [
+    id,
+    said.map(({ sentence }) => sentence),
+  ]);
 
 const REMOVED =
   "This step calls a component that isn't in the architecture any more.";
@@ -75,9 +85,26 @@ describe("workflowRunChecks", () => {
     const fn = checkOf(withoutFn.project);
 
     expect(table?.problems).toBe("1 problem");
-    expect([...(table?.onSteps ?? [])]).toEqual([["table-read", [REMOVED]]]);
+    expect(sentencesOf(table)).toEqual([["table-read", [REMOVED]]]);
     expect(fn?.problems).toBe("1 problem");
-    expect([...(fn?.onSteps ?? [])]).toEqual([["fn-invoke", [REMOVED]]]);
+    expect(sentencesOf(fn)).toEqual([["fn-invoke", [REMOVED]]]);
+  });
+
+  // Fails if a step's issue loses its kind, or the kind isn't the issue's
+  // own: each issue carries its kind beside its sentence, in order.
+  it("gives each step issue its kind beside its sentence", () => {
+    const withoutTable = removeComponent(sampleRecord, {
+      componentId: "table",
+    });
+
+    expect(checkOf(withoutTable.project)?.onSteps.get("table-read")).toEqual([
+      { kind: "unknown-component", sentence: REMOVED },
+    ]);
+    expect(
+      checkOf(withAsyncOnRead())
+        ?.onSteps.get("table-read")
+        ?.map(({ kind }) => kind),
+    ).toEqual(["async-not-delivered", "async-not-on-enqueue"]);
   });
 
   // Fails if an issue about a step's own async work lands on the async
@@ -88,7 +115,7 @@ describe("workflowRunChecks", () => {
     const check = checkOf(withAsyncOnRead());
 
     expect(check?.problems).toBe("3 problems");
-    expect([...(check?.onSteps ?? [])]).toEqual([
+    expect(sentencesOf(check)).toEqual([
       [
         "table-read",
         [
@@ -114,7 +141,7 @@ describe("workflowRunChecks", () => {
 
     expect(check?.problems).toBe("2 problems");
     expect([...(check?.onSteps.keys() ?? [])]).toEqual(["store-read"]);
-    expect(check?.onSteps.get("store-read")).toEqual([
+    expect(sentencesOf(check)[0]?.[1]).toEqual([
       expect.stringMatching(
         /^This step gives store an invalid itemSizeKb for "read"/,
       ),
@@ -137,7 +164,7 @@ describe("workflowRunChecks", () => {
     }).get("w");
 
     expect(check?.problems).toBe("3 problems");
-    expect([...(check?.onSteps ?? [])]).toEqual([
+    expect(sentencesOf(check)).toEqual([
       [
         "front-invoke",
         [

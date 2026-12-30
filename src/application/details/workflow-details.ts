@@ -188,7 +188,7 @@ function outlineOf(
     stepId: step.id,
     number,
     label,
-    issues: onSteps.get(step.id) ?? [],
+    issues: (onSteps.get(step.id) ?? []).map(({ sentence }) => sentence),
     calls: calls.map((child, index) =>
       under({ child, index, from: placeAmongCalls({ step, index }) }),
     ),

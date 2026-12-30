@@ -34,7 +34,10 @@ import {
   accountIssueViews,
   type AccountIssueView,
 } from "../run-checks/account-issue-views";
-import { workflowRunChecks } from "../run-checks/workflow-run-checks";
+import {
+  workflowRunChecks,
+  type WorkflowRunCheck,
+} from "../run-checks/workflow-run-checks";
 import { workloadRunCheck } from "../run-checks/workload-run-checks";
 import { workloadDetails } from "../details/workload-details";
 
@@ -259,7 +262,7 @@ function describeWorkflow(
   const workflow = project.workflows.find((w) => w.id === id);
   if (workflow === undefined) return undefined;
   const check = workflowRunChecks({ project, registry }).get(id);
-  const onSteps = check?.onSteps ?? new Map<string, readonly string[]>();
+  const onSteps: WorkflowRunCheck["onSteps"] = check?.onSteps ?? new Map();
   return workflowDetails({ project, workflow, onSteps, registry });
 }
 

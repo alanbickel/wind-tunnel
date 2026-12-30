@@ -21,6 +21,7 @@ export function CallNumbersLabel({ calls }: CallNumbersLabelProps) {
           {call.number}
           {call.authorizer && <ShieldMark />}
           {call.cache !== undefined && <CacheChip word={call.cache} />}
+          {call.problem === true && <ProblemMark />}
         </Fragment>
       ))}
     </>
@@ -32,6 +33,15 @@ function ShieldMark() {
   return (
     <tspan dx={4} className={styles.shield}>
       ⛨<title>authorizer</title>
+    </tspan>
+  );
+}
+
+/** A ▲, named "has a problem" for a screen reader and a hover. */
+function ProblemMark() {
+  return (
+    <tspan dx={4} className={styles.problem}>
+      ▲<title>has a problem</title>
     </tspan>
   );
 }

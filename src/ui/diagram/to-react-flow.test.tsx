@@ -202,6 +202,43 @@ describe("numbering the calls on an arrow", () => {
     expect(toFlowEdge(other, marks).label).toBe("2");
   });
 
+  // Fails if a call with a problem lacks its ▲ (named "has a problem"), or a
+  // call without one on the same arrow gets it.
+  it("draws a ▲ beside the number of a call with a problem only", () => {
+    const marks: DiagramMarks = {
+      selected: [],
+      path: [],
+      numbers: [
+        {
+          edgeId: "a-b",
+          calls: [
+            { number: 1, authorizer: false, cache: undefined, problem: true },
+            { number: 2, authorizer: false, cache: undefined },
+          ],
+        },
+      ],
+    };
+    const label = markedLabel(marks, aToB);
+    expect(label).toMatch(/1<tspan[^>]*>▲<title>has a problem<\/title>/);
+    expect(label.match(/▲/g)).toHaveLength(1);
+    expect(label).toMatch(/<\/tspan>, 2<\/svg>$/);
+  });
+
+  // Fails if a box's ▲ is drawn on a box the marks don't name, or lacks its
+  // text.
+  it("draws a box's ▲ with its text, on that box only", () => {
+    const marks: DiagramMarks = {
+      ...NO_MARKS,
+      problems: [{ nodeId: "fn", text: "W's step 1 has a problem" }],
+    };
+    const markup = (node: DiagramNode) =>
+      renderToStaticMarkup(
+        <>{toFlowNode(node, marks).data.label as ReactNode}</>,
+      );
+    expect(markup(fn)).toContain('aria-label="W&#x27;s step 1 has a problem"');
+    expect(markup({ ...fn, id: "other" })).not.toContain("▲");
+  });
+
   // Fails if an arrow's label isn't its calls' numbers in order, one shared
   // by several calls doesn't list each, or an arrow no call follows is labeled.
   it("labels an arrow with each call's number, and an unnumbered one with none", () => {

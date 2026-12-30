@@ -184,6 +184,9 @@ function useDiagramSelection({
     () => ({
       ...marksOf(selectionOnArchitecture(project, selection)),
       numbers: describeSelection.callNumbers(project, selection),
+      problems: describeSelection
+        .boxProblems(project, selection)
+        .map(({ componentId, text }) => ({ nodeId: componentId, text })),
     }),
     [project, selection, describeSelection],
   );
@@ -204,7 +207,7 @@ function useDiagramSelection({
 function marksOf({
   ringed,
   path,
-}: SelectionOnArchitecture): Omit<DiagramMarks, "numbers"> {
+}: SelectionOnArchitecture): Pick<DiagramMarks, "selected" | "path"> {
   return { selected: itemsOf(ringed), path: itemsOf(path) };
 }
 

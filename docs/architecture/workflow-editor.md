@@ -159,6 +159,7 @@ flowchart TB
 - **A path that ends in `async` is the one that needs care.** It's the async work's own path, so a missing edge from a queue to its consumer, whose path is to the step called, lands on the consumer. But the two issues about a step's async work itself (`async-not-on-enqueue`, `async-not-delivered`) name the step's `async` field too, so `stepPathOf` drops that last part first, by a table keyed by the issue's kind: they land on the step that has the async work.
 - **The words** come from the same phrasebook as the top bar's, with the step as the subject. They name components by name and never show an ID; a removed component has no name to give, so the step says only that it's gone.
 - **The count** is one per issue, so a step with two issues counts twice, and it matches the sentences under the steps.
+- **On the canvas**, with the workflow selected, the same per-step issues become a ▲: `callNumbersOf` puts one beside the number on the arrow of a call that has an issue, and `boxProblemsOf` puts one on the corner of the box of a step with no arrow to carry it (the root step, or a call or async work whose edge is gone), one per box, naming each step by its outline number. A step whose component is gone has no box, so only the outline shows its issue. The Components tab says the same in words.
 
 ## The commands
 

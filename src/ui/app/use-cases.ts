@@ -37,7 +37,7 @@ export type UseCase<T extends UseCaseShape> = Pick<T, "execute">;
 /** `DescribeSelection` as a component sees it: its public methods, for the same reason. */
 export type DescribeSelectionUseCase = Pick<
   DescribeSelection,
-  "execute" | "callNumbers"
+  "execute" | "callNumbers" | "boxProblems"
 >;
 
 /** `AuthorizerEdits` as a component sees it: its public methods, for the same reason. */

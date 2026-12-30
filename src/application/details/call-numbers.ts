@@ -5,6 +5,7 @@ import {
   handleKind,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { workflowRunChecks } from "../run-checks/workflow-run-checks";
 import { authorizerChipWord } from "./authorizer-words";
 import type { Selection } from "./selection";
 import { edgeAlong } from "./selection-on-architecture";
@@ -16,6 +17,8 @@ export interface NumberedCall {
   readonly authorizer: boolean;
   /** An invoked authorizer's cache, in a word ("cache 120 s"): the canvas draws a chip. */
   readonly cache: string | undefined;
+  /** Whether the call's step has a run issue: the canvas draws ▲, "has a problem". */
+  readonly problem: boolean;
 }
 
 /** The calls that follow one edge, in the order they're made. */
@@ -58,11 +61,18 @@ export function callNumbersOf(
   context: CallNumbersContext,
   selection: Selection | undefined,
 ): EdgeCallNumbers[] {
-  if (selection === undefined) return [];
-  const workflowId = handleKind(WORKFLOW_ID_OF, selection);
-  const { project } = context;
-  const workflow = project.workflows.find((w) => w.id === workflowId);
+  const workflow = selectedWorkflowOf(context.project, selection);
   return workflow === undefined ? [] : numbersOn(context, workflow);
+}
+
+/** The workflow a selection is of, or one of whose steps it is; undefined for any other, or one the project lacks. */
+export function selectedWorkflowOf(
+  project: Project,
+  selection: Selection | undefined,
+): Workflow | undefined {
+  if (selection === undefined) return undefined;
+  const workflowId = handleKind(WORKFLOW_ID_OF, selection);
+  return project.workflows.find((w) => w.id === workflowId);
 }
 
 function numbersOn(
@@ -70,10 +80,15 @@ function numbersOn(
   workflow: Workflow,
 ): EdgeCallNumbers[] {
   const byEdge = new Map<string, NumberedCall[]>();
+  const { project, registry } = context;
+  const onSteps = workflowRunChecks({ project, registry }).get(
+    workflow.id,
+  )?.onSteps;
   stepLinksOf(workflow).forEach((link, index) => {
     const edge = edgeAlong(context.project, link);
     if (edge === undefined) return;
-    const call = numberedCall(context, { link, number: index + 1 });
+    const problem = onSteps?.has(link.callee.id) === true;
+    const call = numberedCall(context, { link, number: index + 1, problem });
     byEdge.set(edge.id, [...(byEdge.get(edge.id) ?? []), call]);
   });
   return [...byEdge].map(([edgeId, calls]) => ({ edgeId, calls }));
@@ -83,15 +98,17 @@ function numbersOn(
 interface NumberedLink {
   readonly link: StepLink;
   readonly number: number;
+  readonly problem: boolean;
 }
 
 function numberedCall(
   { project, registry }: CallNumbersContext,
-  { link, number }: NumberedLink,
+  { link, number, problem }: NumberedLink,
 ): NumberedCall {
   const step = link.callee;
   return {
     number,
+    problem,
     authorizer: step.role === "authorizer",
     cache: authorizerChipWord({ project, registry, step }),
   };

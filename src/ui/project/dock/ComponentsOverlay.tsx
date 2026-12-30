@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { defaultAccountIds } from "../../../application/details/account-details";
+import type { BoxProblem } from "../../../application/details/box-problems";
 import { useUseCases } from "../../app/useUseCases";
 import {
   DEFAULT_ACCOUNT_ITEM,
@@ -72,16 +73,11 @@ function AllLists({ record, content, selecting }: AllListsProps) {
       select(selectionOf(item));
     },
   };
-  const { describeSelection } = useUseCases();
-  const numbers = describeSelection.callNumbers(record.project, selection);
+  const marked = useMarkedEntries({ record, content, selection });
   return (
     <>
-      <ItemList label="Components" entries={componentsOf(content)} {...lists} />
-      <ItemList
-        label="Connections"
-        entries={connectionsOf({ content, numbers })}
-        {...lists}
-      />
+      <ItemList label="Components" entries={marked.components} {...lists} />
+      <ItemList label="Connections" entries={marked.connections} {...lists} />
       <GroupList entries={groupsOf({ record, content })} {...lists} />
       <ItemList
         label="Accounts"
@@ -90,6 +86,31 @@ function AllLists({ record, content, selecting }: AllListsProps) {
       />
     </>
   );
+}
+
+/** The rows that say what the canvas marks on boxes and arrows while a workflow is selected. */
+interface MarkedEntries {
+  readonly components: ItemEntry[];
+  readonly connections: ItemEntry[];
+}
+
+type MarkedEntriesInput = Pick<AllListsProps, "record" | "content"> & {
+  readonly selection: AllListsProps["selecting"]["selection"];
+};
+
+function useMarkedEntries({
+  record,
+  content,
+  selection,
+}: MarkedEntriesInput): MarkedEntries {
+  const { describeSelection } = useUseCases();
+  const { project } = record;
+  const numbers = describeSelection.callNumbers(project, selection);
+  const problems = describeSelection.boxProblems(project, selection);
+  return {
+    components: componentsOf({ content, problems }),
+    connections: connectionsOf({ content, numbers }),
+  };
 }
 
 /** What the tab says while there are no components. */
@@ -107,12 +128,22 @@ interface ItemEntry {
   readonly text: string;
 }
 
-/** Each component's row, in project order. */
-function componentsOf({ nodes }: DiagramContent): ItemEntry[] {
-  return nodes.map((node) => ({
-    item: { kind: "node", id: node.id },
-    text: componentLine(node),
-  }));
+interface ComponentsInput {
+  readonly content: DiagramContent;
+  /** The ▲s the canvas draws on boxes, which a row says in words. */
+  readonly problems: readonly BoxProblem[];
+}
+
+/** Each component's row, in project order, with the ▲ its box has. */
+function componentsOf({ content, problems }: ComponentsInput): ItemEntry[] {
+  return content.nodes.map((node) => {
+    const problem = problems.find((p) => p.componentId === node.id)?.text;
+    const note = problem === undefined ? "" : ` ▲ ${problem}`;
+    return {
+      item: { kind: "node", id: node.id },
+      text: `${componentLine(node)}${note}`,
+    };
+  });
 }
 
 interface ConnectionsInput {
@@ -177,12 +208,19 @@ function accountsOf({ record, content }: GroupsInput): ItemEntry[] {
 /**
  * What a connection's row adds while a workflow's calls are numbered on the
  * canvas: " (call 2)", or " (calls 1, 4)" for an edge several calls follow,
- * the same numbers the arrow shows.
+ * the same numbers the arrow shows, a call with a problem followed by "▲ has
+ * a problem".
  */
 function callsNote(numbers: DiagramMarks["numbers"], edgeId: string): string {
   const calls = numbers.find((n) => n.edgeId === edgeId)?.calls;
   if (calls === undefined) return "";
-  const listed = calls.map((c) => c.number).join(", ");
+  const listed = calls
+    .map((c) =>
+      c.problem === true
+        ? `${String(c.number)} ▲ has a problem`
+        : String(c.number),
+    )
+    .join(", ");
   return ` (${calls.length === 1 ? "call" : "calls"} ${listed})`;
 }
 

@@ -55,7 +55,9 @@ function numbersLabelOf(
 ): Pick<Edge, "label"> {
   const calls = marks.numbers.find((n) => n.edgeId === edge.id)?.calls;
   if (calls === undefined) return {};
-  const marked = calls.some((c) => c.authorizer || c.cache !== undefined);
+  const marked = calls.some(
+    (c) => c.authorizer || c.cache !== undefined || c.problem === true,
+  );
   if (!marked) return { label: calls.map((c) => c.number).join(", ") };
   return { label: <CallNumbersLabel calls={calls} /> };
 }
@@ -78,7 +80,12 @@ export function toFlowNode(node: DiagramNode, marks: DiagramMarks): Node {
     ariaLabel: boxNameOf(node),
     ...pathClassOf(marks, item),
     data: {
-      label: <NodeCard node={node} />,
+      label: (
+        <NodeCard
+          node={node}
+          problem={marks.problems?.find((p) => p.nodeId === node.id)?.text}
+        />
+      ),
     },
   };
 }

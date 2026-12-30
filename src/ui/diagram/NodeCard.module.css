@@ -1,5 +1,14 @@
 /* A box's content on the diagram (UX design §4, "Boxes"). */
+/* ▲ on the box's top right corner: a step with no arrow has a problem. */
+.problem {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  color: var(--color-status-warn);
+}
+
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;

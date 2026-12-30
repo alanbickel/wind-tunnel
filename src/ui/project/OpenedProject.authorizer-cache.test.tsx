@@ -219,7 +219,7 @@ describe("OpenedProject's authorizer cache", () => {
       }),
     ).toBeNull();
     expect(cache().textContent).toContain("TTL: 300 s");
-    expect(screen.queryByText(/Remove the cache/)).toBeNull();
+    expect(within(cache()).queryByText(/Remove the cache/)).toBeNull();
 
     selectStep(/^1\.1 pool/);
 

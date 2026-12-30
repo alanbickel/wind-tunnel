@@ -37,6 +37,14 @@
   margin: 0 0 var(--space-1);
 }
 
+/* An issue's sentence, and its fix button beside it. */
+.issueLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 /* An enqueue's async work: a second tree, set off by a line at its start. */
 .async {
   margin-inline-start: var(--space-5);

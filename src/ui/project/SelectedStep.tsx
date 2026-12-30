@@ -45,17 +45,12 @@ export interface SelectedStepProps {
  */
 export function SelectedStep(props: SelectedStepProps) {
   const { details, onEdit, announce } = props;
-  const { issues } = details.step;
   return (
     <>
       {/* Keyed by the step, so a confirmation doesn't carry over. */}
       <StepHeader key={details.step.stepId} {...props} />
       <p className={styles.callers}>{details.arrival}</p>
-      {issues.map((issue) => (
-        <p key={issue} className={styles.warning}>
-          {issue}
-        </p>
-      ))}
+      <StepIssues {...props} />
       <RoleSection {...props} />
       <CacheSection {...props} />
       {props.thisRun !== undefined && (
@@ -70,6 +65,32 @@ export function SelectedStep(props: SelectedStepProps) {
       />
     </>
   );
+}
+
+/**
+ * The step's run issues, each with its fix beside it, if it has one. The
+ * fix takes the button away with the issue, so the focus goes to the step's
+ * line in the outline.
+ */
+function StepIssues(props: SelectedStepProps) {
+  const { details, onEdit, onSelect, announce, stepRows } = props;
+  const { step, workflowId } = details;
+  const edits = useStepEdits({ workflowId, onEdit, onSelect, announce });
+  return step.issues.map(({ sentence, fix }) => (
+    <div key={sentence} className={styles.issueLine}>
+      <p className={styles.warning}>{sentence}</p>
+      {fix && (
+        <Button
+          onClick={() => {
+            stepRows.after(step.stepId);
+            edits.fixIssue(step.stepId, fix);
+          }}
+        >
+          {fix.label}
+        </Button>
+      )}
+    </div>
+  ));
 }
 
 /** The step's cache (UX design §7), keyed by the step so a draft doesn't carry over to another's. */

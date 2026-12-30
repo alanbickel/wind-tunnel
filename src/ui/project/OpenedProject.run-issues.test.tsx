@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   apiCalling,
   authorizerProject,
+  COGNITO_AUTHORIZER,
   HANDLER,
   LAMBDA_AUTHORIZER,
 } from "../../application/testing/authorizer-project";
-import { revealButton } from "./testing/canvas-panels";
+import { pressUndo, revealButton } from "./testing/canvas-panels";
 import { projectWithRunIssue } from "../../application/testing/project-with-run-issue";
 import { sampleRecord } from "../../application/testing/sample-record";
 import type { Project } from "../../domain/model/project";
@@ -167,7 +168,69 @@ describe("OpenedProject's workloads that can't run", () => {
 
     expect(cantRunRegion().textContent).toBe("");
   });
+
+  // Fails if Remove the cache stops clearing a cache on a Cognito authorizer,
+  // takes more than one Undo step, or leaves the focus off the step's button.
+  it("removes the cache a checked authorizer can't have, with one undo step", () => {
+    const cached = { ...COGNITO_AUTHORIZER, cache: { ownerId: "api" } };
+    openWorkflowW(apiCalling(cached, HANDLER));
+    expect(cantRunRegion().textContent).not.toBe("");
+
+    pressStep(/^Remove the cache$/);
+
+    expect(cantRunRegion().textContent).toBe("");
+    expect(document.activeElement).toBe(stepButton(/^1\.1 /));
+    pressUndo();
+    expect(cantRunRegion().textContent).not.toBe("");
+  });
+
+  // Fails if an invalid cache on an ordinary call gets no Remove the cache
+  // (the Cache section is read-only there, so it has no field to fix it in),
+  // or one Undo doesn't bring the issue back.
+  it("removes an invalid cache on an ordinary call, with one undo step", () => {
+    const cached = { ...HANDLER, cache: { ownerId: "api", hitRatio: 1 } };
+    openWorkflowW(apiCalling(LAMBDA_AUTHORIZER, cached));
+    expect(cantRunRegion().textContent).not.toBe("");
+
+    pressStep(/^Remove the cache$/);
+
+    expect(cantRunRegion().textContent).toBe("");
+    expect(document.activeElement).toBe(stepButton(/^1\.2 /));
+    pressUndo();
+    expect(cantRunRegion().textContent).not.toBe("");
+  });
+
+  // Fails if an invalid cache setting on an authorizer step gets a fix
+  // button: its fix is the Cache section's field, with Reset.
+  it("offers no fix button for an invalid cache setting on an authorizer step", () => {
+    const cached = {
+      ...LAMBDA_AUTHORIZER,
+      cache: { ownerId: "api", hitRatio: 1 },
+    };
+    openWorkflowW(apiCalling(cached, HANDLER));
+
+    expect(cantRunRegion().textContent).not.toBe("");
+    const steps = screen.getByRole("list", { name: "Steps" });
+    expect(
+      within(steps).queryByRole("button", { name: /^Remove the cache$/ }),
+    ).toBeNull();
+  });
 });
+
+/** Renders the authorizer project with `root` in workflow W, and opens W. */
+function openWorkflowW(root: Parameters<typeof authorizerProject>[0]): void {
+  const authorized = authorizerProject(root);
+  renderProject({ project: { ...authorized, id: sampleRecord.project.id } });
+  const row = revealButton(/^W\b/);
+  row.focus();
+  fireEvent.click(row);
+}
+
+/** A step's button in the workflow's outline. */
+function stepButton(name: RegExp): HTMLElement {
+  const steps = screen.getByRole("list", { name: "Steps" });
+  return within(steps).getByRole("button", { name });
+}
 
 /** Presses a button in the workflow's outline. */
 function pressStep(name: RegExp): void {

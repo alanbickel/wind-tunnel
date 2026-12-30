@@ -43,7 +43,7 @@ export type DescribeSelectionUseCase = Pick<
 /** `AuthorizerEdits` as a component sees it: its public methods, for the same reason. */
 export type AuthorizerEditsUseCase = Pick<
   AuthorizerEdits,
-  "choices" | "add" | "makeAuthorizer" | "makeOrdinaryCall"
+  "choices" | "add" | "makeAuthorizer" | "makeOrdinaryCall" | "removeCache"
 >;
 
 interface UseCaseShape {

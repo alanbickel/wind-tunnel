@@ -1,6 +1,7 @@
 import { useId, useRef, type RefObject } from "react";
 import type {
   AsyncSlot,
+  IssueFix,
   OutlineStep,
   StepEditing,
   WorkflowDetails,
@@ -90,6 +91,10 @@ function useOutlineItem(props: WorkflowOutlineProps): OutlineItemContext {
     },
     onMove: edits.move,
     onChange: edits.change,
+    onFix: (stepId: string, fix: IssueFix) => {
+      focus.after(stepId);
+      edits.fixIssue(stepId, fix);
+    },
     ...focusingEdits(edits, focus),
   };
 }
@@ -152,6 +157,7 @@ interface OutlineItemContext {
   readonly onAddAsync: (call: AddedCall) => void;
   readonly onAddAuthorizer: (added: AddedAuthorizer) => void;
   readonly onChange: (changed: ChangedStep) => void;
+  readonly onFix: (stepId: string, fix: IssueFix) => void;
 }
 
 interface OutlineItemProps extends OutlineItemContext {
@@ -170,17 +176,40 @@ function StepLine(props: OutlineItemProps) {
   if (issues.length === 0) {
     return <StepRow {...props} describedBy={undefined} />;
   }
+  const sentenceIds = issues.map((_, index) => `${issuesId}-${String(index)}`);
   return (
     <div className={styles.cantRun}>
-      <StepRow {...props} describedBy={issuesId} />
-      <div id={issuesId}>
-        {issues.map((issue) => (
-          <p key={issue} className={styles.issue}>
-            {issue}
-          </p>
+      <StepRow {...props} describedBy={sentenceIds.join(" ")} />
+      <div>
+        {issues.map((issue, index) => (
+          <div key={issue.sentence} className={styles.issueLine}>
+            <p id={sentenceIds[index]} className={styles.issue}>
+              {issue.sentence}
+            </p>
+            <IssueFixButton {...props} fix={issue.fix} />
+          </div>
         ))}
       </div>
     </div>
+  );
+}
+
+/** An issue's fix, and the step it's on. */
+interface IssueFixButtonProps extends OutlineItemProps {
+  readonly fix: IssueFix | undefined;
+}
+
+/** The button beside an issue that has a fix; nothing for one that has none. */
+function IssueFixButton({ fix, step, onFix }: IssueFixButtonProps) {
+  if (fix === undefined) return null;
+  return (
+    <Button
+      onClick={() => {
+        onFix(step.stepId, fix);
+      }}
+    >
+      {fix.label}
+    </Button>
   );
 }
 

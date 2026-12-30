@@ -12,17 +12,23 @@ import {
   type RunIssueNames,
 } from "./run-issue-phrases";
 
+/** One step issue: what kind it is, and the sentence that says it. */
+export interface StepIssueSaid {
+  readonly kind: StepIssue["kind"];
+  /** "This step calls a component that isn't in the architecture any more." */
+  readonly sentence: string;
+}
+
 /** A workflow's run issues, as the workflows list and its outline show them. */
 export interface WorkflowRunCheck {
   readonly workflowId: string;
   /** "1 problem", "2 problems": one per step issue; undefined for none. */
   readonly problems: string | undefined;
   /**
-   * Each step's issues as sentences, by step ID, for the step's line in the
-   * outline: "This step calls a component that isn't in the architecture
-   * any more." A step without issues has no entry.
+   * Each step's issues, by step ID, each a kind beside its sentence, for the
+   * step's line in the outline. A step without issues has no entry.
    */
-  readonly onSteps: ReadonlyMap<string, readonly string[]>;
+  readonly onSteps: ReadonlyMap<string, readonly StepIssueSaid[]>;
 }
 
 /** Each workflow's check, by workflow ID. */
@@ -63,12 +69,13 @@ function checkOf(
   { project, issues }: IssuesInput,
   names: RunIssueNames,
 ): Omit<WorkflowRunCheck, "workflowId"> {
-  const onSteps = new Map<string, string[]>();
+  const onSteps = new Map<string, StepIssueSaid[]>();
   for (const issue of issues) {
     const stepId = stepAt(project, stepPathOf(issue))?.id;
     if (stepId === undefined) continue;
     const said = onSteps.get(stepId) ?? [];
-    onSteps.set(stepId, [...said, stepIssueOnStep(issue, names)]);
+    const sentence = stepIssueOnStep(issue, names);
+    onSteps.set(stepId, [...said, { kind: issue.kind, sentence }]);
   }
   return { problems: problemCount(issues.length), onSteps };
 }

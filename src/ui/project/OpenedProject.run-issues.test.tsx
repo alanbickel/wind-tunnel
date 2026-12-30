@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  apiCalling,
+  authorizerProject,
+  HANDLER,
+  LAMBDA_AUTHORIZER,
+} from "../../application/testing/authorizer-project";
+import { revealButton } from "./testing/canvas-panels";
 import { projectWithRunIssue } from "../../application/testing/project-with-run-issue";
 import { sampleRecord } from "../../application/testing/sample-record";
 import type { Project } from "../../domain/model/project";
@@ -8,12 +15,13 @@ import { stubDiagramBrowserApis } from "../diagram/testing/stub-diagram-browser-
 import {
   cantRunRegion,
   clickRun,
+  detailsHeading,
   renderOpenedProject as renderProject,
   status,
 } from "./testing/render-opened-project";
 
 const WRITE_RUSH_REASON =
-  "Write rush can't run yet: Write item calls a component that isn't in the architecture any more.";
+  "Write rush can't run yet: Write item's step calls a component that isn't in the architecture any more.";
 
 /** The sample project with its one workflow reading a table that isn't there. */
 function withReadOfMissingTable(): Project {
@@ -110,8 +118,61 @@ describe("OpenedProject's workloads that can't run", () => {
 
     expect(cantRunRegion()).toBe(region);
     expect(region.textContent).toBe(
-      "Steady can't run yet: Read item calls a component that isn't in the architecture any more.",
+      "Steady can't run yet: Read item's step calls a component that isn't in the architecture any more.",
     );
     expect(runButton().getAttribute("aria-disabled")).toBe("true");
   });
+
+  // Fails if Move down on an authorizer doesn't stop Run with a reason that
+  // names the step as a link, the link doesn't select that step in its
+  // workflow, or Move up doesn't clear the reason.
+  it("names a step's issue in the reason as a link that selects the step", () => {
+    const authorized = authorizerProject(
+      apiCalling(LAMBDA_AUTHORIZER, HANDLER),
+    );
+    const project = { ...authorized, id: sampleRecord.project.id };
+    renderProject({ project });
+    expect(cantRunRegion().textContent).toBe("");
+    const row = revealButton(/^W\b/);
+    row.focus();
+    fireEvent.click(row);
+
+    pressStep(/^Move down 1\.1 /);
+
+    expect(cantRunRegion().textContent).toMatch(
+      /^Load can't run yet: W's auth-fn step calls auth-fn as an authorizer after api's other calls/,
+    );
+    pressStep(/^1 /);
+    const steps = screen.getByRole("list", { name: "Steps" });
+    expect(
+      within(steps)
+        .getByRole("button", { name: /^1\.2 / })
+        .getAttribute("aria-current"),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(cantRunRegion()).getByRole("button", {
+        name: "W's auth-fn step",
+      }),
+    );
+
+    expect(
+      within(steps)
+        .getByRole("button", { name: /^1\.2 / })
+        .getAttribute("aria-current"),
+    ).toBe("true");
+    expect(detailsHeading().textContent).toContain("Step 1.2 of W");
+
+    pressStep(/^Move up 1\.2 /);
+
+    expect(cantRunRegion().textContent).toBe("");
+  });
 });
+
+/** Presses a button in the workflow's outline. */
+function pressStep(name: RegExp): void {
+  const steps = screen.getByRole("list", { name: "Steps" });
+  const button = within(steps).getByRole("button", { name });
+  button.focus();
+  fireEvent.click(button);
+}

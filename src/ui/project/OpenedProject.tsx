@@ -104,7 +104,7 @@ function runGroupOf({ edits, projectRun, selecting }: ProjectScreen) {
       onSelectRun={() => {
         selecting.select({ kind: "run" });
       }}
-      onSelectAccount={(selection) => {
+      onSelect={(selection) => {
         selecting.select(selection);
       }}
     />

@@ -261,7 +261,7 @@ describe("OpenedProject's reserving too much", () => {
 
   // Fails if Run can be pressed, or the reason beside Run isn't "Can't run:
   // prod's functions reserve too much" with the name as a button that
-  // selects the account.
+  // selects the account, or the reason gains a link of any other kind.
   it("stops Run, with the reason beside it", () => {
     const { runner } = renderOpenedProject({ project: OVER });
     const run = screen.getByRole("button", { name: "Run" });
@@ -270,6 +270,8 @@ describe("OpenedProject's reserving too much", () => {
     expect(cantRunRegion().textContent).toBe(
       "▲ Can't run: prod's functions reserve too much",
     );
+    const links = within(cantRunRegion()).getAllByRole("button");
+    expect(links.map((link) => link.textContent)).toEqual(["prod"]);
     fireEvent.click(run);
     expect(runner.runs).toBe(0);
 

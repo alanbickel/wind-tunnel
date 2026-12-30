@@ -129,7 +129,7 @@ describe("OpenedProject's adding and removing components", () => {
     expect(queryDetailsHeading()).toBeNull();
     expect(document.activeElement).toBe(componentsList());
     expect(cantRunRegion().textContent).toBe(
-      "Steady can't run yet: Read item calls a component that isn't in the architecture any more.",
+      "Steady can't run yet: Read item's step calls a component that isn't in the architecture any more.",
     );
   });
 

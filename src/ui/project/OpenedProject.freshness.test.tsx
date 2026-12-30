@@ -266,6 +266,8 @@ describe("OpenedProject's run when the project changes", () => {
           reasons,
           summary: "",
           ownSummary: "",
+          cantRunLead: "",
+          ownReasons: [],
           accountIssues: [],
         };
         return Promise.resolve({

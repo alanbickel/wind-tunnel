@@ -81,7 +81,7 @@ function checkOf(
  * a request setting's goes on into `settings`, and a cache's into `cache`,
  * where `stepAt` stops. An authorizer's goes into `role` or `action`.
  */
-function stepPathOf(issue: StepIssue): IssuePath {
+export function stepPathOf(issue: StepIssue): IssuePath {
   return lookup(STEP_PATHS, issue.kind)(issue.path);
 }
 

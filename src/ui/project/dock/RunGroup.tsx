@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { Selection } from "../../../application/details/selection";
 import type { AccountIssueView } from "../../../application/run-checks/account-issue-views";
+import type { OwnReason } from "../../../application/run-checks/workload-run-checks";
 import type { Project } from "../../../domain/model/project";
 import { Button } from "../../shared/Button";
 import { RunControls } from "../../run/RunControls";
@@ -17,8 +18,8 @@ export interface RunGroupProps {
   readonly onRunStart: () => void;
   /** Called when the verdict is pressed, to select the run again. */
   readonly onSelectRun: () => void;
-  /** Called when an account's name in the can't-run reason is pressed, to select that account. */
-  readonly onSelectAccount: (selection: Selection) => void;
+  /** Called when an account's or a step's name in the can't-run reason is pressed, to select it. */
+  readonly onSelect: (selection: Selection) => void;
 }
 
 /**
@@ -32,7 +33,7 @@ export interface RunGroupProps {
  * (rule 5).
  */
 export function RunGroup(props: RunGroupProps) {
-  const { projectRun, onSelectRun, onSelectAccount } = props;
+  const { projectRun, onSelectRun, onSelect } = props;
   const { run, ran } = projectRun;
   const cantRunReasonId = useId();
   return (
@@ -49,7 +50,7 @@ export function RunGroup(props: RunGroupProps) {
       <CantRunReason
         id={cantRunReasonId}
         projectRun={projectRun}
-        onSelectAccount={onSelectAccount}
+        onSelect={onSelect}
       />
       <VerdictButton
         chip={projectRun.chip}
@@ -62,7 +63,7 @@ export function RunGroup(props: RunGroupProps) {
 
 interface WorkloadControlsProps extends Omit<
   RunGroupProps,
-  "onSelectRun" | "onSelectAccount"
+  "onSelectRun" | "onSelect"
 > {
   /** The ID of the line on why the picked workload can't run. */
   readonly cantRunReasonId: string;
@@ -95,42 +96,69 @@ function WorkloadControls(props: WorkloadControlsProps) {
 interface CantRunReasonProps {
   readonly id: string;
   readonly projectRun: ProjectRun;
-  readonly onSelectAccount: RunGroupProps["onSelectAccount"];
+  readonly onSelect: RunGroupProps["onSelect"];
 }
 
 /**
  * Why the picked workload can't run, beside Run: its own problems as a
- * sentence, then "▲ Can't run: prod's functions reserve too much" for each
- * account issue, with the account's name a button that selects it. Mounted
+ * sentence, with a step issue's step named by a button that selects it, then
+ * "▲ Can't run: prod's functions reserve too much" for each account issue,
+ * with the account's name a button that selects it. Mounted
  * with the group, like the run's status, after it, so screen readers
  * announce it when a change to the project stops the workload; Run points
  * to it by `id`, so it's read on Run too.
  */
-function CantRunReason({
-  id,
-  projectRun,
-  onSelectAccount,
-}: CantRunReasonProps) {
+function CantRunReason({ id, projectRun, onSelect }: CantRunReasonProps) {
   const { picked, checks } = projectRun;
   const check = picked === undefined ? undefined : checks.get(picked.id);
   return (
     <p id={id} role="status" className={styles.cantRun}>
-      {check?.ownSummary}
+      {check?.cantRunLead}
+      {check?.ownReasons.map((reason, index) => (
+        <OwnReasonLine key={index} reason={reason} onSelect={onSelect} />
+      ))}
       {check?.ownSummary && check.accountIssues.length > 0 ? " " : null}
       {check?.accountIssues.map((issue) => (
         <AccountReason
           key={`${issue.accountId}:${issue.componentType}`}
           issue={issue}
-          onSelectAccount={onSelectAccount}
+          onSelectAccount={onSelect}
         />
       ))}
     </p>
   );
 }
 
+interface OwnReasonLineProps {
+  readonly reason: OwnReason;
+  readonly onSelect: RunGroupProps["onSelect"];
+}
+
+/** One own reason, after a space; a step's name in it is a button that selects the step. */
+function OwnReasonLine({ reason, onSelect }: OwnReasonLineProps) {
+  const { lead, step, tail } = reason;
+  return (
+    <>
+      {" "}
+      {lead}
+      {step && (
+        <Button
+          variant="link"
+          onClick={() => {
+            onSelect(step.selection);
+          }}
+        >
+          {step.name}
+        </Button>
+      )}
+      {tail}
+    </>
+  );
+}
+
 interface AccountReasonProps {
   readonly issue: AccountIssueView;
-  readonly onSelectAccount: RunGroupProps["onSelectAccount"];
+  readonly onSelectAccount: RunGroupProps["onSelect"];
 }
 
 /** "▲ Can't run: prod's functions reserve too much", with the name a button. */

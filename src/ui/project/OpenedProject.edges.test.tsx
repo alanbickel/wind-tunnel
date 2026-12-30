@@ -245,7 +245,7 @@ describe("OpenedProject's edges", () => {
     expect(saved.project.workflows).toEqual(sampleRecord.project.workflows);
     expect(screen.queryByRole("button", { name: FN_TO_TABLE })).toBeNull();
     expect(cantRunRegion().textContent).toBe(
-      "Steady can't run yet: Read item calls Table from Function, which has no edge to it.",
+      "Steady can't run yet: Read item's Table step calls Table from Function, which has no edge to it.",
     );
   });
 

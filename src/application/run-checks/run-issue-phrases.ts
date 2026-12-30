@@ -88,6 +88,15 @@ export function stepIssueOnStep(
 }
 
 /**
+ * A step issue's sentence without its subject, starting with the verb's
+ * space: " calls a component that isn't in the architecture any more." A
+ * screen puts the step's name, drawn as a link, in front of it.
+ */
+export function stepIssueTail(issue: StepIssue, names: RunIssueNames): string {
+  return handleKind(stepPhrases({ who: "", plural: false }, names), issue);
+}
+
+/**
  * What a step issue's sentence says about anything but its workflows. Issues
  * with the same key read the same, so they're said once, naming every
  * workflow that has one. It's the sentence itself, so the two can't drift.

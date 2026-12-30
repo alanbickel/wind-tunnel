@@ -36,6 +36,8 @@ describe("workloadRunChecks", () => {
       reasons: [],
       summary: "",
       ownSummary: "",
+      cantRunLead: "",
+      ownReasons: [],
       accountIssues: [],
     });
     expect(checks.get("write-rush")).toEqual({
@@ -58,6 +60,23 @@ describe("workloadRunChecks", () => {
         "Write rush can't run yet: Write item calls a component that isn't in the architecture any more.",
       ownSummary:
         "Write rush can't run yet: Write item calls a component that isn't in the architecture any more.",
+      cantRunLead: "Write rush can't run yet:",
+      // Fails if the reason stops naming its step, or the link selects
+      // another step than the one with the issue.
+      ownReasons: [
+        {
+          lead: "",
+          step: {
+            name: "Write item's step",
+            selection: {
+              kind: "step",
+              workflowId: "write",
+              stepId: "write-orders-db-write",
+            },
+          },
+          tail: " calls a component that isn't in the architecture any more.",
+        },
+      ],
       accountIssues: [],
     });
   });

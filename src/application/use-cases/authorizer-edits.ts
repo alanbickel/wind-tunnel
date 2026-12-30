@@ -2,6 +2,7 @@ import type { AuthorizerDeclaration } from "../../domain/components/authorizer-d
 import type { ComponentRegistry } from "../../domain/components/component-registry";
 import type { Project, Step, StepAction } from "../../domain/model/project";
 import { findStep } from "../edits/step-search";
+import { removeStepCache } from "../edits/step-cache-edits";
 import {
   addAuthorizer,
   makeAuthorizer,
@@ -78,6 +79,10 @@ export class AuthorizerEdits {
 
   makeOrdinaryCall(record: ProjectRecord, step: StepInput): ProjectRecord {
     return makeOrdinaryCall(record, step);
+  }
+
+  removeCache(record: ProjectRecord, step: StepInput): ProjectRecord {
+    return removeStepCache(record, step);
   }
 }
 

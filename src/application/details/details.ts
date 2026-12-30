@@ -414,6 +414,23 @@ export interface RoleAction {
   readonly announcement: string;
 }
 
+/** One run issue on a step: its sentence, and the fix the step offers beside it, if any. */
+export interface OutlineIssue {
+  readonly sentence: string;
+  readonly fix: IssueFix | undefined;
+}
+
+/** What a step issue's fix button does: Make it the authorizer, an ordinary call, or Remove the cache. */
+export interface IssueFix {
+  readonly kind: "make-authorizer" | "make-ordinary" | "remove-cache";
+  /** The button: "Remove the cache". */
+  readonly label: string;
+  /** Undo's name for it: "Remove orders-cache's cache". */
+  readonly undoName: string;
+  /** What the polite region says after it. */
+  readonly announcement: string;
+}
+
 /**
  * One step of a workflow's outline, named by its component and its action;
  * its id is for selecting it, never for showing.
@@ -428,7 +445,7 @@ export interface OutlineStep {
    * Its run issues, as sentences: "This step calls a component that isn't
    * in the architecture any more." Empty for a step that can run.
    */
-  readonly issues: readonly string[];
+  readonly issues: readonly OutlineIssue[];
   /** The steps it calls, in order. */
   readonly calls: readonly OutlineStep[];
   /**

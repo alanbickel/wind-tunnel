@@ -15,7 +15,10 @@ import {
   addAuthorizerText,
   type AddAuthorizerText,
 } from "../../application/details/authorizer-words";
-import type { RoleAction } from "../../application/details/details";
+import type { IssueFix, RoleAction } from "../../application/details/details";
+import type { ProjectRecord } from "../../application/ports/project-record";
+import type { StepInput } from "../../application/edits/workflow-edits";
+import type { AuthorizerEditsUseCase } from "../app/use-cases";
 import type { AuthorizerChoice } from "../../application/use-cases/authorizer-edits";
 import type { CallChoice } from "../../application/use-cases/call-choices";
 import { useUseCases } from "../app/useUseCases";
@@ -77,6 +80,11 @@ export interface StepEdits {
    */
   readonly changeRole: (stepId: string, action: RoleAction) => void;
   /**
+   * Runs the fix beside a step's issue (a role change, or removing its
+   * cache); saves it as one undo step and announces it.
+   */
+  readonly fixIssue: (stepId: string, fix: IssueFix) => void;
+  /**
    * Adds the call as the last of its caller's calls, along an edge the
    * caller already has; saves it, selects the new step, and announces it.
    */
@@ -125,9 +133,53 @@ export function useStepEdits(input: StepEditsInput): StepEdits {
   const change = useChange(input);
   const addAuthorizer = useAddAuthorizer(input);
   const changeRole = useChangeRole(input);
+  const fixIssue = useFixIssue(input);
   return useMemo(
-    () => ({ add, addAsync, addAuthorizer, change, changeRole, move, remove }),
-    [add, addAsync, addAuthorizer, change, changeRole, move, remove],
+    () => ({
+      add,
+      addAsync,
+      addAuthorizer,
+      change,
+      changeRole,
+      fixIssue,
+      move,
+      remove,
+    }),
+    [add, addAsync, addAuthorizer, change, changeRole, fixIssue, move, remove],
+  );
+}
+
+/** What each fix does to the record, by the fix's kind. */
+const FIX_COMMANDS: Record<
+  IssueFix["kind"],
+  (
+    edits: AuthorizerEditsUseCase,
+  ) => (record: ProjectRecord, step: StepInput) => ProjectRecord
+> = {
+  "make-authorizer": (edits) => (record, step) =>
+    edits.makeAuthorizer(record, step),
+  "make-ordinary": (edits) => (record, step) =>
+    edits.makeOrdinaryCall(record, step),
+  "remove-cache": (edits) => (record, step) => edits.removeCache(record, step),
+};
+
+/** Fix issue, as `StepEdits` describes it. */
+function useFixIssue({
+  workflowId,
+  onEdit,
+  announce,
+}: StepEditsInput): StepEdits["fixIssue"] {
+  const { authorizerEdits } = useUseCases();
+  return useCallback(
+    (stepId: string, fix: IssueFix) => {
+      const run = FIX_COMMANDS[fix.kind](authorizerEdits);
+      onEdit({
+        command: (record) => run(record, { workflowId, stepId }),
+        describe: () => fix.undoName,
+      });
+      announce(fix.announcement);
+    },
+    [authorizerEdits, workflowId, onEdit, announce],
   );
 }
 

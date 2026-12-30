@@ -245,6 +245,11 @@ function isInvoked({ project, registry, step }: CacheSectionInput): boolean {
   return declared !== undefined && !declared.checkedByCaller;
 }
 
+/** Whether the inspector's Cache section lets the step's cache be edited: an invoked authorizer's only. */
+export function isCacheEditable(input: CacheSectionInput): boolean {
+  return input.step.role === "authorizer" && isInvoked(input);
+}
+
 /** The section of a step that has a cache; undefined if its owner is gone or holds none. */
 function guardedSection(
   input: CacheSectionInput,
@@ -261,7 +266,7 @@ function guardedSection(
   }
   const settings = settingsOf(type, cache);
   const callee = componentName(project, step.componentId);
-  const editable = step.role === "authorizer" && isInvoked(input);
+  const editable = isCacheEditable(input);
   return {
     sentence: `${owner.name}'s cache.`,
     stateLine: STATE_LINES[cacheStateOf(settings)]({ callee, settings }),

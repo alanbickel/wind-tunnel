@@ -160,6 +160,7 @@ flowchart TB
 - **The words** come from the same phrasebook as the top bar's, with the step as the subject. They name components by name and never show an ID; a removed component has no name to give, so the step says only that it's gone.
 - **The count** is one per issue, so a step with two issues counts twice, and it matches the sentences under the steps.
 - **On the canvas**, with the workflow selected, the same per-step issues become a ▲: `callNumbersOf` puts one beside the number on the arrow of a call that has an issue, and `boxProblemsOf` puts one on the corner of the box of a step with no arrow to carry it (the root step, or a call or async work whose edge is gone), one per box, naming each step by its outline number. A step whose component is gone has no box, so only the outline shows its issue. The Components tab says the same in words.
+- **The fixes** are a table keyed by the issue's kind (`STEP_ISSUE_FIXES` in `step-issue-fixes.ts`), so each authorizer or cache issue sits beside a button in the outline and the inspector: `makeAuthorizer` for `authorizer-not-first`, `makeOrdinaryCall` for `authorizer-not-a-call` and `not-an-authorizer`, and `removeStepCache` for the three cache issues that have no field to correct them in. `invalid-cache-settings` has no button on an authorizer step whose Cache section is editable, since the field there fixes it. A button runs through `useStepEdits.fixIssue` as one undo step, and the focus then goes to the step's button. A test lists every issue kind, so a new one needs a decided fix.
 
 ## The commands
 

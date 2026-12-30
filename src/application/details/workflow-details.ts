@@ -3,6 +3,7 @@ import type { Project, Step, Workflow } from "../../domain/model/project";
 import { AuthorizerEdits } from "../use-cases/authorizer-edits";
 import { authorizerWords, NO_AUTHORIZER_WORDS } from "./authorizer-words";
 import type { WorkflowRunCheck } from "../run-checks/workflow-run-checks";
+import { outlineIssues } from "./step-issue-fixes";
 import { stepsBelow } from "../../domain/model/step-tree";
 import type {
   AsyncSlot,
@@ -188,7 +189,12 @@ function outlineOf(
     stepId: step.id,
     number,
     label,
-    issues: (onSteps.get(step.id) ?? []).map(({ sentence }) => sentence),
+    issues: outlineIssues(onSteps.get(step.id) ?? [], {
+      project,
+      registry: context.registry,
+      step,
+      name: componentName(project, step.componentId),
+    }),
     calls: calls.map((child, index) =>
       under({ child, index, from: placeAmongCalls({ step, index }) }),
     ),

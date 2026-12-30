@@ -127,6 +127,14 @@ export interface DiagramMarks {
   /** With a path, whatever isn't on it is faded; with none, nothing is. */
   readonly path: readonly DiagramItem[];
   readonly numbers: readonly EdgeNumbers[];
+  /** Boxes that carry a ▲ for a step of the path with no arrow to show it on; none for no such box. */
+  readonly problems?: readonly BoxProblemMark[] | undefined;
+}
+
+/** A box's ▲, and what it says: "Get order's step 1 has a problem". */
+export interface BoxProblemMark {
+  readonly nodeId: string;
+  readonly text: string;
 }
 
 /** The numbers shown on one arrow: each call along it, in the order made. */
@@ -142,6 +150,8 @@ export interface CallMark {
   readonly authorizer: boolean;
   /** A chip with the authorizer's cache in a word, such as "cache 120 s". */
   readonly cache: string | undefined;
+  /** A ▲, "has a problem": the call's step has a run issue. */
+  readonly problem?: boolean | undefined;
 }
 
 /** No selection, no path, and no numbers. */

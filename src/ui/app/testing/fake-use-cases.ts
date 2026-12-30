@@ -61,6 +61,7 @@ function unexpectedDescribeSelection(): UseCases["describeSelection"] {
   return {
     execute: throwsUnexpected("describeSelection"),
     callNumbers: () => [],
+    boxProblems: () => [],
   };
 }
 

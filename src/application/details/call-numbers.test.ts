@@ -76,10 +76,11 @@ const project: Project = {
   workloads: [],
 };
 
-const plain = (number: number) => ({
+const plain = (number: number, problem = false) => ({
   number,
   authorizer: false,
   cache: undefined,
+  problem,
 });
 
 const context: CallNumbersContext = { project, registry };
@@ -88,14 +89,17 @@ const WORKFLOW = { kind: "workflow", workflowId: "w" } as const;
 describe("callNumbersOf", () => {
   // Fails if the numbers aren't in the order the requests make the calls
   // (depth first, async work after the step's calls), skip the root, or
-  // leave an edge several calls share with one number only.
+  // leave an edge several calls share with one number only, or mark a call
+  // with no issue (these steps' actions are Lambda's, which the cache, the
+  // queue, and the table don't accept: calls 2, 3, 5 and 6 have issues, 1 and 4
+  // don't) or miss one that has an issue.
   it("numbers a workflow's calls in order and lists each of a shared edge's", () => {
     expect(callNumbersOf(context, WORKFLOW)).toEqual([
       { edgeId: "api-fn", calls: [plain(1)] },
-      { edgeId: "fn-cache", calls: [plain(2), plain(6)] },
-      { edgeId: "fn-queue", calls: [plain(3)] },
+      { edgeId: "fn-cache", calls: [plain(2, true), plain(6, true)] },
+      { edgeId: "fn-queue", calls: [plain(3, true)] },
       { edgeId: "queue-writer", calls: [plain(4)] },
-      { edgeId: "writer-db", calls: [plain(5)] },
+      { edgeId: "writer-db", calls: [plain(5, true)] },
     ]);
   });
 
@@ -136,7 +140,12 @@ describe("callNumbersOf marks", () => {
     };
     const root = apiCalling(guarded, HANDLER);
     expect(marksOnEdge(root, "api->auth-fn")).toEqual([
-      { number: 1, authorizer: true, cache: "cache 120 s" },
+      {
+        number: 1,
+        authorizer: true,
+        cache: "cache 120 s",
+        problem: false,
+      },
     ]);
     expect(marksOnEdge(root, "api->handler")).toEqual([plain(2)]);
   });
@@ -145,7 +154,7 @@ describe("callNumbersOf marks", () => {
   it("gives an authorizer with no cache the shield only", () => {
     const root = apiCalling(LAMBDA_AUTHORIZER, HANDLER);
     expect(marksOnEdge(root, "api->auth-fn")).toEqual([
-      { number: 1, authorizer: true, cache: undefined },
+      { number: 1, authorizer: true, cache: undefined, problem: false },
     ]);
   });
 
@@ -154,7 +163,7 @@ describe("callNumbersOf marks", () => {
   it("gives an authorizer its caller checks the shield only", () => {
     const root = apiCalling(COGNITO_AUTHORIZER, HANDLER);
     expect(marksOnEdge(root, "api->pool")).toEqual([
-      { number: 1, authorizer: true, cache: undefined },
+      { number: 1, authorizer: true, cache: undefined, problem: false },
     ]);
   });
 
@@ -168,7 +177,7 @@ describe("callNumbersOf marks", () => {
     };
     const root = apiCalling(LAMBDA_AUTHORIZER, again);
     expect(marksOnEdge(root, "api->auth-fn")).toEqual([
-      { number: 1, authorizer: true, cache: undefined },
+      { number: 1, authorizer: true, cache: undefined, problem: false },
       plain(2),
     ]);
   });

@@ -4,6 +4,7 @@ import {
   handleKind,
   type KindHandlers,
 } from "../../domain/shared/kind-handlers";
+import { boxProblemsOf, type BoxProblem } from "../details/box-problems";
 import { callNumbersOf, type EdgeCallNumbers } from "../details/call-numbers";
 import { componentDetails } from "../details/component-details";
 import type {
@@ -88,6 +89,17 @@ export class DescribeSelection {
     selection: Selection | undefined,
   ): EdgeCallNumbers[] {
     return callNumbersOf({ project, registry: this.deps.registry }, selection);
+  }
+
+  /**
+   * The ▲ marks on the boxes of the selected workflow's steps that have a
+   * problem and no arrow to show it on.
+   */
+  boxProblems(
+    project: Project,
+    selection: Selection | undefined,
+  ): BoxProblem[] {
+    return boxProblemsOf({ project, registry: this.deps.registry }, selection);
   }
 
   private describers({

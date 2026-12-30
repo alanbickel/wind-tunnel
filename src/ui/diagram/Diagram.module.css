@@ -43,6 +43,12 @@
   font-style: italic;
 }
 
+/* ▲ beside a call number: the call's step has a problem. */
+.problem {
+  fill: var(--color-status-warn);
+  font-weight: bold;
+}
+
 /* React Flow sizes itself to 100% of its parent, which resolves only
    against a definite height. A grown flex item's isn't always definite, so
    the canvas pins itself to the diagram's edges instead. */
